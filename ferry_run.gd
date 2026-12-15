@@ -208,6 +208,12 @@ var van_owned := false
 var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
+var book = preload("res://island_book.gd").new()
+var mournes = preload("res://mournes.gd").new()
+var tracked := ""
+var zoom_level := 0
+var preview_quest := false
+var pin_site := ""
 var conversation := ""
 var speaker := ""
 var smooth_target := Vector2.ZERO
@@ -255,6 +261,8 @@ func _ready() -> void:
 	bushes.append(Vector2(13, 326))
 	groves.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
 	woods.index_trees(groves)
+	_register_action("zoom_in",[KEY_EQUAL, KEY_KP_ADD],[JOY_BUTTON_RIGHT_SHOULDER])
+	_register_action("zoom_out",[KEY_MINUS, KEY_KP_SUBTRACT],[JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("wait_season", [KEY_T], [JOY_BUTTON_Y])
 	_register_action("bag", [KEY_B, KEY_I], [JOY_BUTTON_B])
@@ -319,6 +327,10 @@ func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and (map_open or book.page == "Map"):
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom_level = clampi(zoom_level+(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,3)
+			_redraw()
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		input_hint = "Stick  •  A to interact"
 	elif event is InputEventKey:
@@ -336,6 +348,14 @@ func _physics_process(delta: float) -> void:
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
+	if screen == Screen.PAUSE:
+		if book.page != "":
+			book.handle(self)
+			return
+		if Input.is_action_just_pressed("chart") or Input.is_action_just_pressed("journal"):
+			book.open_page(self,"Map" if Input.is_action_just_pressed("chart") else "Quests")
+			_redraw()
+			return
 	if screen == Screen.PLAY and not _dialogue_open() and not map_open:
 		if not journal_open:
 			if not bag_open and _season_input():
@@ -355,8 +375,10 @@ func _physics_process(delta: float) -> void:
 		if journal_open:
 			return
 	if screen == Screen.PLAY and room == Room.OUTSIDE and not _dialogue_open():
-		if Input.is_action_just_pressed("chart") or (map_open and Input.is_action_just_pressed("pause_game")):
+		if Input.is_action_just_pressed("chart") or (map_open and (Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"))):
 			map_open = not map_open
+			zoom_level = 0
+			preview_quest = false
 			chart_row = pin
 			_redraw()
 			return
@@ -384,14 +406,14 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if screen != Screen.PLAY:
-		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 5
+		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 8
 		if Input.is_action_just_pressed("move_up"):
 			menu_row = wrapi(menu_row - 1, 0, row_count)
 			menu_message = ""
 		elif Input.is_action_just_pressed("move_down"):
 			menu_row = wrapi(menu_row + 1, 0, row_count)
 			menu_message = ""
-		if screen == Screen.PAUSE and menu_row >= 3:
+		if screen == Screen.PAUSE and menu_row in [3,4]:
 			if Input.is_action_just_pressed("move_left"):
 				_change_volume(-1)
 			elif Input.is_action_just_pressed("move_right"):
@@ -505,7 +527,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
+		"pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
@@ -525,7 +547,11 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "lost_step":
+		if key == "friendships":
+			book.restore(state[key])
+		elif key == "ridge":
+			mournes.restore(state[key])
+		elif key == "lost_step":
 			lost.step = clampi(state[key],0,Lost.Step.HOME)
 		elif key == "chops":
 			woods.hits = state[key].duplicate()
@@ -546,6 +572,12 @@ func _apply_game_state(state: Dictionary) -> void:
 	season_prompt = false
 	orders.school = lost.step == Lost.Step.HOME
 	pin = clampi(pin,0,_destinations().size()-1)
+	if pin_site != "":
+		var available := _destinations()
+		for n in available.size():
+			if available[n][0] == pin_site:
+				pin = n
+				break
 	wake.clear()
 	bag_open = false
 	pick_time = 0
@@ -624,6 +656,9 @@ func _confirm_menu() -> void:
 		menu_message = ""
 		return
 
+	if menu_row >= 5:
+		book.open_page(self,["Map","Quests","Friends"][menu_row-5])
+		return
 	if menu_row >= 3:
 		_change_volume(1)
 		return
@@ -761,6 +796,8 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
+	if mournes.CAMP.has_point(point) or mournes.SUMMIT.has_point(point) or Rect2(1918,-490,520,111).has_point(point):
+		return false
 	if lost.unlocked() and (Lost.PIER.has_point(point) or _inland(point,Lost.ISLAND)):
 		return not lost.blocked(point) and not woods.nearby(point,true,driving).is_finite()
 	if woods.nearby(point,true,driving).is_finite():
@@ -873,6 +910,7 @@ func _home_action() -> String:
 
 
 func _talk(who: String, line: String) -> void:
+	book.greet(who,_day())
 	speaker = who
 	conversation = line
 
@@ -922,6 +960,7 @@ func _inside_interaction() -> void:
 			if from_cafe and cafe_open and chapter.step == Chapter.Step.QUIET:
 				_start_scene("storm")
 		"Give Maeve the flour":
+			book.greet("Maeve",_day())
 			cafe_open = true
 			dialogue_line = 0
 			stage = Stage.CAFE_CUTSCENE
@@ -955,6 +994,9 @@ func _ripe_bush() -> int:
 
 
 func _start_scene(key: String) -> void:
+	var contacts := {"garage":"Bríd","una":"Una","willow":"Rosie","return":"Maeve","tea":"Finn McCool","bell":"Finn McCool","postmark":"Niall","rowan_rosie":"Rosie","rowan_promise":"Finn McCool"}
+	if contacts.has(key):
+		book.greet(contacts[key],_day())
 	pin = 0
 	chapter.start(key)
 	if key in ["bell","rowan_promise"]:
@@ -1026,6 +1068,9 @@ func _advance_scene(skip: bool = false) -> void:
 func _chapter_action() -> String:
 	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
 		return ""
+	var side: String = mournes.prompt(player)
+	if cafe_open and not side.is_empty():
+		return side
 	match chapter.step:
 		Chapter.Step.QUIET:
 			if player.distance_to(CAFE_DOOR) <= 30:
@@ -1068,6 +1113,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action == mournes.prompt(player):
+		mournes.interact(self,action)
+		return
 	if not action.is_empty() and action == _rowan_action():
 		if lost.step == Lost.Step.BELL:
 			loaves -= 1
@@ -1129,7 +1177,11 @@ func _available_berths() -> Array:
 
 
 func _objective_berth() -> Vector2:
-	if _mystery():
+	if mournes.tracking != "":
+		return WEST_BERTH if mournes.destination(mournes.tracking) == mournes.GULL else EAST_BERTH
+	if book.current(self) == "Bread round":
+		return _order_berth()
+	if _mystery() and book.current(self) != "The Friday Post":
 		return _rowan_route()[0]
 	match chapter.step:
 		Chapter.Step.OVEN:
@@ -1147,13 +1199,17 @@ func _objective_berth() -> Vector2:
 	return EAST_BERTH
 
 
-func _chapter_goal() -> Vector2:
+func _chapter_goal(remote := false) -> Vector2:
 	var berth := _objective_berth()
 	if not berth.is_finite():
 		return Vector2.INF
-	if docked_berth != berth:
+	if not remote and docked_berth != berth:
 		return _boarding_point()
-	if _mystery():
+	if mournes.tracking != "":
+		return mournes.destination(mournes.tracking)
+	if book.current(self) == "Bread round":
+		return _order_goal(berth)
+	if _mystery() and book.current(self) != "The Friday Post":
 		return _rowan_route()[1]
 	match chapter.step:
 		Chapter.Step.REOPENED:
@@ -1291,6 +1347,7 @@ func _interact() -> void:
 			return_stage = stage
 			shop_selection = 0
 			notice_time = 0.0
+			book.greet("Niall",_day())
 			stage = Stage.SHOP_MENU if met_niall else Stage.SHOP_SCENE
 			dialogue_line = 0
 		return
@@ -1469,6 +1526,7 @@ func _draw() -> void:
 	for area: Rect2 in ISLANDS:
 		_draw_land(area)
 	_draw_roads()
+	mournes.draw(self)
 	if lost.unlocked() and _visible_area().intersects(Lost.ISLAND.grow(150)):
 		_draw_land(Lost.ISLAND)
 		for path: Rect2 in Lost.PATHS:
@@ -1509,6 +1567,9 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	if screen == Screen.PAUSE and book.page != "":
+		book.draw(self)
+		return
 	if room == Room.OUTSIDE and screen == Screen.PLAY:
 		_atmosphere()
 	if season_prompt:
@@ -1664,6 +1725,8 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
+	if Rect2(1870,-510,590,295).has_point(point):
+		return true
 	if Rect2(632, 804, 450, 358).has_point(point):
 		return true
 	if Rect2(2030, -260, 470, 254).has_point(point):
@@ -1929,8 +1992,8 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	var top: Color = TOP_COLORS[top_color]
 	var trousers: Color = TROUSER_COLORS[trouser_color]
 	if villager > 0:
-		hair = [Color.WHITE, Color("#bc663f"), Color("#504335"), Color("#dfa858"), Color("#a7a7a0"), Color("#e6d9c6")][villager]
-		top = [Color.WHITE, Color("#b64437"), Color("#357574"), Color("#345679"), Color("#2560a6"), Color("#814678")][villager]
+		hair = [Color.WHITE, Color("#bc663f"), Color("#504335"), Color("#dfa858"), Color("#a7a7a0"), Color("#e6d9c6"),Color("#632e39"),Color("#cec3a5")][villager]
+		top = [Color.WHITE, Color("#b64437"), Color("#357574"), Color("#345679"), Color("#2560a6"), Color("#814678"),Color("#e3a831"),Color("#39854c")][villager]
 		trousers = TROUSER_COLORS[0]
 		shoes = Color("#503830")
 	var palette := {
@@ -2096,22 +2159,42 @@ func _destinations() -> Array:
 		])
 	if lost.unlocked():
 		places.append(["Rowan Bank",Lost.SCHOOL,Lost.BERTH])
+	places.append_array([["Mourne tent",mournes.TENT,EAST_BERTH],["Summit cairn",mournes.CAIRN,EAST_BERTH],["Dessie's shore",mournes.PIER,EAST_BERTH]])
 	return places
 
 
 func _chart_input() -> void:
-	if not cafe_open:
-		return
 	var count := _destinations().size()
-	if Input.is_action_just_pressed("move_up"):
-		chart_row = wrapi(chart_row-1,0,count)
-	elif Input.is_action_just_pressed("move_down"):
-		chart_row = wrapi(chart_row+1,0,count)
-	elif Input.is_action_just_pressed("interact"):
+	if Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("zoom_in"):
+		zoom_level = mini(zoom_level+1,3)
+	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("zoom_out"):
+		zoom_level = maxi(zoom_level-1,0)
+	elif Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down"):
+		chart_row = wrapi(chart_row+(-1 if Input.is_action_just_pressed("move_up") else 1),0,count)
+		preview_quest = false
+	elif Input.is_action_just_pressed("interact") and (cafe_open or chart_row == 0):
 		pin = chart_row
+		if not preview_quest:
+			mournes.tracking = ""
+			tracked = ""
+		preview_quest = false
 		map_open = false
-		_show_notice("Following story" if pin == 0 else "Pinned   •   " + _destinations()[pin][0])
+		book.page = ""
+		if screen == Screen.PAUSE:
+			_toggle_pause()
+		_show_notice("Tracking quest" if pin == 0 else "Pinned   •   " + _destinations()[pin][0])
 	_redraw()
+
+
+func _chart_focus() -> Vector2:
+	if chart_row > 0:
+		return _destinations()[chart_row][1]
+	if mournes.tracking != "":
+		return mournes.destination(mournes.tracking)
+	if not cafe_open:
+		return FLOUR if stage in [Stage.INTRO,Stage.WALK_TO_PIER] else CAFE_DOOR
+	var target := _chapter_goal(true)
+	return target if target.is_finite() else player
 
 
 func _pinned_goal() -> Vector2:
@@ -2125,8 +2208,9 @@ func _pinned_goal() -> Vector2:
 
 func _draw_chart() -> void:
 	var font := ThemeDB.fallback_font
-	var scale_factor := 0.14
-	var origin := Vector2(196,250)
+	var scale_factor: float = [0.14,0.32,0.72,1.55][zoom_level]
+	var focus := _chart_focus()
+	var origin := Vector2(196,250) if zoom_level == 0 else Vector2(325,257)-focus*scale_factor
 	var names := ["Home Island","Eastshore","Beacon Island","Willow Bank","Rowan Bank"]
 	var islands := ISLANDS.duplicate()
 	if lost.unlocked():
@@ -2143,14 +2227,20 @@ func _draw_chart() -> void:
 		var unknown := i == 3 and not chapter.unlocked()
 		for y in range(int(area.position.y), int(area.end.y), 4):
 			var coast := _coast(area,y)
-			var strip := Rect2(origin + Vector2(coast.x,y)*scale_factor,Vector2((coast.y-coast.x)*scale_factor,1))
+			var strip := Rect2(origin + Vector2(coast.x,y)*scale_factor,Vector2((coast.y-coast.x)*scale_factor,ceilf(4*scale_factor)))
 			overlay.draw_rect(strip.grow_individual(3,0,3,0), Color("#356774") if unknown else Color("#e0c587"))
 			overlay.draw_rect(strip, Color("#244c58") if unknown else Color("#7d9a64"))
-	for road: Rect2 in ROADS:
+	var routes := ROADS.duplicate()
+	routes.append_array(mournes.TRAIL)
+	if lost.unlocked():
+		routes.append_array(Lost.PATHS)
+	for road: Rect2 in routes:
 		if Chapter.ISLAND.has_point(road.position) and not chapter.unlocked():
 			continue
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
 	for i in islands.size():
+		if zoom_level > 0:
+			continue
 		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-22),Vector2(0,21),Vector2(0,-29)][i]
 		var label: Vector2 = origin + islands[i].get_center()*scale_factor + offset - Vector2(61,11)
 		var caption: String = "?" if i == 3 and not chapter.unlocked() else names[i]
@@ -2172,26 +2262,55 @@ func _draw_chart() -> void:
 	var current := origin + here*scale_factor
 	overlay.draw_circle(current,7,INK)
 	overlay.draw_circle(current,5,Color.WHITE)
-	var goal: Vector2 = sites[chart_row][1] if chart_row > 0 else _story_goal()
+	var goal := focus
+	if zoom_level > 0:
+		var occupied := [Rect2(248,215,155,62)]
+		for i in range(1,sites.size()):
+			var at: Vector2 = origin+sites[i][1]*scale_factor
+			if not Rect2(7,70,630,395).has_point(at) or at.distance_to(Vector2(325,257))<12:
+				continue
+			var width := font.get_string_size(sites[i][0],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+14
+			for shift in [9,-34,33,-57]:
+				var tag := Rect2(clampf(at.x-width/2,9,636-width),at.y+shift,width,23)
+				if tag.position.y<64 or tag.end.y>472 or occupied.any(func(other): return other.intersects(tag)):
+					continue
+				occupied.append(tag)
+				overlay.draw_line(at,tag.get_center(),INK,1)
+				overlay.draw_rect(tag,INK)
+				_label(tag.position+Vector2(7,17),sites[i][0],15)
+				break
+		var text: String = sites[chart_row][0] if chart_row else book.current(self)
+		if text == "":
+			text = "You"
+		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
+		overlay.draw_rect(Rect2(325-w/2,210,w,29),INK)
+		_label(Vector2(337-w/2,231),text,17,GOLD)
 	if goal.is_finite():
 		var there := origin + goal*scale_factor
 		overlay.draw_arc(there,11,0,TAU,32,INK,4)
 		overlay.draw_arc(there,11,0,TAU,32,Color("#ff9972"),2)
+	overlay.draw_rect(Rect2(0,0,960,57),INK)
+	overlay.draw_rect(Rect2(0,478,960,62),INK)
+	overlay.draw_rect(Rect2(648,0,312,540),INK)
+	_label(Vector2(31,37),"LOUGHSIDE    /    FERRY CHART",20,GOLD)
+	_label(Vector2(466,37),"ZOOM    %d / 4" % (zoom_level+1),17)
 	overlay.draw_rect(Rect2(656,18,280,455),INK)
 	overlay.draw_rect(Rect2(656,18,280,455),GOLD,false,1)
 	_label(Vector2(675,49),"DESTINATIONS",17,GOLD)
-	for row in sites.size():
-		var y := 79 + row*27
+	var first := clampi(chart_row-8,0,maxi(0,sites.size()-15))
+	for row in range(first,mini(sites.size(),first+15)):
+		var y := 79 + (row-first)*27
 		if row == chart_row:
 			overlay.draw_rect(Rect2(669,y-19,253,25),Color("#3b5958"))
-		_label(Vector2(684,y),sites[row][0],16,GOLD if row == chart_row else IVORY)
+		_label(Vector2(684,y),("Track quest" if preview_quest and row==0 else sites[row][0]),16,GOLD if row == chart_row else IVORY)
 		if row == pin:
 			overlay.draw_circle(Vector2(906,y-6),4,Color("#ff9972"))
 	_label(Vector2(32,500),"White   You     Gold   Berths     Mint   People     Coral   Pin",16,IVORY)
-	if not cafe_open:
-		_label(Vector2(32,524),"Finish Maeve's flour delivery to set routes.    M / Back   Close",15,GOLD)
-		return
-	_label(Vector2(32,524),"Up / Down   Choose     •     E / A   Set route     •     M / Back   Close",15,GOLD)
+	_label(Vector2(687,500),"%d / %d    destinations" % [chart_row+1,sites.size()],15,GOLD)
+	var hint := "A   Set route" if cafe_open else "Deliver flour to pin"
+	if not input_hint.begins_with("Stick") and cafe_open:
+		hint = "E   Set route"
+	_label(Vector2(32,525),"Up / Down   Choose     •     Left / Right or LB / RB   Zoom     •     "+hint+"     •     Esc / B   Back",16,GOLD)
 
 
 func _draw_hud() -> void:
@@ -2244,7 +2363,11 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if _mystery():
+			if mournes.tracking != "":
+				objective = mournes.objective()
+			elif book.current(self) == "Bread round":
+				objective = orders.objective(_day())
+			elif _mystery() and book.current(self) != "The Friday Post":
 				objective = _rowan_objective()
 			elif _post_active():
 				objective = post.objective(_day())
@@ -2310,26 +2433,27 @@ func _draw_title() -> void:
 func _draw_game_menu() -> void:
 	var font := ThemeDB.fallback_font
 	var slot_screen := screen == Screen.SLOTS
-	var box := Rect2(234, 102, 492, 336)
+	var box := Rect2(234, 102, 492, 336) if slot_screen else Rect2(234,35,492,468)
 	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.68))
 	overlay.draw_rect(box, Color("#1c3038"))
 	overlay.draw_rect(box, GOLD, false, 2)
 	var title := "LAST STOP, LOUGHSIDE" if slot_screen else "PAUSED  /  SLOT %d" % (active_slot + 1)
-	overlay.draw_string(font, Vector2(256, 140), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	overlay.draw_string(font, Vector2(256, box.position.y+38), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
 	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots",
-		"Music     ‹   %d%%   ›" % (sound.music * 20), "Water & effects     ‹   %d%%   ›" % (sound.effects * 20)]
+		"Music     ‹   %d%%   ›" % (sound.music * 20), "Water & effects     ‹   %d%%   ›" % (sound.effects * 20),
+		"Map     /     Landmarks", "Quests", "Friends     /     Hearts"]
 	if slot_screen:
 		rows = slot_labels
 	for i in rows.size():
-		var y := 179 + i * 41
+		var y := int(box.position.y)+77 + i * 41
 		if i == menu_row:
 			overlay.draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
 		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
 		overlay.draw_string(font, Vector2(267, y + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
 	if not menu_message.is_empty():
-		overlay.draw_string(font, Vector2(256, 384), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		overlay.draw_string(font, Vector2(256, box.end.y-54), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var control := "D-pad and A" if input_hint.begins_with("Stick") else "Up / Down and E or Space"
-	overlay.draw_string(font, Vector2(256, 411), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	overlay.draw_string(font, Vector2(256, box.end.y-27), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
 func _draw_character_setup() -> void:
@@ -2724,8 +2848,8 @@ func _order_berth() -> Vector2:
 	return Lost.BERTH if orders.due(4,_day()) else Vector2.INF
 
 
-func _order_goal() -> Vector2:
-	match docked_berth:
+func _order_goal(berth := Vector2.INF) -> Vector2:
+	match docked_berth if not berth.is_finite() else berth:
 		Lost.BERTH:
 			return Lost.SCHOOL
 		WEST_BERTH:

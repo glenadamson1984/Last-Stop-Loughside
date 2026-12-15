@@ -1,0 +1,170 @@
+extends RefCounted
+
+const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie"]
+const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore"]
+const MINT := Color("#a3e2cb")
+const ROSE := Color("#ff807a")
+const PAPER := Color("#203d45")
+var hearts := {}
+var last := {}
+var page := ""
+var row := 0
+
+
+func save() -> Dictionary:
+	return {"hearts":hearts.duplicate(),"last":last.duplicate()}
+
+
+func restore(state: Dictionary) -> void:
+	hearts = state.get("hearts",{}).duplicate()
+	last = state.get("last",{}).duplicate()
+	page = ""
+	row = 0
+
+
+func greet(speaker: String, day: int) -> void:
+	for person: String in PEOPLE:
+		if person.to_upper() == speaker.get_slice("  /",0).to_upper() and last.get(person,-1) != day:
+			hearts[person] = mini(10,hearts.get(person,0)+1)
+			last[person] = day
+			return
+
+
+func quests(g) -> Array:
+	var entries := []
+	var open: bool = g.chapter.step == g.Chapter.Step.REOPENED
+	var day: int = g._day()
+	var first := "Take the flour from West Pier to Maeve at the Eastshore café."
+	if g.cafe_open:
+		first = "Maeve received Grandad's flour."
+	entries.append(["First crossing",first,g.cafe_open,""])
+	if g.cafe_open:
+		entries.append(["The Fourth Stop",g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
+	if open:
+		entries.append(["Bread round",g.orders.objective(day),g.orders.remaining(day)==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])
+		entries.append(["Tea on Willow Bank","Bring Rosie a loaf and three berry loads." if g.orders.invitation else "Finish a full day's deliveries.",g.orders.picnic,"A picnic for a rather large guest."])
+	if g.orders.picnic:
+		var post: String = g.post.objective(day)
+		entries.append(["The Friday Post",post if post else "Mail service restored. More post on Friday.",post.is_empty(),"Take the weekly mailbag from Willow Bank to Niall."])
+	if g.post.step == g.Post.Step.REGULAR:
+		var done: bool = g.lost.step == g.Lost.Step.HOME
+		entries.append(["The Lost Island","The breakfast club is open." if done else g._rowan_objective(),done,"Deliver bread to the school." if done else ("Use T / Y by the bed to wait for the next season." if g._waiting() else g.Lost.HINTS[g.lost.step])])
+	if g.cafe_open:
+		var m = g.mournes
+		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"Earned 12 coins." if m.giant==4 else m.HINTS[m.giant]])
+		entries.append([m.LUNCH,"Tin returned to Dessie." if m.lunch == 3 else m.MEALS[m.lunch],m.lunch==3,"Earned 6 coins." if m.lunch==3 else m.TIPS[m.lunch]])
+	return entries
+
+
+func current(g) -> String:
+	if g.pin > 0:
+		return ""
+	if g.mournes.tracking != "":
+		return g.mournes.tracking
+	if not g.cafe_open:
+		return "First crossing"
+	if g.chapter.step != g.Chapter.Step.REOPENED:
+		return "The Fourth Stop"
+	if g.tracked == "The Friday Post" and g._post_active():
+		return g.tracked
+	if g.tracked == "Bread round" and g.orders.remaining(g._day()) > 0:
+		return g.tracked
+	if g._mystery():
+		return "The Lost Island"
+	if g._post_active():
+		return "The Friday Post"
+	if g.orders.invitation and not g.orders.picnic:
+		return "Tea on Willow Bank"
+	return "Bread round" if g.orders.remaining(g._day()) > 0 else ""
+
+
+func open_page(g, title: String) -> void:
+	page = title
+	row = 0
+	if page == "Map":
+		g.preview_quest = false
+		g.chart_row = g.pin
+		g.zoom_level = 0
+	elif page == "Quests":
+		var list := quests(g)
+		for i in list.size():
+			if list[i][0] == current(g):
+				row = i
+
+
+func handle(g) -> void:
+	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag") or (page == "Map" and Input.is_action_just_pressed("chart")):
+		page = ""
+	elif page == "Map":
+		g._chart_input()
+	elif Input.is_action_just_pressed("chart"):
+		open_page(g,"Map")
+	elif page == "Quests":
+		var list := quests(g)
+		if Input.is_action_just_pressed("move_up"):
+			row = wrapi(row-1,0,list.size())
+		elif Input.is_action_just_pressed("move_down"):
+			row = wrapi(row+1,0,list.size())
+		elif Input.is_action_just_pressed("interact") and not list[row][2]:
+			var title: String = list[row][0]
+			g.pin = 0
+			g.mournes.tracking = title if g.mournes.active(title) else ""
+			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank"] else ""
+			open_page(g,"Map")
+			g.zoom_level = 1
+			g.preview_quest = true
+	g._redraw()
+
+
+func draw(g) -> void:
+	if page == "Map":
+		g._draw_chart()
+		return
+	var o = g.overlay
+	o.draw_rect(Rect2(0,0,960,540),g.INK)
+	g._label(Vector2(44,49),"LOUGHSIDE    /    "+page.to_upper(),23,g.GOLD)
+	g._label(Vector2(749,48),"DAY %d     •     YEAR %d" % [g._day()+1,1+floori(g._day()/112.0)],15,MINT)
+	o.draw_line(Vector2(44,68),Vector2(916,68),Color("#43616a"),2)
+	if page == "Friends":
+		for i in PEOPLE.size():
+			var person: String = PEOPLE[i]
+			var y := 100+i*43
+			if i%2 == 0:
+				o.draw_rect(Rect2(44,y-25,872,40),PAPER)
+			if i<6:
+				o.draw_texture_rect_region(g.PORTRAITS,Rect2(49,y-24,38,38),Rect2((i%3)*512,floori(i/3.0)*512,512,512))
+			else:
+				o.draw_circle(Vector2(69,y-5),14,Color("#44646a"))
+				g._label(Vector2(63,y),person.left(1),15,g.GOLD)
+			g._label(Vector2(104,y),person,18)
+			g._label(Vector2(270,y),PLACES[i],16,MINT)
+			var n: int = hearts.get(person,0)
+			for k in 10:
+				var p := Vector2(452+k*32,y-15)
+				var color := ROSE if k<n else Color("#4b666b")
+				for j in 7:
+					var inset: int = [1,0,0,0,1,2,3][j]
+					o.draw_rect(Rect2(p+Vector2(inset*3,j*3),Vector2(21-inset*6,3)),color)
+				o.draw_rect(Rect2(p+Vector2(9,0),Vector2(3,3)),PAPER if i%2==0 else g.INK)
+			g._label(Vector2(791,y),"%d / 10" % n,16)
+			if last.get(person,-1) == g._day():
+				g._label(Vector2(857,y),"Today",15,MINT)
+		g._label(Vector2(44,507),"One heart per person per day through chats, visits and deliveries.",16,MINT)
+	else:
+		var list := quests(g)
+		var choice: Array = list[row]
+		var active := current(g)
+		for i in list.size():
+			var y := 116+46*i
+			if row == i:
+				o.draw_rect(Rect2(44,y-28,368,41),Color("#365b5e"))
+			g._label(Vector2(57,y),list[i][0],18,g.GOLD if row==i else g.IVORY)
+			var status := "DONE" if list[i][2] else ("ACTIVE" if list[i][0]==active else "OPEN")
+			g._label(Vector2(327,y),status,14,MINT if status=="DONE" else g.GOLD)
+		o.draw_rect(Rect2(435,86,481,362),PAPER)
+		g._label(Vector2(460,128),choice[0],26,g.GOLD)
+		g._paragraph(Vector2(460,178),choice[1],430,21)
+		g._paragraph(Vector2(460,260),choice[3],423,18)
+		g._label(Vector2(460,418),"Completed" if choice[2] else "E / A   Track and view on map",17,MINT)
+		g._label(Vector2(44,507),"Up / Down   Choose quest      •      M / View   Map",16,MINT)
+	g._label(Vector2(779,507),"Esc / B   Back",16,g.GOLD)

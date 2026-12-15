@@ -29,6 +29,7 @@ func test() -> void:
 	round_trip()
 	friday_post()
 	lost_island()
+	side_stories()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -38,6 +39,46 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func side_stories() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	g.chapter.step = g.Chapter.Step.BROKEN
+	g.docked_berth = g.EAST_BERTH
+	g.ferry = g.docked_berth
+	g.player = Vector2(1954,279)
+	var start = g.coins
+	var m = g.mournes
+	walk(Vector2(1954,-330))
+	for p in [m.TENT,m.PRINT,m.CAIRN,m.TENT]:
+		walk(p)
+		g._interact()
+		verify(g.conversation != "")
+		g._interact()
+		reload_game()
+	verify(m.giant == 4 and g.coins == start+12 and m.tracking == "")
+	verify(g.book.hearts.get("Etta") == 1)
+	g._interact()
+	g._interact()
+	verify(g.coins == start+12)
+	g.minutes += 1440
+	g._interact()
+	g._interact()
+	verify(g.book.hearts.get("Etta") == 2)
+	for p in [m.PIER,m.GULL,m.PIER]:
+		g.player = p
+		verify(g._can_walk(p))
+		g._interact()
+		g._interact()
+		reload_game()
+	verify(m.lunch == 3 and g.coins == start+18)
+	verify(g.book.hearts.get("Dessie") == 1)
+	g._apply_game_state(g.new_game_state)
+	verify(g.book.hearts.is_empty() and m.giant == 0)
+	print("PASS Mourne trail, lunch tin, rewards and daily friendships")
 
 
 func lost_island() -> void:
@@ -238,6 +279,21 @@ func key(code) -> void:
 	await physics_frame
 
 
+func pad(button) -> void:
+	await process_frame
+	var ev = InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.device = 0
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await physics_frame
+	await physics_frame
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await physics_frame
+
+
 func menus() -> void:
 	verify(g.screen == g.Screen.TITLE)
 	await key(KEY_E)
@@ -251,7 +307,24 @@ func menus() -> void:
 	await key(KEY_X)
 	verify(g.stage == g.Stage.WALK_TO_PIER)
 	g.sound.settings_path = g.saves.directory.path_join("test_audio.cfg")
-	await key(KEY_ESCAPE)
+	await pad(JOY_BUTTON_START)
+	verify(g.screen == g.Screen.PAUSE)
+	var start_time = g.minutes
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page == "Friends")
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page == "Quests")
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page == "Map" and g.zoom_level==1)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(g.zoom_level==2)
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	verify(g.zoom_level==1 and g.minutes == start_time)
+	await pad(JOY_BUTTON_B)
+	await key(KEY_UP)
 	await key(KEY_UP)
 	verify(g.menu_row == 4)
 	var volume = g.sound.effects
@@ -275,7 +348,8 @@ func menus() -> void:
 	g.chapter.step = g.Chapter.Step.LETTER
 	await key(KEY_M)
 	verify(g.map_open)
-	await key(KEY_UP)
+	for n in 4:
+		await key(KEY_UP)
 	await key(KEY_E)
 	verify(not g.map_open and g.pin == 13)
 	verify(g._goal_position() == g._boarding_point())
@@ -285,7 +359,8 @@ func menus() -> void:
 	g._interact()
 	verify(g.stage == g.Stage.EXPLORE)
 	await key(KEY_M)
-	await key(KEY_DOWN)
+	for n in 4:
+		await key(KEY_DOWN)
 	await key(KEY_E)
 	verify(g.pin == 0 and not g.map_open)
 	print("PASS title, slot isolation, pause, volume and map")
