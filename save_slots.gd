@@ -22,7 +22,7 @@ func read_slot(slot: int, defaults: Dictionary) -> Dictionary:
 
 	var loaded := defaults.duplicate()
 	for key in defaults:
-		var value: Variant = state.get(key, defaults[key])
+		var value: Variant = state.get(key, 1 if key == "map_version" else defaults[key])
 		if typeof(value) != typeof(defaults[key]):
 			return {}
 		loaded[key] = value
