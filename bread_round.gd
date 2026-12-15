@@ -1,15 +1,16 @@
 extends RefCounted
 
 # Orders belong to a day, so visiting other islands or loading a slot never resets them.
-const CUSTOMERS := ["Una", "Bríd", "Rosie", "Finn McCool"]
-const PLACES := ["First house east of the café", "Eastshore garage", "Willow Bank boat shed", "Willow Bank shelter bell"]
-const PRICES := [9, 9, 11, 12]
+const CUSTOMERS := ["Una", "Bríd", "Rosie", "Finn McCool", "Schoolhouse"]
+const PLACES := ["First house east of the café", "Eastshore garage", "Willow Bank boat shed", "Willow Bank shelter bell", "Rowan Bank school"]
+const PRICES := [9, 9, 11, 12, 14]
 const DAYS := ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
 const GREETINGS := [
 	["You're a dote. Give us a shout next time you're passing.", "That's my lunch sorted. Have you tried it toasted with a bit of butter?"],
 	["Ach, brilliant. I've a pair of clean hands here somewhere.", "Stick it on the bench there, would ye? Well away from that tin of grease."],
 	["I got seven across at last. Harbour. Now stay for a cup while I get stuck on the next one.", "Set it on the windowsill there, love. I'll put the kettle on."],
-	["Ah, would you look at that. A whole loaf. Mind you, I could do with a second slice.", "That's grand. Tell Bríd I haven't touched a chimney since."]
+	["Ah, would you look at that. A whole loaf. Mind you, I could do with a second slice.", "That's grand. Tell Bríd I haven't touched a chimney since."],
+	["A warm loaf for the breakfast club. The tin on the step holds your payment.", "A small hand has left a thank-you note under the coins."]
 ]
 
 var visits := {}
@@ -17,6 +18,7 @@ var sold := 0
 var earnings := 0
 var invitation := false
 var picnic := false
+var school := false
 
 
 func serialise() -> Dictionary:
@@ -32,7 +34,7 @@ func restore(state: Dictionary) -> void:
 
 
 func count_customers() -> int:
-	return 4 if picnic else 3
+	return 5 if school else (4 if picnic else 3)
 
 
 func due(person: int, day: int) -> bool:

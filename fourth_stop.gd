@@ -19,6 +19,41 @@ const TITLE := "The Fourth Stop"
 
 # A beat holds the speaker, their line, and an optional camera or artwork cue.
 const SCENES := {
+	"rowan_log": [
+		["WEST PIER", "The plank under the flour sacks rocks on one nail. Beneath it, wrapped in oilcloth, is Grandad's first ferry log.", "log"],
+		["GRANDAD'S LOG  /  SPRING", "Rowan Bank. Last evacuation. Twenty-three aboard. Twenty-two ashore.", "log"],
+		["THE MARGIN", "One name has been scored out. R. K. A line in blue pencil runs from the missing island to Beacon pier.", "log"],
+		["GRANDAD", "In summer, when the lough drops, you can see her schoolbag caught under the steps. I wish I'd gone back for it.", "log"]
+	],
+	"rowan_catch": [
+		["BEACON PIER", "Your hook catches on a leather strap. The stitching gives, and a little brass luggage tag lands at your feet.", "strap"],
+		["THE BRASS TAG", "R. K.   •   ROWAN BANK SCHOOL. On the back, a child has scratched a crooked picture of a postbox.", "strap"],
+		["THE FERRY LOG", "Beside the initials is a drawing of a rowan leaf. Rosie might know who drew it.", "strap"]
+	],
+	"rowan_rosie": [
+		["ROSIE", "Where in under heaven did you get that? My ma sewed that strap on with fishing line.", "rosie"],
+		["ROSIE", "Rose Kelly. Aye, I'm your missing passenger. I got off at Beacon before the head count. I'd heard the school bell ringing out on the water.", "rosie"],
+		["ROSIE", "Your grandad came after me. We saw a hand lift the bell clear of the flood. Then the mist came down and the whole island went with it.", "rosie"],
+		["ROSIE", "Look west from Beacon when the rowans turn red. Here, give us your chart. I still know the way to school.", "rosie"]
+	],
+	"rowan_school": [
+		["ROWAN BANK  /  THE SCHOOL", "Twenty-three coat hooks. Twenty-two are bare. A small red scarf hangs from the last one.", "hooks"],
+		["THE SCHOOL REGISTER", "Rose Kelly, present. A thumbprint the size of a saucer has pressed a rowan leaf into the page.", "hooks"],
+		["A CHILD'S HANDWRITING", "If the water comes again, meet at the spiral stone. Go down the lane and turn west.", "hooks"]
+	],
+	"rowan_stone": [
+		["THE SPIRAL STONE", "Under the moss a boat is carved into the stone. Beside it, a giant kneels to shelter a flame.", "carving"],
+		["THE OLD PROMISE", "While the water rises, I will hide your homes. When the bread comes back, ring once and I will light the way.", "carving"],
+		["GRANDAD'S LOG", "I tried the bell every winter. Took me years to realise what I'd left behind. Nobody had baked here since the flood.", "carving"]
+	],
+	"rowan_promise": [
+		["ROSIE", "Hold that loaf a minute, %s. I've been waiting a brave while to ring this bell.", "lantern"],
+		["FINN McCOOL", "Rosie Kelly. You're late for school.", "lantern"],
+		["ROSIE", "And whose fault was that? You hid the place that well even the post couldn't find it.", "lantern"],
+		["FINN McCOOL", "I promised your people a safe place till they could come home. I kept the lamp lit. Your skipper here brought the bread.", "lantern"],
+		["ROSIE", "Give us the lamp, Finn. We'll take it from here.", "lantern"],
+		["THE FERRY LOG", "Rosie draws a line through the old head count. Twenty-three safe. Under tomorrow's date she writes the first order for the schoolhouse.", "lantern"]
+	],
 	"mailbag": [
 		["WILLOW BANK", "Rosie tips out the old postbag. Something rustles in the lining. Four stamped letters slip out through a torn seam.", "envelope"],
 		["ROSIE", "See that one for Maeve? Her wee lad wrote it on his first day at sea. He gave it to me the day they stopped collecting here.", "rosie"],

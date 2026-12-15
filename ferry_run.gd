@@ -4,6 +4,9 @@ enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CU
 enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
 enum Screen { TITLE, SLOTS, PLAY, PAUSE, CHARACTER }
 
+const Lost = preload("res://lost_island.gd")
+var lost := Lost.new()
+var season_prompt := false
 const Post = preload("res://friday_post.gd")
 var post := Post.new()
 const VillageLife = preload("res://village_life.gd")
@@ -253,6 +256,7 @@ func _ready() -> void:
 	groves.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
 	woods.index_trees(groves)
 	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
+	_register_action("wait_season", [KEY_T], [JOY_BUTTON_Y])
 	_register_action("bag", [KEY_B, KEY_I], [JOY_BUTTON_B])
 	_register_action("tool_can", [KEY_UP], [JOY_BUTTON_DPAD_UP])
 	_register_action("tool_axe", [KEY_DOWN], [JOY_BUTTON_DPAD_DOWN])
@@ -334,6 +338,8 @@ func _physics_process(delta: float) -> void:
 		in_game and _shower())
 	if screen == Screen.PLAY and not _dialogue_open() and not map_open:
 		if not journal_open:
+			if not bag_open and _season_input():
+				return
 			if Input.is_action_just_pressed("bag") or (bag_open and Input.is_action_just_pressed("pause_game")):
 				bag_open = not bag_open
 				_redraw()
@@ -503,7 +509,7 @@ func _game_state() -> Dictionary:
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
-		"chapter": chapter.serialise(), "orders": orders.serialise(), "post": post.serialise(), "felled": woods.felled,
+		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at,
 		"map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
@@ -519,7 +525,11 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "post":
+		if key == "lost_step":
+			lost.step = clampi(state[key],0,Lost.Step.HOME)
+		elif key == "chops":
+			woods.hits = state[key].duplicate()
+		elif key == "post":
 			post.restore(state[key])
 		elif key == "orders":
 			orders.restore(state[key])
@@ -533,6 +543,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	# Old saves have no fatigue flag. A player awake at night still needs sleep.
 	var clock_minutes := fposmod(minutes, 1440.0)
 	tired = tired or clock_minutes >= BEDTIME or clock_minutes < WAKE_TIME
+	season_prompt = false
+	orders.school = lost.step == Lost.Step.HOME
 	pin = clampi(pin,0,_destinations().size()-1)
 	wake.clear()
 	bag_open = false
@@ -749,6 +761,8 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
+	if lost.unlocked() and (Lost.PIER.has_point(point) or _inland(point,Lost.ISLAND)):
+		return not lost.blocked(point) and not woods.nearby(point,true,driving).is_finite()
 	if woods.nearby(point,true,driving).is_finite():
 		return false
 	if not WORLD.grow(-9).has_point(point):
@@ -791,6 +805,8 @@ func _sail(direction: Vector2, delta: float) -> void:
 
 
 func _can_sail(point: Vector2) -> bool:
+	if lost.unlocked() and (_inland(point,Lost.ISLAND,19) or Lost.PIER.grow(15).has_point(point)):
+		return false
 	if not WORLD.grow(-30).has_point(point):
 		return false
 	for area: Rect2 in ISLANDS:
@@ -817,6 +833,8 @@ func _destination() -> Vector2:
 
 
 func _boarding_point() -> Vector2:
+	if docked_berth == Lost.BERTH:
+		return Lost.BOARD
 	if docked_berth == Chapter.BERTH:
 		return Chapter.BOARD
 	if docked_berth == BEACON_BERTH:
@@ -939,7 +957,7 @@ func _ripe_bush() -> int:
 func _start_scene(key: String) -> void:
 	pin = 0
 	chapter.start(key)
-	if key == "bell":
+	if key in ["bell","rowan_promise"]:
 		sound.play("bell")
 	notice_time = 0.0
 	walk_phase = 0.0
@@ -962,6 +980,10 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed in Lost.SCENES:
+		lost.complete(completed)
+		orders.school = lost.step == Lost.Step.HOME
+		_show_notice("Schoolhouse orders unlocked" if orders.school else _rowan_objective())
 	match completed:
 		"mailbag", "postmark", "blue_letter", "post_run":
 			var fee := post.complete(completed,_day())
@@ -1027,6 +1049,9 @@ func _chapter_action() -> String:
 			if player.distance_to(Chapter.BELL) <= 26:
 				return "Ring the bell for tea"
 		Chapter.Step.REOPENED:
+			var clue := _rowan_action()
+			if not clue.is_empty():
+				return clue
 			if orders.picnic:
 				if player.distance_to(Chapter.POSTBOX) <= 24 and (post.step == Post.Step.BOX or post.available(_day())):
 					return Post.COLLECT
@@ -1043,6 +1068,11 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if not action.is_empty() and action == _rowan_action():
+		if lost.step == Lost.Step.BELL:
+			loaves -= 1
+		_start_scene(Lost.SCENES[lost.step])
+		return
 	if action.begins_with("Deliver to ") or action == "Ask about the order":
 		_fill_order()
 		return
@@ -1091,12 +1121,16 @@ func _chapter_interact(action: String) -> void:
 
 
 func _available_berths() -> Array:
+	if lost.unlocked():
+		return [WEST_BERTH,EAST_BERTH,BEACON_BERTH,Chapter.BERTH,Lost.BERTH]
 	if chapter.unlocked():
 		return [WEST_BERTH, EAST_BERTH, BEACON_BERTH, Chapter.BERTH]
 	return BERTHS
 
 
 func _objective_berth() -> Vector2:
+	if _mystery():
+		return _rowan_route()[0]
 	match chapter.step:
 		Chapter.Step.OVEN:
 			return WEST_BERTH if loaves == 0 else EAST_BERTH
@@ -1119,6 +1153,8 @@ func _chapter_goal() -> Vector2:
 		return Vector2.INF
 	if docked_berth != berth:
 		return _boarding_point()
+	if _mystery():
+		return _rowan_route()[1]
 	match chapter.step:
 		Chapter.Step.REOPENED:
 			if _post_active():
@@ -1433,6 +1469,12 @@ func _draw() -> void:
 	for area: Rect2 in ISLANDS:
 		_draw_land(area)
 	_draw_roads()
+	if lost.unlocked() and _visible_area().intersects(Lost.ISLAND.grow(150)):
+		_draw_land(Lost.ISLAND)
+		for path: Rect2 in Lost.PATHS:
+			_draw_path(path)
+		_draw_pier(Lost.PIER)
+		lost.draw(self)
 	_draw_pier(WEST_PIER)
 	_draw_pier(EAST_PIER)
 	_draw_beacon_island()
@@ -1469,6 +1511,9 @@ func _draw() -> void:
 func _draw_overlay() -> void:
 	if room == Room.OUTSIDE and screen == Screen.PLAY:
 		_atmosphere()
+	if season_prompt:
+		_draw_season_prompt()
+		return
 	if bag_open:
 		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"))
 		return
@@ -1656,7 +1701,7 @@ func _draw_path(area: Rect2) -> void:
 
 func _draw_pier(area: Rect2) -> void:
 	draw_rect(Rect2(area.position + Vector2(0, 6), area.size), Color("#133c536e"))
-	if area == BEACON_PIER or area == Chapter.PIER:
+	if area == BEACON_PIER or area == Chapter.PIER or area == Lost.PIER:
 		draw_set_transform(area.get_center(), PI / 2)
 		draw_texture_rect_region(HARBOUR, Rect2(-area.size.y / 2.0 - 3, -22, area.size.y + 6, 44), PIER_ART)
 		draw_set_transform(Vector2.ZERO)
@@ -1726,6 +1771,7 @@ func _draw_trees() -> void:
 
 func _draw_tree(point: Vector2) -> void:
 	var willow := point in Woodland.WILLOWS
+	var rowan := Woodland.ROWANS.find(point)
 	var size := 46 + posmod(int(point.x), 24)
 	var tint := Color.WHITE
 	if woods.felled.has(point):
@@ -1750,7 +1796,9 @@ func _draw_tree(point: Vector2) -> void:
 		point = Vector2.ZERO
 	elif woods.notched == point:
 		point.x += roundf(2 * sin(swing_time * 52) * swing_time / 0.25)
-	if willow:
+	if rowan >= 0:
+		lost.sprite(self,2,point,121 if rowan == 0 else 103,tint)
+	elif willow:
 		draw_texture_rect_region(Chapter.LANDING_ART, Rect2(point - Vector2(69,128), Vector2(138,128)), Rect2(14,517,509,480), tint)
 	else:
 		var base := point + Vector2(0, 11)
@@ -2046,6 +2094,8 @@ func _destinations() -> Array:
 			["Red postbox", Chapter.POSTBOX, Chapter.BERTH],
 			["Shelter bell", Chapter.BELL, Chapter.BERTH]
 		])
+	if lost.unlocked():
+		places.append(["Rowan Bank",Lost.SCHOOL,Lost.BERTH])
 	return places
 
 
@@ -2077,7 +2127,10 @@ func _draw_chart() -> void:
 	var font := ThemeDB.fallback_font
 	var scale_factor := 0.14
 	var origin := Vector2(196,250)
-	var names := ["Home Island","Eastshore","Beacon Island","Willow Bank"]
+	var names := ["Home Island","Eastshore","Beacon Island","Willow Bank","Rowan Bank"]
+	var islands := ISLANDS.duplicate()
+	if lost.unlocked():
+		islands.append(Lost.ISLAND)
 	var sites := _destinations()
 	overlay.draw_rect(Rect2(0,0,960,540), Color("#153c4b"))
 	for i in 12:
@@ -2085,8 +2138,8 @@ func _draw_chart() -> void:
 	for i in 17:
 		overlay.draw_line(Vector2(36+i*37,54),Vector2(36+i*37,470), Color("#71afbb15"))
 	_label(Vector2(34,40), "LOUGHSIDE    /    FERRY CHART", 21,GOLD)
-	for i in ISLANDS.size():
-		var area: Rect2 = ISLANDS[i]
+	for i in islands.size():
+		var area: Rect2 = islands[i]
 		var unknown := i == 3 and not chapter.unlocked()
 		for y in range(int(area.position.y), int(area.end.y), 4):
 			var coast := _coast(area,y)
@@ -2097,9 +2150,9 @@ func _draw_chart() -> void:
 		if Chapter.ISLAND.has_point(road.position) and not chapter.unlocked():
 			continue
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
-	for i in ISLANDS.size():
-		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-22),Vector2(0,21)][i]
-		var label: Vector2 = origin + ISLANDS[i].get_center()*scale_factor + offset - Vector2(61,11)
+	for i in islands.size():
+		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-22),Vector2(0,21),Vector2(0,-29)][i]
+		var label: Vector2 = origin + islands[i].get_center()*scale_factor + offset - Vector2(61,11)
 		var caption: String = "?" if i == 3 and not chapter.unlocked() else names[i]
 		overlay.draw_rect(Rect2(label,Vector2(122,22)),INK)
 		overlay.draw_string(font,label+Vector2(0,16),caption,HORIZONTAL_ALIGNMENT_CENTER,122,15,IVORY)
@@ -2170,7 +2223,7 @@ func _draw_hud() -> void:
 		Stage.SAILING:
 			objective = "Choose a shore or visit Beacon Island" if cafe_open else "Sail east to the café berth"
 			if cafe_open:
-				var ports := {WEST_BERTH:"West Pier", EAST_BERTH:"Eastshore", BEACON_BERTH:"Beacon Island", Chapter.BERTH:"Willow Bank"}
+				var ports := {WEST_BERTH:"West Pier", EAST_BERTH:"Eastshore", BEACON_BERTH:"Beacon Island", Chapter.BERTH:"Willow Bank", Lost.BERTH:"Rowan Bank"}
 				var target := _goal_position()
 				if ports.has(target):
 					objective = "Sail to " + ports[target]
@@ -2191,7 +2244,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if _post_active():
+			if _mystery():
+				objective = _rowan_objective()
+			elif _post_active():
 				objective = post.objective(_day())
 			detail = "Explore freely   •   %s to pause" % ("Start" if controller else "Esc")
 			if player.distance_to(_boarding_point()) <= 24.0:
@@ -2225,7 +2280,9 @@ func _draw_hud() -> void:
 			detail = "Walk up to the counter"
 
 	if not home_action.is_empty():
-		if home_action == "Pick blackberries" and equipped != Kit.Tool.BARROW:
+		if home_action == SLEEP_ACTION and _waiting():
+			detail = "%s   Sleep    •    %s   Rest until %s" % [interact,"Y" if controller else "T",SEASONS[Lost.SEASON[lost.step]]]
+		elif home_action == "Pick blackberries" and equipped != Kit.Tool.BARROW:
 			detail = "→   Equip wheelbarrow to gather berries"
 		elif home_action in ["Chop tree","Split a log"] and equipped != Kit.Tool.AXE:
 			detail = "↓   Equip axe for firewood"
@@ -2361,12 +2418,16 @@ func _draw_cutscene() -> void:
 	var beat := chapter.current()
 	var cue: String = beat[2]
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
-	if cue in ["catch", "crash", "giant", "repair", "relit", "memory", "tea"]:
+	if cue in ["catch", "crash", "giant", "repair", "relit", "memory", "tea", "lantern", "log"]:
 		var picture := REPAIR if cue in ["repair", "relit"] else Chapter.SQUALL
 		if cue == "memory":
 			picture = MEMORY
 		elif cue == "tea":
 			picture = PICNIC
+		elif cue == "lantern":
+			picture = Lost.PROMISE
+		elif cue == "log":
+			picture = WHEELHOUSE
 		var zoom := 1.0 + 0.035 * progress
 		var centre := Vector2(480,270)
 		if cue == "memory":
@@ -2386,7 +2447,10 @@ func _draw_cutscene() -> void:
 			var at := Vector2(fposmod(i * 137 - time * 118, 960), fposmod(i * 53 + time * 320, 540))
 			overlay.draw_line(at, at + Vector2(-4,12), Color("#b2dcf675"), 1)
 	overlay.draw_rect(Rect2(0,0,960,39), Color("#101f29eb"))
-	_label(Vector2(32,26), "THE FRIDAY POST" if chapter.scene in Post.SCENES else "THE FOURTH STOP", 15, GOLD)
+	var title := "THE FRIDAY POST" if chapter.scene in Post.SCENES else "THE FOURTH STOP"
+	if chapter.scene in Lost.SCENES:
+		title = "THE LOST ISLAND"
+	_label(Vector2(32,26), title, 15, GOLD)
 	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
 	var line: String = beat[1]
 	_draw_story(beat[0], line % player_name if "%s" in line else line)
@@ -2443,7 +2507,7 @@ func _tool_input() -> void:
 
 
 func _by_water() -> bool:
-	return WEST_PIER.has_point(player) or EAST_PIER.has_point(player) or BEACON_PIER.has_point(player) or Chapter.PIER.has_point(player)
+	return (lost.unlocked() and Lost.PIER.has_point(player)) or WEST_PIER.has_point(player) or EAST_PIER.has_point(player) or BEACON_PIER.has_point(player) or Chapter.PIER.has_point(player)
 
 
 func _advance_fishing(delta: float, direction: Vector2) -> void:
@@ -2463,7 +2527,7 @@ func _advance_fishing(delta: float, direction: Vector2) -> void:
 
 func _fish() -> void:
 	if cast_time < 0.0:
-		if _space():
+		if _rowan_catch() or _space():
 			sound.play("splash", 0.42)
 			cast_time = 0.0
 			bite_at = randf_range(1.5, 3.5)
@@ -2471,6 +2535,8 @@ func _fish() -> void:
 		return
 	if cast_time < bite_at:
 		_show_notice("Too soon! Wait for the splash.")
+	elif _rowan_catch():
+		_start_scene("rowan_catch")
 	elif _space():
 		fish += 1
 		_show_notice("Caught a trout   •   %d in bag" % fish)
@@ -2506,9 +2572,9 @@ func _chop() -> void:
 	walk_direction = player.direction_to(tree)
 	if woods.swing(tree, minutes):
 		wood += 1
-		_show_notice("Collected firewood   •   %d in bag" % wood)
+		_show_notice("5 / 5   •   +1 firewood   •   %d in backpack" % wood)
 	else:
-		_show_notice("One more swing")
+		_show_notice("Axe   %d / %d swings" % [woods.hits[tree], Woodland.SWINGS])
 
 
 func _draw_tool(at: Vector2) -> void:
@@ -2551,7 +2617,7 @@ func _water_level() -> float:
 	# Search the same outline used by the terrain. Curved coves often put
 	# the nearest water diagonally above or below the player's feet.
 	var distance := 220.0
-	for island: Rect2 in ISLANDS:
+	for island: Rect2 in (ISLANDS + [Lost.ISLAND] if lost.unlocked() else ISLANDS):
 		if not _inland(player, island):
 			continue
 		distance = minf(distance, minf(player.y - island.position.y, island.end.y - player.y))
@@ -2598,6 +2664,8 @@ func _day() -> int:
 
 
 func _order_target() -> int:
+	if orders.school and player.distance_to(Lost.SCHOOL) < 24:
+		return 4
 	if _near_resident(5, Chapter.UNA, 27):
 		return 0
 	if _near_resident(3, GARAGE, 33) and mileage < 4800:
@@ -2645,17 +2713,21 @@ func _order_berth() -> Vector2:
 		return WEST_BERTH
 	if orders.invitation and not orders.picnic and berries >= 3:
 		return Chapter.BERTH
+	if docked_berth == Lost.BERTH and orders.due(4,_day()):
+		return Lost.BERTH
 	if docked_berth == Chapter.BERTH and (orders.due(2,_day()) or orders.due(3,_day())):
 		return Chapter.BERTH
 	if orders.due(0,_day()) or orders.due(1,_day()):
 		return EAST_BERTH
 	if orders.due(2,_day()) or orders.due(3,_day()):
 		return Chapter.BERTH
-	return Vector2.INF
+	return Lost.BERTH if orders.due(4,_day()) else Vector2.INF
 
 
 func _order_goal() -> Vector2:
 	match docked_berth:
+		Lost.BERTH:
+			return Lost.SCHOOL
 		WEST_BERTH:
 			return COTTAGE_DOOR if flour_bags > 0 and yeast > 0 else SHOP_DOOR
 		EAST_BERTH:
@@ -2673,7 +2745,7 @@ func _round_log() -> void:
 	_label(Vector2(338,199), "DROP-OFF", 15, GOLD)
 	_label(Vector2(660,199), "TODAY", 15, GOLD)
 	for person in orders.count_customers():
-		var y := 232 + person*34
+		var y := 225 + person*28
 		var complete := not orders.due(person, day)
 		var status := "Paid" if complete else "%d coins" % RoundBook.PRICES[person]
 		_label(Vector2(160,y), RoundBook.CUSTOMERS[person])
@@ -2686,6 +2758,14 @@ func _round_log() -> void:
 		hint = "The Friday Post   •   " + post.objective(day)
 	elif orders.picnic:
 		hint = "Friday post   •   Collect at the red box on Fridays. Deliver to Niall."
+	if _mystery():
+		_label(Vector2(160,350),"The Lost Island   •   " + _rowan_objective(),17,GOLD)
+		var clue: String = Lost.HINTS[lost.step]
+		if _waiting():
+			clue = "Keep playing or press T / Y by the cottage bed to advance the calendar. This clue stays available once its season arrives."
+		_paragraph(Vector2(160,377),clue,640,16)
+		_label(Vector2(160,445),"J / X   Close log     •     " + hint,14,GOLD)
+		return
 	_label(Vector2(160,375),hint,17,GOLD)
 	_label(Vector2(160,407),"Total deliveries   %d     •     Earnings   %d coins" % [orders.sold, orders.earnings], 16)
 	_label(Vector2(160,446),"J  /  X    Close log",16,GOLD)
@@ -2695,6 +2775,10 @@ func _sleep() -> void:
 	var morning := _day() * 1440.0 + WAKE_TIME
 	if morning <= minutes:
 		morning += 1440.0
+	_rest_until(morning)
+
+
+func _rest_until(morning: float) -> void:
 	tired = false
 	wake_fade = 1.0
 	var skipped := (morning - minutes) / 2.0
@@ -2864,3 +2948,88 @@ func _draw_intro() -> void:
 
 func _post_active() -> bool:
 	return orders.picnic and not post.objective(_day()).is_empty()
+
+func _mystery() -> bool:
+	return post.step == Post.Step.REGULAR and lost.step < Lost.Step.HOME
+
+
+func _waiting() -> bool:
+	return _mystery() and _day() < lost.ready_day()
+
+
+func _rowan_objective() -> String:
+	if _waiting():
+		return "The Lost Island   •   " + SEASONS[Lost.SEASON[lost.step]]
+	if lost.step == Lost.Step.BELL and loaves == 0:
+		return "Bake a loaf for Rowan Bank"
+	return Lost.GOALS[lost.step]
+
+
+func _rowan_route() -> Array:
+	if _waiting():
+		return [WEST_BERTH, COTTAGE_DOOR]
+	match lost.step:
+		Lost.Step.LOG:
+			return [WEST_BERTH, Lost.LOG]
+		Lost.Step.FISH:
+			return [BEACON_BERTH, BEACON_BOARDING]
+		Lost.Step.ROSIE:
+			return [Chapter.BERTH, Chapter.ROSIE]
+		Lost.Step.SCHOOL:
+			return [Lost.BERTH, Lost.SCHOOL]
+		Lost.Step.STONE:
+			return [Lost.BERTH, Lost.STONE]
+		_:
+			if loaves == 0:
+				return [WEST_BERTH, COTTAGE_DOOR if flour_bags > 0 and yeast > 0 else SHOP_DOOR]
+			return [Lost.BERTH, Lost.BELL]
+
+
+func _rowan_action() -> String:
+	if not _mystery() or _waiting():
+		return ""
+	match lost.step:
+		Lost.Step.LOG:
+			if player.distance_to(Lost.LOG) < 17:
+				return "Lift the loose plank"
+		Lost.Step.ROSIE:
+			if _near_resident(4, Chapter.ROSIE, 27):
+				return "Show Rosie the brass tag"
+		Lost.Step.SCHOOL:
+			if player.distance_to(Lost.SCHOOL) < 25:
+				return "Read the school register"
+		Lost.Step.STONE:
+			if player.distance_to(Lost.STONE) < 23:
+				return "Clear moss from the stone"
+		Lost.Step.BELL:
+			if player.distance_to(Lost.BELL) < 23 and loaves > 0:
+				return "Offer a loaf and ring once"
+	return ""
+
+
+func _rowan_catch() -> bool:
+	return _mystery() and not _waiting() and lost.step == Lost.Step.FISH and BEACON_PIER.has_point(player)
+
+
+func _season_input() -> bool:
+	if season_prompt:
+		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
+			season_prompt = false
+		elif Input.is_action_just_pressed("interact"):
+			season_prompt = false
+			_rest_until(lost.ready_day()*1440.0 + WAKE_TIME)
+		_redraw()
+		return true
+	if room == Room.HOME and _waiting() and _room_action() == SLEEP_ACTION and Input.is_action_just_pressed("wait_season"):
+		season_prompt = true
+		_redraw()
+		return true
+	return false
+
+
+func _draw_season_prompt() -> void:
+	overlay.draw_rect(Rect2(110,145,740,240),INK)
+	overlay.draw_rect(Rect2(110,145,740,240),GOLD,false,2)
+	_label(Vector2(148,198),"Rest until " + SEASONS[Lost.SEASON[lost.step]] + "?",27,GOLD)
+	_paragraph(Vector2(148,245),"Wake at 07:00 on day %d. This advances %d calendar days. Daily orders and Friday collections in between will pass." % [lost.ready_day()+1,lost.ready_day()-_day()],660,19)
+	_label(Vector2(148,350),"E / A   Confirm        Esc / B   Cancel",18,GOLD)

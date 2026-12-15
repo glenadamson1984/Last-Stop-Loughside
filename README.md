@@ -39,9 +39,15 @@ After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Ba
 
 Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accept bread along their walking routes and at their usual drop-offs. Finn at Eastshore Motors is a different character from Finn McCool.
 
+## The Lost Island
+
+After restoring the Friday Post, lift the loose board halfway along West Pier. Follow Grandad's log with **J**. Fish off Beacon Island in summer and visit Rosie in autumn. Once Rowan Bank appears on the chart, sail north between Home Island and Beacon Island, then west to its pier. On the way home, steer east around the tip of West Pier before docking. Finish the winter story to unlock a daily schoolhouse order worth 14 coins.
+
+Clues stay available after their season starts. When waiting for a clue, press **T** or controller **Y** at the cottage bed to skip to its season. Confirm with **E** or **A**, or cancel with **Esc** or controller **B**. This skips intervening delivery days. Interact normally for one night's sleep.
+
 ## Island life
 
-- **Wood and warmth** — Use the axe twice near a tree, or split logs at the woodlot. Felled trees regrow after three days when the player and van are clear. Feed the stove inside your cottage. Each log lasts 90 seconds of play. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to wake rested at the next 07:00. Sleeping after midnight but before 07:00 wakes you that same morning.
+- **Wood and warmth** — Use the axe five times near a tree to add one log to your backpack. Each tree remembers your swings across saves. Split logs at the woodlot. Felled trees regrow after three days when the player and van are clear. Feed the stove inside your cottage. Each log lasts 90 seconds of play. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to wake rested at the next 07:00. Sleeping after midnight but before 07:00 wakes you that same morning.
 - **Bread** — Buy flour and yeast for four coins at Niall's shop, then bake a loaf at the cottage. Alternatively buy wheat seed, sow it south of the cottage, water it twice when prompted, harvest and grind the wheat at the mill. Niall pays seven coins for bread.
 - **Fishing and berries** — Cast from a pier, wait for the bobber to splash and interact within two seconds. Stow the rod before boarding. Niall pays five coins per trout and two per load of blackberries. Pick ripe bushes with the wheelbarrow. Berries return in 6–24 game hours.
 - **Deliveries** — After reopening the bakery, use the log to check daily orders. Deliver one loaf per customer before midnight. Finish a full round to earn a tea invitation. The basket bike costs 24 coins. It travels with you when stowed. Eastshore Motors sells a van for 45 coins. Park before approaching Bríd at the garage for a three-coin repair.

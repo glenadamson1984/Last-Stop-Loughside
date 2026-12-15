@@ -1,9 +1,12 @@
 extends RefCounted
 
+const SWINGS := 5
+var hits := {}
 const CELL := 48
 const REACH := 26.0
 const REGROW_MINUTES := 3 * 1440
 const WILLOWS := [Vector2(683,1056),Vector2(1046,1127),Vector2(696,905)]
+const ROWANS := [Vector2(-123,-839),Vector2(-289,-772)]
 const HOME := [Vector2(50,169),Vector2(90,151),Vector2(121,154),Vector2(44,370),Vector2(206,434)]
 var cells := {}
 var felled := {}
@@ -13,8 +16,8 @@ var fall_time := 0.0
 
 
 func index_trees(points: Array[Vector2]) -> void:
-	for point in HOME + WILLOWS + points:
-		if not HOME.has(point) and not WILLOWS.has(point) and int(point.x) % 4 == 0:
+	for point in HOME + WILLOWS + ROWANS + points:
+		if not HOME.has(point) and not WILLOWS.has(point) and not ROWANS.has(point) and int(point.x) % 4 == 0:
 			continue
 		var cell := Vector2i((point / CELL).floor())
 		if not cells.has(cell):
@@ -51,9 +54,11 @@ func nearby(point: Vector2, collision: bool, vehicle := false) -> Vector2:
 
 
 func swing(tree: Vector2, minutes: float) -> bool:
-	if tree != notched:
-		notched = tree
+	notched = tree
+	hits[tree] = hits.get(tree,0) + 1
+	if hits[tree] < SWINGS:
 		return false
+	hits.erase(tree)
 	felled[tree] = minutes + REGROW_MINUTES
 	notched = Vector2.INF
 	falling = tree

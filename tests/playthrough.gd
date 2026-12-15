@@ -28,6 +28,7 @@ func test() -> void:
 	g._apply_game_state(g.new_game_state)
 	round_trip()
 	friday_post()
+	lost_island()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -37,6 +38,77 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func lost_island() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	g.chapter.step = g.Chapter.Step.REOPENED
+	g.orders.picnic = true
+	g.post.step = g.Post.Step.REGULAR
+	g.player = g.Lost.LOG
+	g._interact()
+	finish_scene("rowan_log")
+	verify(g._waiting())
+	g._rest_until(28*1440+420)
+	walk(g._boarding_point())
+	g._interact()
+	cross(g.BEACON_BERTH)
+	g.equipped = g.Kit.Tool.ROD
+	g._interact()
+	g._advance_fishing(g.bite_at+0.1,Vector2.ZERO)
+	g._interact()
+	finish_scene("rowan_catch")
+	g.equipped = g.Kit.Tool.NONE
+	g._rest_until(56*1440+420)
+	g._interact()
+	cross(g.Chapter.BERTH)
+	walk(Vector2(829,1052))
+	walk(g.Chapter.ROSIE+Vector2(-12,2))
+	g._interact()
+	finish_scene("rowan_rosie")
+	verify(g.lost.unlocked())
+	walk(Vector2(829,1052))
+	walk(g._boarding_point())
+	g._interact()
+	via(Vector2(330,-200))
+	via(Vector2(300,-510))
+	cross(g.Lost.BERTH)
+	walk(g.Lost.SCHOOL)
+	g._interact()
+	finish_scene("rowan_school")
+	walk(Vector2(-180,-884))
+	walk(g.Lost.STONE)
+	g._interact()
+	finish_scene("rowan_stone")
+	walk(Vector2(-180,-884))
+	walk(g._boarding_point())
+	g._interact()
+	via(Vector2(300,-510))
+	via(Vector2(410,327))
+	cross(g.WEST_BERTH)
+	g._rest_until(84*1440+420)
+	g.loaves = 2
+	g._interact()
+	via(Vector2(410,327))
+	via(Vector2(300,-510))
+	cross(g.Lost.BERTH)
+	walk(Vector2(-180,-790))
+	walk(g.Lost.BELL)
+	g._interact()
+	verify(g.loaves == 1 and g.chapter.scene == "rowan_promise")
+	reload_game()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.orders.school and g.lost.step == g.Lost.Step.HOME)
+	walk(Vector2(-180,-790))
+	walk(g.Lost.SCHOOL)
+	var balance = g.coins
+	g._interact()
+	verify(g.coins == balance+14 and g.loaves == 0)
+	print("PASS Lost Island and school delivery")
 
 
 func friday_post() -> void:
@@ -264,6 +336,11 @@ func fieldwork() -> void:
 	g.equipped = 1
 	g._interact()
 	verify(g.woods.notched == tree)
+	for hit in range(2,5):
+		g._interact()
+		verify(g.woods.hits[tree] == hit and g.wood == 0 and not g._can_walk(tree))
+	reload_game()
+	verify(g.woods.hits[tree] == 4)
 	g._interact()
 	verify(g.wood == 1 and g._can_walk(tree))
 	verify(g.saves.write_slot(0, g._game_state()) == OK)
@@ -492,7 +569,7 @@ func walk(point: Vector2) -> void:
 	quit(1)
 
 
-func cross(to: Vector2) -> void:
+func via(to: Vector2) -> void:
 	for i in 1300:
 		if g.ferry.distance_to(to) < 24:
 			break
@@ -501,6 +578,11 @@ func cross(to: Vector2) -> void:
 	for i in 40:
 		g._sail(Vector2.ZERO, 1.0 / 60)
 	Input.action_release("brake")
+	verify(g.ferry.distance_to(to) < 40)
+
+
+func cross(to: Vector2) -> void:
+	via(to)
 	print("Landing ", g.ferry, " destination ", to)
 	verify(g._dock_ready())
 	g._interact()
