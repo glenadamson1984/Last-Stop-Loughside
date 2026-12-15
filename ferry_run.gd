@@ -2,9 +2,21 @@ extends Node2D
 
 enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE, SHOP_SCENE, SHOP_MENU }
 enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
-enum Screen { SLOTS, PLAY, PAUSE }
+enum Screen { TITLE, SLOTS, PLAY, PAUSE, CHARACTER }
 
 const SaveSlots = preload("res://save_slots.gd")
+
+const DEFAULT_NAME := "Glenn"
+const CHARACTER_FIELDS := ["Name", "Character", "Hair", "Top", "Trousers", "Footwear", "Start game"]
+const CHARACTER_OPTIONS := [
+	["Girl", "Boy"],
+	["Brunette", "Blond"],
+	["Rust", "Moss", "Navy"],
+	["Charcoal", "Denim", "Tan"],
+	["White trainers", "Boots"]
+]
+const TOP_COLORS := [Color("#c77c53"), Color("#83975c"), Color("#537997")]
+const TROUSER_COLORS := [Color("#34454b"), Color("#536e8c"), Color("#a98a67")]
 
 const WORLD := Rect2(0, 90, 960, 376)
 const WEST_LAND := Rect2(23, 108, 235, 341)
@@ -43,7 +55,7 @@ const GOLD := Color("#f5bb70")
 const INK := Color("#16282f")
 
 const CAFE_LINES := [
-	"Ach, there you are with the flour. I thought I'd have to shut up shop.",
+	"Ach, %s, there you are. I thought I'd have to shut up shop.",
 	"Call in when you're passing. I'll have a wee loaf set by for you."
 ]
 
@@ -62,12 +74,20 @@ const SHOP_LINES := [
 ]
 
 var saves := SaveSlots.new()
-var screen := Screen.SLOTS
+var screen := Screen.TITLE
 var menu_row := 0
 var active_slot := -1
 var menu_message := ""
 var slot_labels: Array[String] = []
 var new_game_state: Dictionary
+var name_field: LineEdit
+var pending_slot := -1
+var player_name := DEFAULT_NAME
+var character_style := 1
+var hair_color := 0
+var top_color := 0
+var trouser_color := 0
+var footwear := 0
 
 var coins := 8
 var flour_bags := 0
@@ -120,6 +140,15 @@ func _ready() -> void:
 	_register_action("interact", [KEY_E, KEY_SPACE], [JOY_BUTTON_A])
 	_register_action("brake", [KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("pause_game", [KEY_ESCAPE], [JOY_BUTTON_START])
+	name_field = LineEdit.new()
+	name_field.position = Vector2(344, 146)
+	name_field.size = Vector2(201, 31)
+	name_field.max_length = 20
+	name_field.placeholder_text = DEFAULT_NAME
+	name_field.accessibility_name = "Character name"
+	name_field.text_submitted.connect(_finish_name_edit)
+	add_child(name_field)
+	name_field.hide()
 	new_game_state = _game_state()
 	_refresh_slots()
 
@@ -153,6 +182,22 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if screen == Screen.TITLE:
+		time += delta
+		if Input.is_action_just_pressed("interact"):
+			screen = Screen.SLOTS
+			menu_row = 0
+			menu_message = ""
+		queue_redraw()
+		return
+	if screen == Screen.SLOTS and Input.is_action_just_pressed("pause_game"):
+		screen = Screen.TITLE
+		queue_redraw()
+		return
+	if screen == Screen.CHARACTER:
+		_character_input()
+		queue_redraw()
+		return
 	if Input.is_action_just_pressed("pause_game") and screen != Screen.SLOTS:
 		_toggle_pause()
 		queue_redraw()
@@ -203,7 +248,9 @@ func _game_state() -> Dictionary:
 		"return_stage": return_stage, "shop_selection": shop_selection, "met_niall": met_niall,
 		"coins": coins, "flour_bags": flour_bags, "yeast": yeast, "seeds": seeds,
 		"wheat": wheat, "loaves": loaves, "crop": crop, "growth_time": growth_time,
-		"wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time
+		"wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time,
+		"player_name": player_name, "character_style": character_style, "hair_color": hair_color,
+		"top_color": top_color, "trouser_color": trouser_color, "footwear": footwear
 	}
 
 
@@ -220,7 +267,7 @@ func _refresh_slots() -> void:
 	for slot in SaveSlots.SLOT_COUNT:
 		var state := saves.read_slot(slot, new_game_state)
 		if not state.is_empty():
-			slot_labels.append("Continue   /   %d coins" % state["coins"])
+			slot_labels.append("%s   /   %d coins" % [state["player_name"], state["coins"]])
 		elif saves.has_slot(slot):
 			slot_labels.append("Save unavailable")
 		else:
@@ -235,8 +282,8 @@ func _confirm_menu() -> void:
 			if state.is_empty():
 				menu_message = "This save could not be read."
 				return
-		elif saves.write_slot(menu_row, state) != OK:
-			menu_message = "Could not create a save. Check the game's storage."
+		else:
+			_begin_character_setup()
 			return
 		active_slot = menu_row
 		_apply_game_state(state)
@@ -258,6 +305,81 @@ func _confirm_menu() -> void:
 		_refresh_slots()
 		screen = Screen.SLOTS
 		menu_message = ""
+
+
+func _finish_name_edit(_entry: String) -> void:
+	name_field.release_focus()
+
+
+func _begin_character_setup() -> void:
+	pending_slot = menu_row
+	_apply_game_state(new_game_state)
+	name_field.text = DEFAULT_NAME
+	name_field.show()
+	menu_row = 0
+	menu_message = ""
+	screen = Screen.CHARACTER
+
+
+func _character_input() -> void:
+	if name_field.has_focus():
+		if Input.is_action_just_pressed("pause_game"):
+			name_field.release_focus()
+		return
+	if Input.is_action_just_pressed("pause_game"):
+		name_field.hide()
+		menu_row = pending_slot
+		pending_slot = -1
+		menu_message = ""
+		screen = Screen.SLOTS
+		return
+	if Input.is_action_just_pressed("move_up"):
+		menu_row = wrapi(menu_row - 1, 0, CHARACTER_FIELDS.size())
+	elif Input.is_action_just_pressed("move_down"):
+		menu_row = wrapi(menu_row + 1, 0, CHARACTER_FIELDS.size())
+	if Input.is_action_just_pressed("move_left"):
+		_cycle_appearance(-1)
+	elif Input.is_action_just_pressed("move_right"):
+		_cycle_appearance(1)
+	elif Input.is_action_just_pressed("interact"):
+		if menu_row == 0:
+			name_field.grab_focus()
+			name_field.select_all()
+		elif menu_row == CHARACTER_FIELDS.size() - 1:
+			_start_new_game()
+		else:
+			_cycle_appearance(1)
+
+
+func _cycle_appearance(direction: int) -> void:
+	match menu_row:
+		1:
+			character_style = wrapi(character_style + direction, 0, CHARACTER_OPTIONS[0].size())
+		2:
+			hair_color = wrapi(hair_color + direction, 0, CHARACTER_OPTIONS[1].size())
+		3:
+			top_color = wrapi(top_color + direction, 0, TOP_COLORS.size())
+		4:
+			trouser_color = wrapi(trouser_color + direction, 0, TROUSER_COLORS.size())
+		5:
+			footwear = wrapi(footwear + direction, 0, CHARACTER_OPTIONS[4].size())
+
+
+func _start_new_game() -> void:
+	player_name = name_field.text.strip_edges()
+	if player_name.is_empty():
+		player_name = DEFAULT_NAME
+	if saves.has_slot(pending_slot) or saves.write_slot(pending_slot, _game_state()) != OK:
+		menu_message = "Could not create a save in this slot. Press Esc to go back."
+		return
+	active_slot = pending_slot
+	pending_slot = -1
+	name_field.hide()
+	screen = Screen.PLAY
+
+
+func _maeve_line() -> String:
+	return CAFE_LINES[0] % player_name if dialogue_line == 0 else CAFE_LINES[dialogue_line]
 
 
 func _walk(direction: Vector2, delta: float) -> void:
@@ -508,7 +630,13 @@ func _draw() -> void:
 	if stage != Stage.SAILING:
 		_draw_person(player)
 	_draw_goal()
+	if screen == Screen.TITLE:
+		_draw_title()
+		return
 	_draw_hud()
+	if screen == Screen.CHARACTER:
+		_draw_character_setup()
+		return
 	if screen != Screen.PLAY:
 		_draw_game_menu()
 		return
@@ -516,7 +644,7 @@ func _draw() -> void:
 		Stage.INTRO:
 			_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
 		Stage.CAFE_CUTSCENE:
-			_draw_story("MAEVE  /  LOUGHSIDE CAFÉ", CAFE_LINES[dialogue_line])
+			_draw_story("MAEVE  /  LOUGHSIDE CAFÉ", _maeve_line())
 		Stage.BEACON_SCENE:
 			_draw_story("THE FERRY LOG  /  BEACON ISLAND", BEACON_LINES[0])
 		Stage.SHOP_SCENE:
@@ -730,18 +858,29 @@ func _draw_ferry() -> void:
 
 
 func _draw_person(at: Vector2) -> void:
-	var point := at.round()
-	var stride := roundf(sin(walk_phase) * 3.0)
-	draw_rect(Rect2(point + Vector2(-7, 2), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
-	draw_rect(Rect2(point + Vector2(-5, stride), Vector2(4, 6)), INK)
-	draw_rect(Rect2(point + Vector2(1, -stride), Vector2(4, 6)), INK)
-	draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 11)), Color("#cf9053"))
-	draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
-	draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), Color("#6e4045"))
-	if walk_direction.y >= -0.6:
-		draw_rect(Rect2(point + Vector2(1 if walk_direction.x >= 0 else -3, -12), Vector2(2, 2)), INK)
+	_draw_avatar(at.round(), walk_direction, roundf(sin(walk_phase) * 3.0))
 	if stage == Stage.WALK_TO_CAFE:
-		_draw_crate(point + Vector2(8, -3))
+		_draw_crate(at.round() + Vector2(8, -3))
+
+
+func _draw_avatar(point: Vector2, facing: Vector2, stride: float) -> void:
+	var hair := Color("#654139") if hair_color == 0 else Color("#e0b96a")
+	var shoes := Color("#f4f1e5") if footwear == 0 else Color("#5e493d")
+	var trousers: Color = TROUSER_COLORS[trouser_color]
+	draw_rect(Rect2(point + Vector2(-7, 4), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
+	draw_rect(Rect2(point + Vector2(-5, stride - 1), Vector2(4, 7)), trousers)
+	draw_rect(Rect2(point + Vector2(1, -stride - 1), Vector2(4, 7)), trousers)
+	draw_rect(Rect2(point + Vector2(-5, stride + 4), Vector2(4, 3)), shoes)
+	draw_rect(Rect2(point + Vector2(1, -stride + 4), Vector2(4, 3)), shoes)
+	draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 10)), TOP_COLORS[top_color])
+	if character_style == 0:
+		draw_rect(Rect2(point + Vector2(-6, -16), Vector2(12, 11)), hair)
+	draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
+	draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), hair)
+	if facing.y < -0.6:
+		draw_rect(Rect2(point + Vector2(-4, -14), Vector2(8, 5)), hair)
+	else:
+		draw_rect(Rect2(point + Vector2(1 if facing.x >= 0 else -3, -12), Vector2(2, 2)), INK)
 
 
 func _draw_crate(at: Vector2) -> void:
@@ -834,6 +973,19 @@ func _draw_hud() -> void:
 		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 
 
+func _draw_title() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.54))
+	draw_rect(Rect2(178, 137, 604, 269), Color("#1b3038"))
+	draw_rect(Rect2(178, 137, 604, 269), Color("#c59160"), false, 2)
+	draw_string(font, Vector2(178, 208), "Last Stop,", HORIZONTAL_ALIGNMENT_CENTER, 604, 41, IVORY)
+	draw_string(font, Vector2(178, 270), "Loughside", HORIZONTAL_ALIGNMENT_CENTER, 604, 57, IVORY)
+	draw_line(Vector2(396, 298), Vector2(564, 298), GOLD, 2)
+	var button := "A" if input_hint.begins_with("Stick") else "E / Space"
+	draw_string(font, Vector2(178, 347), "Press %s to begin" % button, HORIZONTAL_ALIGNMENT_CENTER, 604, 20, GOLD)
+	draw_string(font, Vector2(0, 503), "Developed by Modern Software", HORIZONTAL_ALIGNMENT_CENTER, 960, 18, IVORY)
+
+
 func _draw_game_menu() -> void:
 	var font := ThemeDB.fallback_font
 	var slot_screen := screen == Screen.SLOTS
@@ -856,6 +1008,35 @@ func _draw_game_menu() -> void:
 		draw_string(font, Vector2(256, 384), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var control := "D-pad and A" if input_hint.begins_with("Stick") else "Up / Down and E or Space"
 	draw_string(font, Vector2(256, 411), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+
+
+func _draw_character_setup() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.72))
+	draw_rect(Rect2(202, 79, 556, 388), Color("#1c3038"))
+	draw_rect(Rect2(202, 79, 556, 388), GOLD, false, 2)
+	draw_string(font, Vector2(223, 121), "CREATE YOUR CHARACTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	var selections := [character_style, hair_color, top_color, trouser_color, footwear]
+	for i in CHARACTER_FIELDS.size():
+		var y := 169 + i * 36
+		if i == menu_row:
+			draw_rect(Rect2(216, y - 23, 333, 32), Color("#3d5757"))
+		draw_string(font, Vector2(225, y), CHARACTER_FIELDS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
+		if i > 0 and i <= selections.size():
+			var choice: String = CHARACTER_OPTIONS[i - 1][selections[i - 1]]
+			draw_string(font, Vector2(351, y), choice, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+	draw_rect(Rect2(556, 145, 185, 233), Color("#2a4148"))
+	draw_set_transform(Vector2(647, 300), 0.0, Vector2(6, 6))
+	_draw_avatar(Vector2.ZERO, Vector2.DOWN, 0.0)
+	draw_set_transform(Vector2.ZERO)
+	var hint := "↑ / ↓ Choose a row   •   ← / → Change   •   E Confirm   •   Esc Back"
+	if input_hint.begins_with("Stick"):
+		hint = "D-pad to choose and change   •   A Confirm   •   Start Back"
+	if name_field.has_focus():
+		hint = "Type your name, then press Enter"
+	if not menu_message.is_empty():
+		hint = menu_message
+	draw_string(font, Vector2(222, 440), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
 func _draw_story(title: String, line: String) -> void:
