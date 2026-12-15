@@ -1,33 +1,62 @@
 # Last Stop, Loughside
 
-A top-down ferry game set on a fictional Northern Irish lough. The first prototype follows a flour delivery from West Pier to the café on the other shore.
+A small Northern Irish island life game built with Godot 4.8 and GDScript. Developed by Modern Software.
 
-## Play
+![Last Stop, Loughside](art/morning.png)
 
-Import `project.godot` in the standard Godot 4.8 editor and press F5. No add-ons or external art are required.
+## First crossing
 
-- Move with WASD, arrows, the controller left stick, or D-pad.
-- Interact with E, Space, or the bottom face button.
-- Hold Shift or the controller left shoulder to brake while sailing.
+Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glenn.
 
-Follow the objective across the top and the interaction prompts at the bottom. The ferry must be close to the marked berth and moving slowly to dock. Enter the café and walk up to the counter to give Maeve the flour. Interact at the red mat to leave either interior. Then explore both shores and use the ferry to cross again.
+Your grandad's ferry is up for sale. Maeve has left a note under the key asking you to bring flour across the lough. Pick up the sack at West Pier, board at the end of the pier, sail east and brake near the gold ring. Dock at low speed. Walk into the café, approach Maeve's counter, then leave by the red mat. The weather will turn.
 
-Advance the opening with the interact button. After the flour delivery, sail to either of the other marked berths. Dock at Beacon Island, walk up the pier and interact at the tower to relight its lantern.
+If a previous save already has the café open, interact at the café entrance or leave through its red mat to start **The Fourth Stop**. The ferry log shows the current objective. Cutscenes use written dialogue. Skipping a scene still applies its outcome.
 
-On Home Island, interact at the woodlot to split nearby logs, then enter the cottage and walk to the stove to feed the burner. Each log adds 90 seconds of warmth. Talk to Niall at the island shop for a clue about the old landing.
+## Controls
 
-Buy flour and yeast from Niall, use the cottage oven, then sell a loaf back at the shop. Ingredients cost 4 coins and a loaf sells for 7. For home-grown flour, buy seed, sow it in the wheat plot, water twice as prompted, harvest, then grind the wheat at the mill. Water is included in the garden and baking interactions. The shop tracks savings toward the 24-coin basket bike.
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Walk, cycle, drive or steer | WASD | Left stick |
+| Interact, advance dialogue, confirm | E or Space | A |
+| Equip or stow watering can | Up | D-pad up |
+| Equip or stow axe | Down | D-pad down |
+| Equip or stow fishing rod | Left | D-pad left |
+| Equip or stow wheelbarrow | Right | D-pad right |
+| Backpack | B or I | B |
+| Ferry chart outdoors | M | Back |
+| Ferry log | J | X |
+| Ride or stow the basket bike | R | RB |
+| Brake the ferry | Hold Shift | Hold LB |
+| Skip the opening or a chapter scene | X | Y |
+| Pause and save | Esc | Start |
+| Choose in menus and on the chart | Arrow keys or WASD | D-pad or left stick |
 
-## Pause and save
+Press a direction to equip a tool, then interact to use it. Press the same direction again to put the tool away. The four quick tools stay available when all 20 backpack slots are full. The wheelbarrow separately carries 20 loads of berries. The flour consignment and repair parts travel as story cargo.
 
-Press E or Space on the title screen, then choose one of four local slots. Press Esc (controller Start) to pause at any time, including on the ferry. Use Save game to save in place or Save & return to slots to switch games. The game only records progress when you save from the menu. Each slot keeps its own progress, location, inventory and timers.
+## Island life
 
-New games open the character creator. Choose a name (Glenn by default), Girl or Boy, Brunette or Blond hair, any of three top and trouser colours, and white trainers or boots. Select the Name row and press E to type, then Enter to finish. Existing slots keep their progress and use Glenn with the default appearance until a new character is created in an empty slot.
+- **Wood and warmth** — Use the axe twice near a tree, or split logs at the woodlot. Felled trees regrow after three days when the player and van are clear. Feed the stove inside your cottage. Each log lasts 90 seconds of play. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. Rest beside the cottage bed to advance to 07:00 tomorrow.
+- **Bread** — Buy flour and yeast for four coins at Niall's shop, then bake a loaf at the cottage. Alternatively buy wheat seed, sow it south of the cottage, water it twice when prompted, harvest and grind the wheat at the mill. Niall pays seven coins for bread.
+- **Fishing and berries** — Cast from a pier, wait for the bobber to splash and interact within two seconds. Stow the rod before boarding. Niall pays five coins per trout and two per load of blackberries. Pick ripe bushes with the wheelbarrow. Berries return in 6–24 game hours.
+- **Deliveries** — After reopening the bakery, use the log to check daily orders. Deliver one loaf per customer before midnight. Finish a full round to earn a tea invitation. The basket bike costs 24 coins. It travels with you when stowed. Eastshore Motors sells a van for 45 coins. Park before approaching Bríd at the garage for a three-coin repair.
+- **Navigation** — The chart shows your position in white, berths in gold and your selected destination in coral. After the first delivery, choose a destination and confirm to pin it. Follow the arrow to the pier, sail to the indicated berth and continue on foot. Choose **Follow story** to cancel a pin.
+- **Calendar** — Two game minutes pass per second. Each season lasts 28 days and a year lasts 112 days. Dialogue, menus, the backpack, chart, log and cutscenes suspend the calendar.
 
-The camera follows you across the lough on foot or by ferry. Follow the road east past Maeve's café to explore Eastshore Village.
+## Saves and audio
 
-## Exploring the islands
+Use **Save game** or **Save & return to slots** on the pause menu. Progress after creating a slot is saved manually. Each slot stores the current story beat, tools, stock, vehicles, orders, health, regrowth and location. Existing inventories above the new limits are preserved. Spend or sell excess items to make room.
 
-Press M or controller Back outdoors to open and close the chart. The white dot marks your position, gold dots mark berths and the red dot marks your van once purchased. The clock advances two game minutes per second during play. Each year has 112 days. Pick ripe blackberry bushes along the roads. They fruit again in 6–24 game hours.
+The pause menu has separate music and effects controls shared between slots. The original daytime theme *Two for Tea* fades into *The Last Light* at dusk. Waves change with shoreline distance and ferry speed. The soundtrack and effects are included as WAVs. To regenerate them from the original score and synthesis code, run `node tools/soundscape.cjs` from the project folder. This is optional.
 
-From Maeve’s café follow the village road east, then turn north at the crossroads and east again to reach Finn and Bríd. Buy the delivery van for 45 coins. Interact beside it to drive, and interact again away from doorways and berths to park. After 4,800 units of travel the van slows down. Park near the garage and speak to Bríd for a three-coin repair.
+## Regression playtest
+
+Run the following from the project folder using the Godot editor binary. On Windows the console executable prints the test results.
+
+```sh
+godot --headless --import
+godot --headless --script res://tests/playthrough.gd
+```
+
+The playtest writes its own temporary slots under `user://playtest` or the directory set by `LOUGHSIDE_TEST_SAVE_PATH`. It checks actual input, capacity, tree collision, fishing, planting, old saves, chapter transitions, all four ferry stops, the bread round, the bike, sleep, weather and shore audio. Look for `PASS complete` and a zero exit code.
+
+The startup mark comes from [Modern Software](https://www.modern-software.co.uk/brand/mark.svg). The game uses local art and works offline.

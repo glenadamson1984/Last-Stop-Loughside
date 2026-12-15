@@ -4,6 +4,31 @@ enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CU
 enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
 enum Screen { TITLE, SLOTS, PLAY, PAUSE, CHARACTER }
 
+const Chapter = preload("res://fourth_stop.gd")
+const TitleCard = preload("res://title_card.gd")
+const PORTRAITS := preload("res://art/portraits.png")
+const RoundBook = preload("res://bread_round.gd")
+const PICNIC := preload("res://art/tea.png")
+var orders := RoundBook.new()
+const WHEELHOUSE := preload("res://art/wheelhouse.png")
+const MEMORY := preload("res://art/crossword.png")
+const REPAIR := preload("res://art/chimney.png")
+var chapter := Chapter.new()
+var journal_open := false
+const Soundscape = preload("res://soundscape.gd")
+var sound := Soundscape.new()
+const Kit = preload("res://field_kit.gd")
+const Woodland = preload("res://woodland.gd")
+var woods := Woodland.new()
+var equipped := int(Kit.Tool.NONE)
+var bag_open := false
+var fish := 0
+var cast_time := -1.0
+var bite_at := 0.0
+var pick_at := Vector2.ZERO
+var pick_time := 0.0
+var swing_time := 0.0
+
 const SaveSlots = preload("res://save_slots.gd")
 
 const DEFAULT_NAME := "Glenn"
@@ -25,7 +50,7 @@ const TERRAIN := preload("res://art/terrain.png")
 const COTTAGE_ART := Rect2(16, 42, 493, 492)
 const SHOP_ART := Rect2(533, 66, 486, 467)
 const TREE_ART := Rect2(1041, 26, 490, 514)
-const BOAT_ART := Rect2(9, 606, 541, 332)
+const FERRY_ART := preload("res://art/ferry.png")
 const OVEN_ART := Rect2(574, 614, 275, 336)
 const PIER_ART := Rect2(884, 646, 644, 305)
 enum Room { OUTSIDE, HOME, CAFE }
@@ -40,7 +65,7 @@ const WORLD := Rect2(-1550, -1610, 5010, 3330)
 const WEST_LAND := Rect2(-1150, -425, 1408, 1480)
 const EAST_LAND := Rect2(1374, -575, 1680, 1720)
 const BEACON_ISLAND := Rect2(330, -1260, 898, 1000)
-const ISLANDS := [WEST_LAND, EAST_LAND, BEACON_ISLAND]
+const ISLANDS := [WEST_LAND, EAST_LAND, BEACON_ISLAND, Chapter.ISLAND]
 const VILLAGE_HOUSES := [
 	Rect2(1740, 144, 108, 54), Rect2(2010, 144, 110, 54), Rect2(2300, 144, 128, 54),
 	Rect2(1810, 483, 108, 54), Rect2(2090, 483, 110, 54), Rect2(2520, 483, 128, 54)
@@ -87,7 +112,7 @@ const CAFE_LINES := [
 const INTRO_LINES := [
 	"Your grandad ran the Loughside ferry. After he died, the route fell quiet.",
 	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
-	"There's flour down at West Pier. Any chance of one last run? — Maeve"
+	"%s, there's flour down at West Pier. I'm out entirely. Any chance of one last run over to the café?"
 ]
 const BEACON_LINES := [
 	"Grandad's log: Keep the light on. Someone always comes home late."
@@ -125,12 +150,19 @@ var loaves := 0
 var crop := Crop.EMPTY
 var growth_time := 0.0
 var shop_selection := 0
+const SPARES := ["seeds","wheat","flour_bags","yeast"]
+const SPARE_NAMES := ["seed","wheat","flour","yeast"]
+var spare_item := 0
 var met_niall := false
 var notice := ""
 var notice_time := 0.0
 var wood := 0
 var wood_remaining := 4
 var burn_time := 0.0
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const SCENERY = preload("res://seasons.gdshader")
+var season_material := ShaderMaterial.new()
+var health := 100.0
 var return_stage := Stage.WALK_TO_PIER
 var cafe_open := false
 var beacon_lit := false
@@ -141,12 +173,16 @@ var player := START
 var ferry := WEST_BERTH
 var velocity := Vector2.ZERO
 var heading := Vector2.RIGHT
+var wake: Array[Vector4] = []
+var wake_distance := 0.0
 var walk_direction := Vector2.DOWN
 var walk_phase := 0.0
 var time := 0.0
 var waves: Array[Vector2] = []
 var groves: Array[Vector2] = []
 var map_open := false
+var pin := 0
+var chart_row := 0
 var map_version := 2
 var room := Room.OUTSIDE
 var inside := EXIT
@@ -154,6 +190,9 @@ var minutes := 480.0
 var berries := 0
 var picked := {}
 var bushes: Array[Vector2] = []
+var bike_owned := false
+var riding := false
+var pedal_distance := 0.0
 var van_owned := false
 var driving := false
 var van := Vector2(2170, -43)
@@ -162,10 +201,13 @@ var conversation := ""
 var speaker := ""
 var smooth_target := Vector2.ZERO
 var ground: Texture2D
-var input_hint := "WASD / arrows  •  E / Space to interact"
+var input_hint := "WASD  •  E / Space to interact"
 
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	season_material.shader = SCENERY
+	add_child(sound)
 	# Filter the terrain once to match the number of pixels drawn per tile.
 	var pixels := TERRAIN.get_image()
 	pixels.resize(544, 544, Image.INTERPOLATE_LANCZOS)
@@ -201,6 +243,23 @@ func _ready() -> void:
 				bushes.append(spot)
 	bushes.append(Vector2(13, 326))
 	groves.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
+	woods.index_trees(groves)
+	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
+	_register_action("bag", [KEY_B, KEY_I], [JOY_BUTTON_B])
+	_register_action("tool_can", [KEY_UP], [JOY_BUTTON_DPAD_UP])
+	_register_action("tool_axe", [KEY_DOWN], [JOY_BUTTON_DPAD_DOWN])
+	_register_action("tool_rod", [KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
+	_register_action("tool_barrow", [KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
+	_register_action("walk_left", [KEY_A], [])
+	_register_action("walk_right", [KEY_D], [])
+	_register_action("walk_up", [KEY_W], [])
+	_register_action("walk_down", [KEY_S], [])
+	_register_axis("walk_left", JOY_AXIS_LEFT_X, -1.0)
+	_register_axis("walk_right", JOY_AXIS_LEFT_X, 1.0)
+	_register_axis("walk_up", JOY_AXIS_LEFT_Y, -1.0)
+	_register_axis("walk_down", JOY_AXIS_LEFT_Y, 1.0)
+	_register_action("skip_scene", [KEY_X], [JOY_BUTTON_Y])
+	_register_action("journal", [KEY_J], [JOY_BUTTON_X])
 	_register_action("chart", [KEY_M], [JOY_BUTTON_BACK])
 	_register_action("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
 	_register_action("move_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
@@ -222,7 +281,7 @@ func _ready() -> void:
 	name_field.text_submitted.connect(_finish_name_edit)
 	overlay.add_child(name_field)
 	name_field.hide()
-	new_game_state = _game_state()
+	new_game_state = _game_state().duplicate(true)
 	_refresh_slots()
 
 
@@ -249,18 +308,46 @@ func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
-		input_hint = "Stick / D-pad  •  A to interact"
+		input_hint = "Stick  •  A to interact"
 	elif event is InputEventKey:
-		input_hint = "WASD / arrows  •  E / Space to interact"
+		input_hint = "WASD  •  E / Space to interact"
 
 
 func _physics_process(delta: float) -> void:
+	sound.sample_wait -= delta
+	if sound.sample_wait <= 0.0:
+		sound.sample_wait = 0.12
+		sound.shore_gain = _water_level()
+	var storm := screen in [Screen.PLAY,Screen.PAUSE] and chapter.scene == "storm"
+	var quiet := screen == Screen.PAUSE or (screen == Screen.PLAY and (_dialogue_open() or journal_open))
+	var in_game := screen == Screen.PLAY or screen == Screen.PAUSE
+	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
+		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
+		in_game and _shower())
+	if screen == Screen.PLAY and not _dialogue_open() and not map_open:
+		if not journal_open:
+			if Input.is_action_just_pressed("bag") or (bag_open and Input.is_action_just_pressed("pause_game")):
+				bag_open = not bag_open
+				_redraw()
+				return
+			if bag_open:
+				_tool_input()
+				_redraw()
+				return
+		if Input.is_action_just_pressed("journal") or (journal_open and Input.is_action_just_pressed("pause_game")):
+			journal_open = not journal_open
+			_redraw()
+			return
+		if journal_open:
+			return
 	if screen == Screen.PLAY and room == Room.OUTSIDE and not _dialogue_open():
 		if Input.is_action_just_pressed("chart") or (map_open and Input.is_action_just_pressed("pause_game")):
 			map_open = not map_open
+			chart_row = pin
 			_redraw()
 			return
 		if map_open:
+			_chart_input()
 			return
 	if screen == Screen.TITLE:
 		time += delta
@@ -283,29 +370,66 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if screen != Screen.PLAY:
-		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 3
+		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 5
 		if Input.is_action_just_pressed("move_up"):
 			menu_row = wrapi(menu_row - 1, 0, row_count)
 			menu_message = ""
 		elif Input.is_action_just_pressed("move_down"):
 			menu_row = wrapi(menu_row + 1, 0, row_count)
 			menu_message = ""
+		if screen == Screen.PAUSE and menu_row >= 3:
+			if Input.is_action_just_pressed("move_left"):
+				_change_volume(-1)
+			elif Input.is_action_just_pressed("move_right"):
+				_change_volume(1)
 		if Input.is_action_just_pressed("interact"):
 			_confirm_menu()
 		_redraw()
 		return
 	time += delta
+	if stage == Stage.INTRO and Input.is_action_just_pressed("skip_scene"):
+		stage = Stage.WALK_TO_PIER
+		dialogue_line = 0
+		_redraw()
+		return
+	if chapter.playing():
+		chapter.elapsed += delta
+		if Input.is_action_just_pressed("skip_scene"):
+			_advance_scene(true)
+		elif Input.is_action_just_pressed("interact"):
+			_advance_scene()
+		_update_camera(delta)
+		_redraw()
+		return
 	if not _dialogue_open():
 		minutes += delta * 2.0
 		burn_time = maxf(0.0, burn_time - delta)
+		_warmth(delta)
 		_grow_wheat(delta)
+		woods.tick(delta, minutes, player, van)
+		if pin > 0 and stage == Stage.EXPLORE and room == Room.OUTSIDE and player.distance_to(_destinations()[pin][1]) < 22:
+			pin = 0
+			_show_notice("Arrived   •   Following story")
+		pick_time = maxf(0, pick_time - delta)
+		swing_time = maxf(0, swing_time - delta)
+		_tool_input()
+		if Input.is_action_just_pressed("bicycle"):
+			_toggle_bike()
 	notice_time = maxf(0.0, notice_time - delta)
 	if stage == Stage.SHOP_MENU:
+		if shop_selection == 7:
+			if Input.is_action_just_pressed("move_left"):
+				spare_item = wrapi(spare_item-1,0,SPARES.size())
+				notice_time = 0
+			elif Input.is_action_just_pressed("move_right"):
+				spare_item = wrapi(spare_item+1,0,SPARES.size())
+				notice_time = 0
 		if Input.is_action_just_pressed("move_up"):
-			shop_selection = wrapi(shop_selection - 1, 0, 5)
+			shop_selection = wrapi(shop_selection - 1, 0, 10)
 		if Input.is_action_just_pressed("move_down"):
-			shop_selection = wrapi(shop_selection + 1, 0, 5)
-	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			shop_selection = wrapi(shop_selection + 1, 0, 10)
+	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
+	_advance_fishing(delta, direction)
 	if stage == Stage.SAILING:
 		_sail(direction, delta)
 	elif not _dialogue_open():
@@ -317,6 +441,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _redraw() -> void:
+	var season := _season() if room == Room.OUTSIDE else 0
+	if room == Room.OUTSIDE:
+		season_material.set_shader_parameter("season",season)
+		season_material.set_shader_parameter("tide",time)
+		material = season_material
+	else:
+		material = null
 	queue_redraw()
 	overlay.queue_redraw()
 
@@ -335,6 +466,14 @@ func _update_camera(delta: float, snap: bool = false) -> void:
 		clampf(subject.x, WORLD.position.x + half_width, WORLD.end.x - half_width),
 		clampf(subject.y - look_ahead, WORLD.position.y + 180.0 / CAMERA_ZOOM, WORLD.end.y - 196.0 / CAMERA_ZOOM)
 	)
+	if chapter.playing():
+		var cue: String = chapter.current()[2]
+		var focus_points := {"rope": EAST_BERTH, "hand": EAST_BERTH, "ruin": CAFE_DOOR + Vector2(0,-90),
+			"beam": LIGHTHOUSE.get_center(), "distant": BEACON_BOARDING, "shelter": Chapter.BELL,
+			"rosie": Chapter.ROSIE, "mail": Chapter.POSTBOX, "flue": Chapter.BOATHOUSE.get_center(),
+			"company": Chapter.BELL, "tools": GARAGE, "letter": Chapter.UNA}
+		if focus_points.has(cue):
+			target = focus_points[cue] - Vector2(0, 24)
 	smooth_target = target if snap else smooth_target.lerp(target, 1.0 - exp(-10.0 * delta))
 	camera.position = (smooth_target * CAMERA_ZOOM).round() / CAMERA_ZOOM
 
@@ -347,16 +486,19 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"room": room, "inside": inside, "minutes": minutes, "picked": picked,
+		"pin": pin, "room": room, "inside": inside, "minutes": minutes, "picked": picked,
+		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
+		"chapter": chapter.serialise(), "orders": orders.serialise(), "felled": woods.felled,
+		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at,
 		"map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
-		"return_stage": return_stage, "shop_selection": shop_selection, "met_niall": met_niall,
+		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
 		"coins": coins, "flour_bags": flour_bags, "yeast": yeast, "seeds": seeds,
 		"wheat": wheat, "loaves": loaves, "crop": crop, "growth_time": growth_time,
-		"wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time,
+		"health": health, "wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time,
 		"player_name": player_name, "character_style": character_style, "hair_color": hair_color,
 		"top_color": top_color, "trouser_color": trouser_color, "footwear": footwear
 	}
@@ -364,14 +506,48 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		set(key, state[key])
+		if key == "orders":
+			orders.restore(state[key])
+		elif key == "felled":
+			woods.restore(state[key])
+		elif key == "chapter":
+			chapter.restore(state[key])
+		else:
+			set(key, state[key])
+	pin = clampi(pin,0,_destinations().size()-1)
+	wake.clear()
+	bag_open = false
+	pick_time = 0
+	swing_time = 0
+	equipped = clampi(equipped, 0, Kit.Tool.NONE)
 	picked = picked.duplicate()
+	journal_open = false
+	map_open = false
+	if stage == Stage.SAILING and (_inland(ferry, Chapter.ISLAND, 19) or Chapter.PIER.grow(15).has_point(ferry)):
+		ferry = Vector2(829, 690)
+		velocity = Vector2.ZERO
 	if map_version == 1:
 		_migrate_location()
+	if room == Room.OUTSIDE and stage != Stage.SAILING and woods.nearby(player,true,driving).is_finite():
+		# Older saves let players stand inside a trunk. Prefer the nearest open ground.
+		_relocate_from_tree()
 	time = 0.0
 	walk_phase = 0.0
 	notice_time = 0.0
 	_update_camera(0.0, true)
+
+
+func _relocate_from_tree() -> void:
+	for radius in range(8,97,8):
+		for step in 16:
+			var candidate := (player + Vector2.from_angle(step * TAU / 16) * radius).round()
+			if _can_walk(candidate):
+				player = candidate
+				if driving:
+					van = candidate
+				return
+	player = _boarding_point()
+	driving = false
 
 
 func _migrate_location() -> void:
@@ -417,6 +593,9 @@ func _confirm_menu() -> void:
 		menu_message = ""
 		return
 
+	if menu_row >= 3:
+		_change_volume(1)
+		return
 	if menu_row == 0:
 		_toggle_pause()
 		return
@@ -431,6 +610,10 @@ func _confirm_menu() -> void:
 		_refresh_slots()
 		screen = Screen.SLOTS
 		menu_message = ""
+
+
+func _change_volume(direction: int) -> void:
+	menu_message = "" if sound.adjust(menu_row == 3, direction) else "Volume changed for this session."
 
 
 func _finish_name_edit(_entry: String) -> void:
@@ -524,7 +707,9 @@ func _walk(direction: Vector2, delta: float) -> void:
 			walk_direction = direction
 		return
 	var previous := player
-	var speed := 135.0
+	var speed := 215.0 if riding else 135.0
+	if health < 25 and not riding:
+		speed *= 0.85
 	if driving:
 		speed = 48.0 if mileage >= 4800 else 290.0
 	var step := direction * speed * delta
@@ -534,6 +719,8 @@ func _walk(direction: Vector2, delta: float) -> void:
 	var next_y := player + Vector2(0, step.y)
 	if _can_walk(next_y):
 		player.y = next_y.y
+	if riding:
+		pedal_distance += previous.distance_to(player)
 	if driving:
 		mileage += previous.distance_to(player)
 		van = player
@@ -543,11 +730,15 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
+	if woods.nearby(point,true,driving).is_finite():
+		return false
 	if not WORLD.grow(-9).has_point(point):
 		return false
 	for base: Vector2 in [SALES, GARAGE]:
 		if Rect2(base - Vector2(80, 72), Vector2(160, 63)).has_point(point):
 			return false
+	if Chapter.BOATHOUSE.has_point(point) or Rect2(710, 945, 105, 37).has_point(point):
+		return false
 	if LIGHTHOUSE.grow(4).has_point(point):
 		return false
 	if CAFE_WALLS.grow(5).has_point(point) or COTTAGE.grow(5).has_point(point) or SHOP.grow(5).has_point(point):
@@ -558,7 +749,7 @@ func _can_walk(point: Vector2) -> bool:
 	for area: Rect2 in ISLANDS:
 		if _inland(point, area):
 			return true
-	return WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_PIER.has_point(point)
+	return WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_PIER.has_point(point) or Chapter.PIER.has_point(point)
 
 
 func _sail(direction: Vector2, delta: float) -> void:
@@ -577,6 +768,7 @@ func _sail(direction: Vector2, delta: float) -> void:
 		velocity.y = 0.0
 	if velocity.length() > 9.0:
 		heading = velocity.normalized()
+	_update_wake(delta)
 
 
 func _can_sail(point: Vector2) -> bool:
@@ -585,18 +777,20 @@ func _can_sail(point: Vector2) -> bool:
 	for area: Rect2 in ISLANDS:
 		if _inland(point, area, 19):
 			return false
-	return not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point) and not BEACON_PIER.grow(15).has_point(point)
+	return not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point) and not BEACON_PIER.grow(15).has_point(point) and not Chapter.PIER.grow(15).has_point(point)
 
 
 func _dialogue_open() -> bool:
-	return not conversation.is_empty() or stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE or stage == Stage.SHOP_MENU
+	return chapter.playing() or not conversation.is_empty() or stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE or stage == Stage.SHOP_MENU
 
 
 func _destination() -> Vector2:
 	var closest := EAST_BERTH
 	if cafe_open:
+		if ferry.distance_to(docked_berth) <= 31.0:
+			return docked_berth
 		var distance := INF
-		for berth: Vector2 in BERTHS:
+		for berth: Vector2 in _available_berths():
 			if berth != docked_berth and ferry.distance_squared_to(berth) < distance:
 				closest = berth
 				distance = ferry.distance_squared_to(berth)
@@ -604,6 +798,8 @@ func _destination() -> Vector2:
 
 
 func _boarding_point() -> Vector2:
+	if docked_berth == Chapter.BERTH:
+		return Chapter.BOARD
 	if docked_berth == BEACON_BERTH:
 		return BEACON_BOARDING
 	return Vector2(1322, 221) if docked_berth == EAST_BERTH else Vector2(316, 289)
@@ -648,8 +844,12 @@ func _room_action() -> String:
 	if inside.distance_to(EXIT) <= 15:
 		return "Go outside"
 	if room == Room.CAFE and inside.y <= 139 and absf(inside.x - 240) < 132:
+		if chapter.step == Chapter.Step.FLUE:
+			return "Bring Maeve the flue"
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
 	if room == Room.HOME:
+		if inside.x < 85 and inside.y >= 162:
+			return "Sleep until tomorrow at 07:00"
 		if inside.distance_to(Vector2(200, 128)) < 27:
 			return "Feed the burner"
 		if inside.distance_to(Vector2(450, 134)) < 26:
@@ -669,16 +869,28 @@ func _bake() -> void:
 
 func _inside_interaction() -> void:
 	match _room_action():
+		"Sleep until tomorrow at 07:00":
+			_sleep()
+		"Bring Maeve the flue":
+			_start_scene("return")
 		"Go outside":
-			player = COTTAGE_DOOR if room == Room.HOME else CAFE_DOOR
+			var from_cafe := room == Room.CAFE
+			player = CAFE_DOOR if from_cafe else COTTAGE_DOOR
 			room = Room.OUTSIDE
 			_update_camera(0.0, true)
+			if from_cafe and cafe_open and chapter.step == Chapter.Step.QUIET:
+				_start_scene("storm")
 		"Give Maeve the flour":
 			cafe_open = true
 			dialogue_line = 0
 			stage = Stage.CAFE_CUTSCENE
 		"Talk to Maeve":
-			_talk("MAEVE", "How's the form, %s? The kettle's on." % player_name)
+			if chapter.damaged():
+				_talk("MAEVE", "Every time I sweep up, I find another bit of chimney. Any word on that flue, %s?" % player_name)
+			elif chapter.step == Chapter.Step.REOPENED:
+				_talk("MAEVE", "There's a loaf in the window and smoke coming out the right end of the chimney. Happy days, %s." % player_name)
+			else:
+				_talk("MAEVE", "How's the form, %s? The kettle's on." % player_name)
 		"Feed the burner":
 			if wood > 0:
 				wood -= 1
@@ -701,9 +913,183 @@ func _ripe_bush() -> int:
 	return -1
 
 
+func _start_scene(key: String) -> void:
+	pin = 0
+	chapter.start(key)
+	if key == "bell":
+		sound.play("bell")
+	notice_time = 0.0
+	walk_phase = 0.0
+	_update_camera(0, true)
+
+
+func _advance_scene(skip: bool = false) -> void:
+	var completed := chapter.advance(skip)
+	if completed.is_empty():
+		match chapter.current()[2]:
+			"tea":
+				if chapter.beat == 1:
+					sound.play("bell",0.6)
+			"rope", "company":
+				sound.play("bell", 0.5)
+			"crash":
+				if chapter.beat == 4:
+					sound.play("bricks")
+			"relit":
+				if chapter.beat == 3:
+					sound.play("bell", 0.5, 1.5)
+		return
+	match completed:
+		"tea":
+			orders.picnic = true
+			_show_notice("New customer   •   Finn McCool")
+		"storm":
+			chapter.step = Chapter.Step.BROKEN
+			_show_notice("Find Bríd at the garage")
+		"garage":
+			chapter.step = Chapter.Step.OVEN
+			flour_bags += 1
+			yeast += 1
+			_show_notice("Received flour and yeast")
+		"una":
+			chapter.step = Chapter.Step.SIGNAL
+			coins += 10
+			_show_notice("Una paid 10 coins")
+		"signal":
+			chapter.step = Chapter.Step.LETTER
+			_show_notice("New stop on the chart")
+		"willow":
+			chapter.step = Chapter.Step.ROUND
+		"post":
+			chapter.step = Chapter.Step.HOMEWARD
+		"bell":
+			chapter.step = Chapter.Step.FLUE
+			_show_notice("Spare flue loaded")
+		"return":
+			chapter.step = Chapter.Step.REOPENED
+			coins += 12
+			_show_notice("Maeve paid 12 coins")
+	_update_camera(0, true)
+
+
+func _chapter_action() -> String:
+	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
+		return ""
+	match chapter.step:
+		Chapter.Step.QUIET:
+			if player.distance_to(CAFE_DOOR) <= 30:
+				return "Watch the weather turn"
+		Chapter.Step.BROKEN:
+			if player.distance_to(GARAGE) < 33:
+				return "Ask Bríd about the chimney"
+		Chapter.Step.OVEN:
+			if player.distance_to(Chapter.UNA) < 27:
+				return "Deliver a loaf" if loaves > 0 else "Ask Una about the bread"
+		Chapter.Step.SIGNAL:
+			if player.distance_to(BEACON_DOOR) <= 26:
+				return "Read the plate" if beacon_lit else "Light the beacon"
+		Chapter.Step.LETTER:
+			if player.distance_to(Chapter.ROSIE) <= 28:
+				return "Meet Rosie"
+		Chapter.Step.ROUND:
+			if player.distance_to(Chapter.POSTBOX) <= 24:
+				return "Open the red postbox"
+		Chapter.Step.HOMEWARD:
+			if player.distance_to(Chapter.BELL) <= 26:
+				return "Ring the bell for tea"
+		Chapter.Step.REOPENED:
+			var order := _order_action()
+			if not order.is_empty():
+				return order
+	if chapter.unlocked() and player.distance_to(Chapter.ROSIE) <= 26:
+		return "Talk to Rosie"
+	return ""
+
+
+func _chapter_interact(action: String) -> void:
+	if action.begins_with("Deliver to ") or action == "Ask about the order":
+		_fill_order()
+		return
+	match action:
+		"Share 1 loaf and 3 berries for tea":
+			loaves -= 1
+			berries -= 3
+			_start_scene("tea")
+		"Watch the weather turn":
+			_start_scene("storm")
+		"Ask Bríd about the chimney":
+			if _space(2):
+				_start_scene("garage")
+		"Deliver a loaf":
+			loaves -= 1
+			_start_scene("una")
+		"Ask Una about the bread":
+			_talk("UNA", "A warm loaf from your own oven would be grand. I'll give you a tenner for it.")
+		"Read the plate", "Light the beacon":
+			beacon_lit = true
+			_start_scene("signal")
+		"Meet Rosie":
+			_start_scene("willow")
+		"Open the red postbox":
+			_start_scene("post")
+		"Ring the bell for tea":
+			_start_scene("bell")
+		"Talk to Rosie":
+			_talk("ROSIE", "I'll have to get a bigger teapot if you keep bringing that great lump with you.")
+
+
+func _available_berths() -> Array:
+	if chapter.unlocked():
+		return [WEST_BERTH, EAST_BERTH, BEACON_BERTH, Chapter.BERTH]
+	return BERTHS
+
+
+func _objective_berth() -> Vector2:
+	match chapter.step:
+		Chapter.Step.OVEN:
+			return WEST_BERTH if loaves == 0 else EAST_BERTH
+		Chapter.Step.SIGNAL:
+			return BEACON_BERTH
+		Chapter.Step.LETTER, Chapter.Step.ROUND, Chapter.Step.HOMEWARD:
+			return Chapter.BERTH
+		Chapter.Step.REOPENED:
+			return _order_berth()
+	return EAST_BERTH
+
+
+func _chapter_goal() -> Vector2:
+	var berth := _objective_berth()
+	if not berth.is_finite():
+		return Vector2.INF
+	if docked_berth != berth:
+		return _boarding_point()
+	match chapter.step:
+		Chapter.Step.REOPENED:
+			return _order_goal()
+		Chapter.Step.BROKEN:
+			return GARAGE
+		Chapter.Step.OVEN:
+			if loaves > 0:
+				return Chapter.UNA
+			if flour_bags == 0 or yeast == 0:
+				return SHOP_DOOR
+			return COTTAGE_DOOR
+		Chapter.Step.SIGNAL:
+			return BEACON_DOOR
+		Chapter.Step.LETTER:
+			return Chapter.ROSIE
+		Chapter.Step.ROUND:
+			return Chapter.POSTBOX
+		Chapter.Step.HOMEWARD:
+			return Chapter.BELL
+	return CAFE_DOOR
+
+
 func _local_action() -> String:
 	if stage == Stage.SAILING or _dialogue_open():
 		return ""
+	if riding:
+		return "Dismount bike"
 	if driving:
 		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or player.distance_to(SALES) < 33 or player.distance_to(GARAGE) < 33:
 			return "Move clear to park"
@@ -716,19 +1102,32 @@ func _local_action() -> String:
 		return "Repair van · 3 coins" if mileage >= 4800 else "Talk to Bríd"
 	if van_owned and player.distance_to(van) < 14 and player.distance_to(_boarding_point()) > 24:
 		return "Drive van"
-	if player.distance_to(Vector2(1804, 231)) < 25:
+	if player.distance_to(Chapter.UNA) < 25:
 		return "Talk to Una"
+	if equipped == Kit.Tool.ROD and _by_water():
+		if cast_time >= 0.0:
+			return "Reel in!" if cast_time >= bite_at else "Wait for a splash"
+		return "Cast line  •  Left to stow"
 	if _ripe_bush() >= 0:
 		return "Pick blackberries"
+	if woods.nearby(player, false).is_finite():
+		return "Chop tree"
 	return ""
 
 
 func _interact() -> void:
+	if chapter.playing():
+		_advance_scene()
+		return
 	if not conversation.is_empty():
 		conversation = ""
 		return
 	if room != Room.OUTSIDE and not _dialogue_open():
 		_inside_interaction()
+		return
+	var quest_action := _chapter_action()
+	if not quest_action.is_empty():
+		_chapter_interact(quest_action)
 		return
 	var action := _local_action()
 	if not action.is_empty():
@@ -738,6 +1137,8 @@ func _interact() -> void:
 			"Park the van":
 				driving = false
 				van = player
+			"Dismount bike":
+				_toggle_bike()
 			"Drive van":
 				driving = true
 			"Talk to Finn":
@@ -757,9 +1158,11 @@ func _interact() -> void:
 			"Talk to Una":
 				_talk("UNA", "Your grandad used to bring us a warm loaf every Friday.")
 			"Pick blackberries":
-				picked[_ripe_bush()] = minutes + randf_range(360.0, 1440.0)
-				berries += 1
-				_show_notice("Blackberries picked: %d" % berries)
+				_pick()
+			"Chop tree":
+				_chop()
+			"Cast line  •  Left to stow", "Reel in!", "Wait for a splash":
+				_fish()
 		return
 	if not _home_action().is_empty():
 		if player.distance_to(OVEN) <= 19.0:
@@ -772,8 +1175,14 @@ func _interact() -> void:
 		elif player.distance_to(WHEAT_PLOT) <= 22.0:
 			_tend_wheat()
 		elif player.distance_to(WOODPILE) <= 23.0 and wood_remaining > 0:
-			wood_remaining -= 1
-			wood += 1
+			if equipped != Kit.Tool.AXE:
+				_show_notice("Down arrow for the axe")
+			elif _space():
+				sound.play("chop")
+				wood_remaining -= 1
+				wood += 1
+				swing_time = 0.25
+				_show_notice("Split a log")
 		elif player.distance_to(COTTAGE_DOOR) <= 23.0:
 			_enter(Room.HOME)
 		elif player.distance_to(SHOP_DOOR) <= 23.0:
@@ -796,6 +1205,8 @@ func _interact() -> void:
 				stage = Stage.SAILING
 		Stage.SAILING:
 			if _dock_ready():
+				sound.play("bell", 0.5)
+				wake.clear()
 				docked_berth = _destination()
 				ferry = docked_berth
 				velocity = Vector2.ZERO
@@ -828,6 +1239,8 @@ func _show_notice(message: String) -> void:
 
 
 func _trade() -> void:
+	if shop_selection < 3 and not _space():
+		return
 	match shop_selection:
 		0:
 			if _pay(FLOUR_PRICE):
@@ -841,34 +1254,67 @@ func _trade() -> void:
 		3:
 			if loaves > 0:
 				loaves -= 1
+				sound.play("till", 0.55)
 				coins += LOAF_PRICE
 				_show_notice("Loaf sold for %d coins" % LOAF_PRICE)
 			else:
 				_show_notice("Bring a baked loaf to sell")
 		4:
+			_sell("fish", "trout", 5)
+		5:
+			_sell("berries", "berries", 2)
+		6:
+			_sell("wood", "wood", 1)
+		7:
+			_sell(SPARES[spare_item], SPARE_NAMES[spare_item], 1)
+		8:
+			if bike_owned:
+				_show_notice("Already yours   •   R / RB to ride")
+			elif _pay(BIKE_PRICE):
+				bike_owned = true
+				_show_notice("Bike bought   •   R / RB to ride")
+		9:
 			notice_time = 0.0
 			stage = return_stage
+
+
+func _sell(item: String, caption: String, price: int) -> void:
+	if get(item) > 0:
+		set(item, get(item) - 1)
+		sound.play("till", 0.55)
+		coins += price
+		_show_notice("Sold %s   +%d" % [caption,price])
+	else:
+		_show_notice("No %s to sell" % caption)
 
 
 func _pay(price: int) -> bool:
 	if coins < price:
 		_show_notice("You need %d more coins" % (price - coins))
 		return false
+	sound.play("till", 0.55)
 	coins -= price
 	_show_notice("Bought for %d coins" % price)
 	return true
 
 
 func _tend_wheat() -> void:
+	if crop in [Crop.NEEDS_WATER, Crop.NEEDS_SECOND_WATER] and equipped != Kit.Tool.CAN:
+		_show_notice("Up arrow for the watering can")
+		return
+	if crop == Crop.RIPE and not _space():
+		return
 	match crop:
 		Crop.EMPTY:
 			if seeds > 0:
 				seeds -= 1
 				crop = Crop.NEEDS_WATER
 		Crop.NEEDS_WATER:
+			sound.play("splash",0.48,1.3)
 			crop = Crop.SPROUTING
 			growth_time = GROW_SECONDS
 		Crop.NEEDS_SECOND_WATER:
+			sound.play("splash",0.48,1.3)
 			crop = Crop.RIPENING
 			growth_time = GROW_SECONDS
 		Crop.RIPE:
@@ -904,6 +1350,8 @@ func _draw_interior() -> void:
 
 
 func _draw() -> void:
+	if screen == Screen.TITLE:
+		return
 	if room != Room.OUTSIDE:
 		_draw_interior()
 		return
@@ -916,36 +1364,67 @@ func _draw() -> void:
 	_draw_pier(WEST_PIER)
 	_draw_pier(EAST_PIER)
 	_draw_beacon_island()
+	_draw_pier(Chapter.PIER)
+	chapter.draw_landing(self, chapter.step == Chapter.Step.REOPENED)
+	if chapter.scene == "bell":
+		_scene_actor(Chapter.ROSIE, 4, Vector2(-89,-44), 0)
+	else:
+		_scene_actor(Chapter.ROSIE, 4, Vector2(-17,9), 1)
 	_draw_cafe()
 	_draw_village()
 	_draw_trees()
 	_draw_home_island()
 	_draw_bakery_landmarks()
 	_draw_ferry()
+	if chapter.scene == "storm" and chapter.current()[2] in ["rope","hand"]:
+		var end := ferry + Vector2(-172, 40)
+		var dip := 26.0 * (1.0 - smoothstep(0.0,1.3,chapter.elapsed))
+		for j in 17:
+			var start := ferry.lerp(end, j / 17.0)
+			var stop := ferry.lerp(end, (j+1) / 17.0)
+			start.y += sin(j / 17.0 * PI) * dip
+			stop.y += sin((j+1) / 17.0 * PI) * dip
+			draw_line(start,stop,Color("#edc383"),1.8)
 	_draw_motor_row()
 	if stage == Stage.WALK_TO_PIER:
 		_draw_crate(FLOUR)
 	if stage != Stage.SAILING and not driving:
 		_draw_person(player)
-	_draw_goal()
+	if not chapter.playing():
+		_draw_goal()
 
 
 func _draw_overlay() -> void:
 	if room == Room.OUTSIDE and screen == Screen.PLAY:
-		var sunlight := cos((minutes - 780.0) * TAU / 1440.0)
-		overlay.draw_rect(Rect2(0, 90, 960, 376), Color(0.05, 0.08, 0.25, clampf(0.17 - sunlight * 0.42, 0, 0.55)))
+		_atmosphere()
+	if bag_open:
+		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"))
+		return
+	if journal_open:
+		_draw_journal()
+		return
 	if map_open:
 		_draw_chart()
 		return
 	if screen == Screen.TITLE:
 		_draw_title()
 		return
+	if screen == Screen.SLOTS or screen == Screen.CHARACTER:
+		overlay.draw_texture_rect(TitleCard.MORNING,Rect2(0,0,960,540),false)
+		if screen == Screen.SLOTS:
+			_draw_game_menu()
+		else:
+			_draw_character_setup()
+		return
+	if stage == Stage.INTRO and screen == Screen.PLAY:
+		_draw_intro()
+		return
+	if chapter.playing() and screen == Screen.PLAY:
+		_draw_cutscene()
+		return
 	_draw_hud()
 	if screen == Screen.PLAY and room == Room.OUTSIDE and not _dialogue_open():
 		_draw_offscreen_goal()
-	if screen == Screen.CHARACTER:
-		_draw_character_setup()
-		return
 	if screen != Screen.PLAY:
 		_draw_game_menu()
 		return
@@ -953,8 +1432,6 @@ func _draw_overlay() -> void:
 		_draw_story(speaker, conversation)
 		return
 	match stage:
-		Stage.INTRO:
-			_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
 		Stage.CAFE_CUTSCENE:
 			_draw_story("MAEVE  /  LOUGHSIDE CAFÉ", _maeve_line())
 		Stage.BEACON_SCENE:
@@ -980,10 +1457,14 @@ func _draw_water() -> void:
 		if i % 5 == 0:
 			draw_rect(Rect2(point + Vector2(4, 4), Vector2(width * 0.6, 2)), Color("#90e7f038"))
 			draw_rect(Rect2(point + Vector2(width + 3, 0), Vector2(4, 2)), glint)
-	if velocity.length() > 15.0:
-		for i in range(1, 6):
-			var point := (ferry - heading * float(20 + i * 5)).round()
-			draw_circle(point, float(6 - i), Color(0.76, 0.89, 0.85, 0.26))
+	if stage == Stage.SAILING:
+		for i in wake.size():
+			var froth: Vector4 = wake[i]
+			var alpha := maxf(0.0,1.0-froth.z / 1.15)
+			var pos := Vector2(froth.x,froth.y) + Vector2.from_angle(froth.w) * froth.z * 16.0
+			draw_rect(Rect2(pos.round(),Vector2(3+floorf(froth.z*3),2)),Color(0.82,1,1,alpha*0.67))
+			if i % 2 == 0:
+				draw_rect(Rect2(pos.round()+Vector2(3,-2),Vector2(2,1)), Color(0.6,0.96,1,alpha*0.58))
 
 
 # Sample the same world-aligned tiles across overlapping paths and shoreline strips.
@@ -1038,11 +1519,19 @@ func _draw_land(area: Rect2) -> void:
 		draw_rect(strip.grow_individual(11, 0, 11, 0), Color("#61cebf88"))
 		draw_rect(strip.grow_individual(5, 0, 5, 0), Color("#a8865e"))
 		draw_rect(strip.grow_individual(2, 0, 2, 0), Color("#dfbf7c"))
+		if posmod(y, 28) == 0:
+			var ebb := sin(time*1.6 + y*0.12)
+			for side: int in [-1,1]:
+				var edge := banks.x if side < 0 else banks.y
+				var foam := Vector2(edge + side * (11.0+roundf(4.0*ebb)),y)
+				draw_rect(Rect2(foam,Vector2(2,7)),Color(0.8,1,1,0.33+0.17*ebb))
+				draw_rect(Rect2(foam+Vector2(2*side,7),Vector2(1,3)),Color("#c1f3eb4f"))
 		if strip.intersects(view):
 			_terrain(strip.intersection(view), Vector2.ZERO, Color("#d9e4d5"))
 
 
 const ROADS := [
+	Rect2(818, 850, 23, 289), Rect2(733, 987, 110, 21), Rect2(821, 1041, 174, 23), Rect2(822, 1114, 157, 22),
 	Rect2(-941, 267, 1199, 36), Rect2(104, 290, 35, 70), Rect2(79, 238, 22, 45),
 	Rect2(179, 197, 24, 85), Rect2(190, 291, 22, 81), Rect2(70, 352, 121, 20),
 	Rect2(70, 364, 20, 27), Rect2(149, 365, 20, 30), Rect2(-369, -193, 25, 1004),
@@ -1056,6 +1545,8 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
+	if Rect2(632, 804, 450, 358).has_point(point):
+		return true
 	if Rect2(2030, -260, 470, 254).has_point(point):
 		return true
 	if Rect2(8, 84, 260, 369).has_point(point) or CAFE_WALLS.grow(65).has_point(point) or LIGHTHOUSE.grow(80).has_point(point):
@@ -1091,9 +1582,9 @@ func _draw_path(area: Rect2) -> void:
 
 func _draw_pier(area: Rect2) -> void:
 	draw_rect(Rect2(area.position + Vector2(0, 6), area.size), Color("#133c536e"))
-	if area == BEACON_PIER:
+	if area == BEACON_PIER or area == Chapter.PIER:
 		draw_set_transform(area.get_center(), PI / 2)
-		draw_texture_rect_region(HARBOUR, Rect2(-48, -22, 96, 44), PIER_ART)
+		draw_texture_rect_region(HARBOUR, Rect2(-area.size.y / 2.0 - 3, -22, area.size.y + 6, 44), PIER_ART)
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect_region(HARBOUR, area.grow(3), PIER_ART)
@@ -1112,11 +1603,24 @@ func _draw_beacon_island() -> void:
 
 
 func _draw_cafe() -> void:
-	var tint := Color.WHITE if cafe_open else Color("#dbcddd")
-	draw_texture_rect_region(VILLAGE, Rect2(1424, 113, 161, 141), Rect2(14, 14, 518, 498), tint)
-	if cafe_open:
-		for x in [1469, 1538]:
-			draw_circle(Vector2(x, 223), 20, Color("#ffcb5b45"))
+	var ruined := chapter.damaged() or (chapter.scene == "storm" and chapter.beat >= 4)
+	if ruined:
+		# Leave the top of the left chimney missing but keep the roofline.
+		draw_texture_rect_region(VILLAGE, Rect2(1424,133,161,121), Rect2(14,85,518,427), Color("#dbcddd"))
+		draw_texture_rect_region(VILLAGE, Rect2(1470,113,115,20), Rect2(162,14,370,71), Color("#dbcddd"))
+		_draw_storm_damage()
+	else:
+		var tint := Color.WHITE if cafe_open else Color("#dbcddd")
+		draw_texture_rect_region(VILLAGE, Rect2(1424,113,161,141), Rect2(14,14,518,498), tint)
+		if cafe_open:
+			for x in [1469, 1538]:
+				draw_circle(Vector2(x,223), 20, Color("#ffcb5b45"))
+			for i in 6:
+				var rise := fposmod(time * 10 + i * 7, 42)
+				var drift := rise * 0.45 + sin(time * 2 + rise * 0.19) * 2
+				draw_circle(Vector2(1457 + drift,116 - rise), 2 + rise * 0.13, Color(1,0.97,0.89,0.68 - rise * 0.016))
+	if chapter.scene == "storm":
+		_scene_actor(CAFE_DOOR + Vector2(0,-11), 1, Vector2(25,11), 0)
 	_draw_hedge(Vector2(1600, 241))
 
 
@@ -1142,14 +1646,43 @@ func _draw_trees() -> void:
 				_draw_hedge(spot)
 			else:
 				_draw_tree(spot)
-	for point: Vector2 in [Vector2(50, 169), Vector2(90, 151), Vector2(121, 154), Vector2(44, 370), Vector2(206, 434)]:
+	for point: Vector2 in Woodland.HOME + Woodland.WILLOWS:
 		_draw_tree(point)
 
 
 func _draw_tree(point: Vector2) -> void:
+	var willow := point in Woodland.WILLOWS
 	var size := 46 + posmod(int(point.x), 24)
-	var base := point + Vector2(0, 11)
-	draw_texture_rect_region(HARBOUR, Rect2(base - Vector2(size * 0.5, size), Vector2(size, size)), TREE_ART)
+	var tint := Color.WHITE
+	if woods.felled.has(point):
+		_sprite_pixels(self,point-Vector2(9,5),[
+			"....##########....",
+			"...#yyyyyyyyyy#...",
+			"..#yyrrrrrrryyy#..",
+			"..#yryyrrryyryy#..",
+			"..#yyrrrrrrryyy#..",
+			"..#bbyyyyyyyybb#..",
+			"..#dbbbrbbbrbbd#..",
+			".#dbbrbdbrrbdbbd#.",
+			"#dbbrrbdbbrbbdbbd#",
+			"###ddbb##ddbbdd###",
+			"...###....####...."
+		], {"#":Color("#482832"),"y":Color("#f8c679"),"r":Color("#bf763f"),"b":Color("#8b4e31"),"d":Color("#65372e")},false)
+		if woods.falling != point or woods.fall_time <= 0:
+			return
+		var progress := 1.0 - woods.fall_time / 0.38
+		draw_set_transform(point, progress * progress * 1.5)
+		tint.a = 1.0 - progress * progress
+		point = Vector2.ZERO
+	elif woods.notched == point:
+		point.x += roundf(2 * sin(swing_time * 52) * swing_time / 0.25)
+	if willow:
+		draw_texture_rect_region(Chapter.LANDING_ART, Rect2(point - Vector2(69,128), Vector2(138,128)), Rect2(14,517,509,480), tint)
+	else:
+		var base := point + Vector2(0, 11)
+		draw_texture_rect_region(HARBOUR, Rect2(base - Vector2(size * 0.5, size), Vector2(size, size)), TREE_ART, tint)
+	if tint.a < 1 or woods.fall_time > 0:
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_home_island() -> void:
@@ -1163,7 +1696,8 @@ func _draw_home_island() -> void:
 			var drift := sin(time + i) * 3.0 + rise * 0.3
 			draw_circle(Vector2(126.0 + drift, 151.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
 	draw_texture_rect_region(FARM, Rect2(183, 334, 44, 36), Rect2(526, 211, 442, 345))
-	draw_texture_rect_region(FARM, Rect2(211, 198, 35, 28), Rect2(1028, 134, 469, 390))
+	if not bike_owned:
+		draw_texture_rect_region(FARM, Rect2(211, 198, 35, 28), Rect2(1028, 134, 469, 390))
 
 
 func _draw_bakery_landmarks() -> void:
@@ -1181,55 +1715,88 @@ func _draw_motor_row() -> void:
 	draw_texture_rect_region(MOTORS, Rect2(2070, -225, 181, 134), Rect2(20, 73, 505, 405))
 	draw_texture_rect_region(MOTORS, Rect2(2300, -231, 180, 141), Rect2(529, 47, 496, 430))
 	_draw_avatar(SALES, Vector2.DOWN, 0, self, 2)
-	_draw_avatar(GARAGE, Vector2.DOWN, 0, self, 3)
-	_draw_avatar(Vector2(1804, 231), Vector2.DOWN, 0, self, 1)
+	_scene_actor(GARAGE, 3, Vector2(-21,14), 0)
+	_scene_actor(Chapter.UNA, 5, Vector2(21,8), 0)
 	var view := _visible_area().grow(55)
 	for i in bushes.size():
 		var spot := bushes[i]
 		if view.has_point(spot):
-			if _has_berries(i):
-				draw_texture_rect_region(MOTORS, Rect2(spot - Vector2(18, 26), Vector2(36, 28)), Rect2(14, 601, 470, 367))
-			else:
-				_draw_hedge(spot)
+			draw_texture_rect_region(VILLAGE, Rect2(spot - Vector2(18,26),Vector2(36,28)), Rect2(1026,645,497,362))
+			if _has_berries(i) or (pick_time > 0 and spot == pick_at):
+				for fruit: Vector2 in [Vector2(-10,-9),Vector2(-5,-17),Vector2(3,-10),Vector2(10,-7),Vector2(4,-21)]:
+					var at := spot + fruit
+					if spot == pick_at and pick_time > 0:
+						var t := 1.0 - pick_time * 2.0
+						at.y += t * t * 21
+						at = at.lerp(player + Vector2(0,-8), smoothstep(0.55,1,t))
+					Kit.icon(self, 11, Rect2(at.round()-Vector2(4,4),Vector2(9,9)))
 	draw_texture_rect_region(MOTORS, Rect2(van - Vector2(26, 31), Vector2(52, 38)), Rect2(1080, 142, 408, 297))
 
 
 func _draw_shop_menu() -> void:
 	var font := ThemeDB.fallback_font
-	overlay.draw_rect(Rect2(263, 111, 434, 301), Color("#1c3038"))
-	overlay.draw_rect(Rect2(263, 111, 434, 301), GOLD, false, 2)
-	overlay.draw_string(font, Vector2(284, 144), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
-	overlay.draw_string(font, Vector2(284, 170), "Coins %d    •    Basket bike savings %d / %d" % [coins, coins, BIKE_PRICE], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
+	overlay.draw_rect(Rect2(263, 92, 434, 355), Color("#1c3038"))
+	overlay.draw_rect(Rect2(263, 92, 434, 355), GOLD, false, 2)
+	overlay.draw_string(font, Vector2(284, 124), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
+	overlay.draw_string(font, Vector2(284, 151), "Coins %d    •    Backpack %d / 20" % [coins, _used()], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
 	var items := [
 		"Buy flour  ·  %d coins" % FLOUR_PRICE,
 		"Buy yeast  ·  %d coin" % YEAST_PRICE,
 		"Buy wheat seed  ·  %d coins" % SEED_PRICE,
 		"Sell a loaf  ·  +%d coins" % LOAF_PRICE,
+		"Sell trout  ·  +5 coins  (%d)" % fish,
+		"Sell berries  ·  +2 coins  (%d)" % berries,
+		"Sell wood  ·  +1 coin  (%d)" % wood,
+		"Sell  ‹ %s ›  ·  +1 coin  (%d)" % [SPARE_NAMES[spare_item], get(SPARES[spare_item])],
+		"Basket bike   •   Owned" if bike_owned else "Buy basket bike   ·   24 coins",
 		"Leave shop"
 	]
 	for i in items.size():
-		var y := 204 + i * 31
+		var y := 176 + i * 25
 		if i == shop_selection:
 			overlay.draw_rect(Rect2(278, y - 18, 404, 25), Color("#3d5757"))
 		overlay.draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
 	var guide := "Up / Down to choose   •   Interact to confirm"
+	if shop_selection == 7:
+		guide = "Left / Right   Change ingredient"
 	if notice_time > 0.0:
 		guide = notice
-	overlay.draw_string(font, Vector2(284, 385), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	overlay.draw_string(font, Vector2(284, 429), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 
 
 func _draw_ferry() -> void:
 	var bob := roundf(sin(time * 2.0))
 	var mirror := -1.0 if heading.x < 0.0 else 1.0
 	draw_set_transform(ferry.round() + Vector2(0, bob), 0, Vector2(mirror, 1))
-	draw_texture_rect_region(HARBOUR, Rect2(-27, -19, 54, 32), BOAT_ART)
+	# The bow points down in the front view. Mirror east-facing frames for west.
+	var frame := Vector2(0,0)
+	var box := Rect2(-35,-35,70,62)
+	if absf(heading.y) > 0.92:
+		frame = Vector2(2, 1 if heading.y < 0 else 0)
+		box = Rect2(-32,-40,64,66)
+	elif absf(heading.y) > 0.38:
+		frame = Vector2(1,1 if heading.y < 0 else 0)
+		box = Rect2(-35,-37,70,66)
+	elif stage == Stage.SAILING:
+		frame = Vector2(0,1)
+	draw_circle(Vector2(0,7),12,Color("#0e344764"))
+	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)))
+	if chapter.step == Chapter.Step.FLUE:
+		draw_rect(Rect2(-18,-5,31,7), Color("#413a42"))
+		draw_rect(Rect2(-17,-4,30,3), Color("#bcb5a2"))
+		for x in [-16,9]:
+			draw_rect(Rect2(x,-6,3,9), Color("#c28357"))
 	if stage == Stage.SAILING and not cafe_open:
-		_draw_crate(Vector2(7, -3))
+		_draw_crate(Vector2(-12, -3))
 	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_person(at: Vector2) -> void:
+	if riding:
+		_draw_bicycle(at.round())
+		return
 	_draw_avatar(at.round(), walk_direction, walk_phase)
+	_draw_tool(at.round())
 	if stage == Stage.WALK_TO_CAFE:
 		_draw_crate(at.round() + Vector2(8, -3))
 
@@ -1240,8 +1807,8 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	var top: Color = TOP_COLORS[top_color]
 	var trousers: Color = TROUSER_COLORS[trouser_color]
 	if villager > 0:
-		hair = [Color.WHITE, Color("#bc663f"), Color("#504335"), Color("#dfa858")][villager]
-		top = TOP_COLORS[villager - 1]
+		hair = [Color.WHITE, Color("#bc663f"), Color("#504335"), Color("#dfa858"), Color("#a7a7a0"), Color("#e6d9c6")][villager]
+		top = [Color.WHITE, Color("#b64437"), Color("#357574"), Color("#345679"), Color("#2560a6"), Color("#814678")][villager]
 		trousers = TROUSER_COLORS[0]
 		shoes = Color("#503830")
 	var palette := {
@@ -1288,7 +1855,7 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		_sprite_pixels(target, anchor + Vector2(0, 13 - step), sleeve, palette, false)
 		_sprite_pixels(target, anchor + Vector2(10, 13 + step), sleeve, palette, false)
 	_sprite_pixels(target, anchor, head, palette, mirror)
-	if villager == 1 or villager == 3 or (villager == 0 and character_style == 0):
+	if villager in [1, 3, 4] or (villager == 0 and character_style == 0):
 		var locks := ["#hd#", "#hd#", "#dd#", ".#d#", "..##"]
 		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
 		if not side:
@@ -1327,18 +1894,28 @@ func _draw_crate(at: Vector2) -> void:
 
 
 func _goal_position() -> Vector2:
+	if pin > 0 and cafe_open:
+		return _pinned_goal()
+	return _story_goal()
+
+
+func _story_goal() -> Vector2:
 	match stage:
 		Stage.WALK_TO_PIER:
 			return FLOUR
 		Stage.READY_TO_BOARD:
 			return Vector2(316, 289)
 		Stage.SAILING:
+			var target := _objective_berth()
+			if _dock_ready() and _destination() != docked_berth:
+				return _destination()
+			if target.is_finite() and target != docked_berth:
+				return target
 			return _destination()
 		Stage.WALK_TO_CAFE:
 			return CAFE_DOOR
 		Stage.EXPLORE:
-			if docked_berth == BEACON_BERTH and not beacon_lit:
-				return BEACON_DOOR
+			return _chapter_goal()
 	return Vector2.INF
 
 
@@ -1348,7 +1925,7 @@ func _draw_goal() -> void:
 		return
 	if stage == Stage.SAILING:
 		if cafe_open:
-			for berth: Vector2 in BERTHS:
+			for berth: Vector2 in _available_berths():
 				if berth != docked_berth and berth != at:
 					draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
 		draw_arc(at, 29.0, 0, TAU, 26, IVORY if _dock_ready() else GOLD, 2.0, true)
@@ -1375,54 +1952,130 @@ func _draw_offscreen_goal() -> void:
 	]), GOLD)
 
 
+func _destinations() -> Array:
+	var places := [
+		["Follow story", Vector2.INF, Vector2.INF],
+		["Cottage", COTTAGE_DOOR, WEST_BERTH],
+		["Niall's shop", SHOP_DOOR, WEST_BERTH],
+		["Mill & wheat", QUERN, WEST_BERTH],
+		["Woodlot", WOODPILE, WEST_BERTH],
+		["West Pier", Vector2(316,289), WEST_BERTH],
+		["Maeve's café", CAFE_DOOR, EAST_BERTH],
+		["Una's house", Chapter.UNA, EAST_BERTH],
+		["Eastshore Motors", SALES, EAST_BERTH],
+		["Bríd's garage", GARAGE, EAST_BERTH],
+		["Lighthouse", BEACON_DOOR, BEACON_BERTH]
+	]
+	if chapter.unlocked():
+		places.append_array([
+			["Rosie's boat shed", Chapter.ROSIE, Chapter.BERTH],
+			["Red postbox", Chapter.POSTBOX, Chapter.BERTH],
+			["Shelter bell", Chapter.BELL, Chapter.BERTH]
+		])
+	return places
+
+
+func _chart_input() -> void:
+	if not cafe_open:
+		return
+	var count := _destinations().size()
+	if Input.is_action_just_pressed("move_up"):
+		chart_row = wrapi(chart_row-1,0,count)
+	elif Input.is_action_just_pressed("move_down"):
+		chart_row = wrapi(chart_row+1,0,count)
+	elif Input.is_action_just_pressed("interact"):
+		pin = chart_row
+		map_open = false
+		_show_notice("Following story" if pin == 0 else "Pinned   •   " + _destinations()[pin][0])
+	_redraw()
+
+
+func _pinned_goal() -> Vector2:
+	var location: Array = _destinations()[pin]
+	if stage == Stage.SAILING:
+		return location[2]
+	if location[2] != docked_berth:
+		return _boarding_point()
+	return location[1]
+
+
 func _draw_chart() -> void:
-	overlay.draw_rect(Rect2(0, 0, 960, 540), Color("#173e50"))
 	var font := ThemeDB.fallback_font
 	var scale_factor := 0.14
-	var origin := Vector2(480, 270) - WORLD.get_center() * scale_factor
-	var names := ["Home Island", "Eastshore", "Beacon Island"]
+	var origin := Vector2(196,250)
+	var names := ["Home Island","Eastshore","Beacon Island","Willow Bank"]
+	var sites := _destinations()
+	overlay.draw_rect(Rect2(0,0,960,540), Color("#153c4b"))
+	for i in 12:
+		overlay.draw_line(Vector2(24,60+i*37),Vector2(638,60+i*37), Color("#71afbb15"))
+	for i in 17:
+		overlay.draw_line(Vector2(36+i*37,54),Vector2(36+i*37,470), Color("#71afbb15"))
+	_label(Vector2(34,40), "LOUGHSIDE    /    FERRY CHART", 21,GOLD)
 	for i in ISLANDS.size():
 		var area: Rect2 = ISLANDS[i]
-		for y in range(int(area.position.y), int(area.end.y), 6):
-			var coast := _coast(area, y)
-			overlay.draw_rect(Rect2(origin + Vector2(coast.x, y) * scale_factor, Vector2((coast.y - coast.x) * scale_factor, 1.4)), Color("#83a46b"))
+		var unknown := i == 3 and not chapter.unlocked()
+		for y in range(int(area.position.y), int(area.end.y), 4):
+			var coast := _coast(area,y)
+			var strip := Rect2(origin + Vector2(coast.x,y)*scale_factor,Vector2((coast.y-coast.x)*scale_factor,1))
+			overlay.draw_rect(strip.grow_individual(3,0,3,0), Color("#356774") if unknown else Color("#e0c587"))
+			overlay.draw_rect(strip, Color("#244c58") if unknown else Color("#7d9a64"))
 	for road: Rect2 in ROADS:
-		overlay.draw_rect(Rect2(origin + road.position * scale_factor, road.size * scale_factor), Color("#ddb574"))
+		if Chapter.ISLAND.has_point(road.position) and not chapter.unlocked():
+			continue
+		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
 	for i in ISLANDS.size():
-		var label: Vector2 = origin + ISLANDS[i].get_center() * scale_factor - Vector2(65, 35)
-		overlay.draw_rect(Rect2(label, Vector2(130, 22)), INK)
-		overlay.draw_string(font, label + Vector2(0, 17), names[i], HORIZONTAL_ALIGNMENT_CENTER, 130, 15, IVORY)
-	for berth: Vector2 in BERTHS:
-		overlay.draw_circle(origin + berth * scale_factor, 4, GOLD)
-	var sites := {SALES: "Motors & garage", CAFE_DOOR: "Café", BEACON_DOOR: "Light", COTTAGE_DOOR: "Cottage"}
-	for site in sites:
-		var location: Vector2 = origin + site * scale_factor
-		overlay.draw_circle(location, 3, IVORY)
-		var caption: String = sites[site]
-		var shift := Vector2(-58, 18) if site == COTTAGE_DOOR else Vector2(5, 16)
-		if site == SALES:
-			shift = Vector2(-10, -6)
-		overlay.draw_string(font, location + shift, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, IVORY)
+		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-22),Vector2(0,21)][i]
+		var label: Vector2 = origin + ISLANDS[i].get_center()*scale_factor + offset - Vector2(61,11)
+		var caption: String = "?" if i == 3 and not chapter.unlocked() else names[i]
+		overlay.draw_rect(Rect2(label,Vector2(122,22)),INK)
+		overlay.draw_string(font,label+Vector2(0,16),caption,HORIZONTAL_ALIGNMENT_CENTER,122,15,IVORY)
+	for berth: Vector2 in _available_berths():
+		overlay.draw_circle(origin + berth*scale_factor,5,INK)
+		overlay.draw_circle(origin + berth*scale_factor,4,GOLD)
+	for i in range(1,sites.size()):
+		overlay.draw_circle(origin+sites[i][1]*scale_factor,2.4,INK)
 	if van_owned:
-		overlay.draw_circle(origin + van * scale_factor, 4, Color("#db6653"))
+		overlay.draw_circle(origin + van*scale_factor,4,Color("#de7354"))
 	var here := ferry if stage == Stage.SAILING else player
-	overlay.draw_circle(origin + here * scale_factor, 7, INK)
-	overlay.draw_circle(origin + here * scale_factor, 5, Color.WHITE)
-	overlay.draw_string(font, Vector2(30, 40), "LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
-	overlay.draw_string(font, Vector2(30, 510), "White: you     Gold: ferry berths     •     M / Back to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
+	var current := origin + here*scale_factor
+	overlay.draw_circle(current,7,INK)
+	overlay.draw_circle(current,5,Color.WHITE)
+	var goal: Vector2 = sites[chart_row][1] if chart_row > 0 else _story_goal()
+	if goal.is_finite():
+		var there := origin + goal*scale_factor
+		overlay.draw_arc(there,11,0,TAU,32,INK,4)
+		overlay.draw_arc(there,11,0,TAU,32,Color("#ff9972"),2)
+	overlay.draw_rect(Rect2(656,18,280,455),INK)
+	overlay.draw_rect(Rect2(656,18,280,455),GOLD,false,1)
+	_label(Vector2(675,49),"DESTINATIONS",17,GOLD)
+	for row in sites.size():
+		var y := 79 + row*27
+		if row == chart_row:
+			overlay.draw_rect(Rect2(669,y-19,253,25),Color("#3b5958"))
+		_label(Vector2(684,y),sites[row][0],16,GOLD if row == chart_row else IVORY)
+		if row == pin:
+			overlay.draw_circle(Vector2(906,y-6),4,Color("#ff9972"))
+	_label(Vector2(32,500),"White   You       Gold   Berths       Coral   Destination",16,IVORY)
+	if not cafe_open:
+		_label(Vector2(32,524),"Finish Maeve's flour delivery to set routes.    M / Back   Close",15,GOLD)
+		return
+	_label(Vector2(32,524),"Up / Down   Choose     •     E / A   Set route     •     M / Back   Close",15,GOLD)
 
 
 func _draw_hud() -> void:
 	overlay.draw_rect(Rect2(0, 0, 960, 90), INK)
 	overlay.draw_rect(Rect2(0, 466, 960, 74), INK)
 	var day := int(minutes / 1440.0)
-	var clock := "Year %d   Day %d   %02d:%02d" % [1 + int(day / 112.0), 1 + day % 112, int(minutes / 60.0) % 24, int(minutes) % 60]
+	var controller := input_hint.begins_with("Stick")
+	var clock := "%02d:%02d" % [int(minutes / 60.0) % 24, int(minutes) % 60]
 	if room == Room.OUTSIDE:
-		clock += "    M  Map"
-	overlay.draw_string(ThemeDB.fallback_font, Vector2(660, 64), clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		clock += "   Back Map" if controller else "    M Map"
+	clock += "   X Log" if controller else "   J Log"
+	_label(Vector2(739,64), clock, 16, GOLD)
+	var health_label := "Cold   HP" if _losing_heat() else "Health"
+	_label(Vector2(595,64), "%s %d" % [health_label, ceili(health)],16,Color("#ffa887") if _losing_heat() else Color("#a7dfca"))
 	var objective := ""
 	var detail := input_hint
-	var controller := input_hint.begins_with("Stick")
 	var interact := "A" if controller else "E"
 	match stage:
 		Stage.WALK_TO_PIER:
@@ -1435,9 +2088,14 @@ func _draw_hud() -> void:
 				detail = "%s   Board ferry" % interact
 		Stage.SAILING:
 			objective = "Choose a shore or visit Beacon Island" if cafe_open else "Sail east to the café berth"
-			detail = "Hold %s to brake" % ("LB" if controller else "Shift")
+			if cafe_open:
+				var ports := {WEST_BERTH:"West Pier", EAST_BERTH:"Eastshore", BEACON_BERTH:"Beacon Island", Chapter.BERTH:"Willow Bank"}
+				var target := _goal_position()
+				if ports.has(target):
+					objective = "Sail to " + ports[target]
+			detail = "Speed %03d   •   Hold %s to brake" % [roundi(velocity.length()), "LB" if controller else "Shift"]
 			if _dock_ready():
-				detail = "%s   Dock ferry" % interact
+				detail = "%s   Step back ashore" % interact if _destination() == docked_berth else "%s   Dock ferry" % interact
 			elif ferry.distance_to(_destination()) <= 42.0:
 				detail = "Slow down to dock   •   " + detail
 		Stage.WALK_TO_CAFE:
@@ -1451,18 +2109,27 @@ func _draw_hud() -> void:
 		Stage.CAFE_CUTSCENE:
 			objective = "The café is open"
 		Stage.EXPLORE:
-			objective = "Explore the lough"
+			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
 			detail = "Explore freely   •   %s to pause" % ("Start" if controller else "Esc")
 			if player.distance_to(_boarding_point()) <= 24.0:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				detail = "%s   Light the beacon" % interact
-	if notice_time > 0.0:
-		overlay.draw_string(ThemeDB.fallback_font, Vector2(531, 509), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
+	if screen == Screen.PLAY and not _dialogue_open():
+		Kit.toolbar(overlay, equipped, _used(), controller)
+		if notice_time > 0.0:
+			_label(Vector2(28,524), notice, 16, GOLD)
 	var home_action := _home_action()
 	var local := _local_action()
 	if not local.is_empty():
 		home_action = local
+	var chapter_action := _chapter_action()
+	if not chapter_action.is_empty():
+		home_action = chapter_action
+	if pin > 0 and cafe_open:
+		objective = "Route   /   " + _destinations()[pin][0]
+	if bike_owned and not driving and not riding and room == Room.OUTSIDE and stage == Stage.EXPLORE:
+		detail += "   •   RB Bike" if controller else "   •   R Bike"
 	if driving:
 		objective = "Van needs repairs" if mileage >= 4800 else "Delivery van"
 	if room != Room.OUTSIDE:
@@ -1473,32 +2140,29 @@ func _draw_hud() -> void:
 			detail = "Walk up to the counter"
 
 	if not home_action.is_empty():
-		if home_action.begins_with("No ") or home_action.begins_with("The burner") or home_action.begins_with("Oven") or home_action.begins_with("Mill") or home_action.begins_with("Wheat") or home_action.begins_with("Get "):
+		if home_action == "Pick blackberries" and equipped != Kit.Tool.BARROW:
+			detail = "→   Equip wheelbarrow to gather berries"
+		elif home_action in ["Chop tree","Split a log"] and equipped != Kit.Tool.AXE:
+			detail = "↓   Equip axe for firewood"
+		elif home_action == "Water the wheat" and equipped != Kit.Tool.CAN:
+			detail = "↑   Equip watering can"
+		elif home_action in ["Wait for a splash","Move clear to park"]:
+			detail = home_action
+		elif home_action.begins_with("No ") or home_action.begins_with("The burner") or home_action.begins_with("Oven") or home_action.begins_with("Mill") or home_action.begins_with("Wheat") or home_action.begins_with("Get "):
 			detail = home_action
 		else:
 			detail = "%s   %s" % [interact, home_action]
 	var font := ThemeDB.fallback_font
 	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
 	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
-	overlay.draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
+	_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
 	overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
-	overlay.draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
+	overlay.draw_string(font, Vector2(28, 495 if notice_time > 0 else 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
 	overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
-	if stage == Stage.SAILING:
-		overlay.draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 
 
 func _draw_title() -> void:
-	var font := ThemeDB.fallback_font
-	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.54))
-	overlay.draw_rect(Rect2(178, 137, 604, 269), Color("#1b3038"))
-	overlay.draw_rect(Rect2(178, 137, 604, 269), Color("#c59160"), false, 2)
-	overlay.draw_string(font, Vector2(178, 208), "Last Stop,", HORIZONTAL_ALIGNMENT_CENTER, 604, 41, IVORY)
-	overlay.draw_string(font, Vector2(178, 270), "Loughside", HORIZONTAL_ALIGNMENT_CENTER, 604, 57, IVORY)
-	overlay.draw_line(Vector2(396, 298), Vector2(564, 298), GOLD, 2)
-	var button := "A" if input_hint.begins_with("Stick") else "E / Space"
-	overlay.draw_string(font, Vector2(178, 347), "Press %s to begin" % button, HORIZONTAL_ALIGNMENT_CENTER, 604, 20, GOLD)
-	overlay.draw_string(font, Vector2(0, 503), "Developed by Modern Software", HORIZONTAL_ALIGNMENT_CENTER, 960, 18, IVORY)
+	TitleCard.draw(overlay,time,input_hint.begins_with("Stick"))
 
 
 func _draw_game_menu() -> void:
@@ -1510,11 +2174,12 @@ func _draw_game_menu() -> void:
 	overlay.draw_rect(box, GOLD, false, 2)
 	var title := "LAST STOP, LOUGHSIDE" if slot_screen else "PAUSED  /  SLOT %d" % (active_slot + 1)
 	overlay.draw_string(font, Vector2(256, 140), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
-	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots"]
+	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots",
+		"Music     ‹   %d%%   ›" % (sound.music * 20), "Water & effects     ‹   %d%%   ›" % (sound.effects * 20)]
 	if slot_screen:
 		rows = slot_labels
 	for i in rows.size():
-		var y := 183 + i * 47
+		var y := 179 + i * 41
 		if i == menu_row:
 			overlay.draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
 		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
@@ -1554,13 +2219,536 @@ func _draw_character_setup() -> void:
 	overlay.draw_string(font, Vector2(222, 440), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
+func _draw_storm_damage() -> void:
+	for i in 7:
+		var at := Vector2(1440 + i * 6, 255 + (i * 13) % 9)
+		draw_rect(Rect2(at, Vector2(6,4)), Color("#593836"))
+		draw_rect(Rect2(at, Vector2(5,2)), Color("#cf7950"))
+	draw_line(Vector2(1451,140), Vector2(1465,156), INK, 3)
+	draw_line(Vector2(1465,156), Vector2(1459,161), INK, 3)
+	draw_line(Vector2(1459,161), Vector2(1473,177), INK, 3)
+
+
+func _label(at: Vector2, value: String, size := 18, colour := IVORY) -> void:
+	overlay.draw_string(ThemeDB.fallback_font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+
+
+func _paragraph(at: Vector2, value: String, width: int, size := 20) -> void:
+	var line := ""
+	for word in value.split(" "):
+		var longer := word if line.is_empty() else line + " " + word
+		if ThemeDB.fallback_font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			_label(at, line, size)
+			at.y += size + 5
+			line = word
+		else:
+			line = longer
+	_label(at, line, size)
+
+
+func _draw_journal() -> void:
+	var notes := [
+		"Take Grandad's ferry from West Pier to Eastshore. Carry the flour to Maeve's counter and step back outside.",
+		"Finn McCool saved the ferry but knocked the chimney off the bakery. Follow the road east past Una's house, then north to the garage.",
+		"Bríd has given you flour and yeast. Sail home, bake at the cottage oven, then visit Una at the first house east of the café.",
+		"Grandad made a delivery every Friday to a stop missing from the chart. Look for a brass plate at the lighthouse on Beacon Island.",
+		"Follow the new light south from Beacon Island. Rosie is waiting by the boat shed beyond the pier at Willow Bank.",
+		"Rosie kept one last letter for you. Check the red postbox down the path southeast of her boat shed.",
+		"One bell for the post. Two for tea. Find the shelter northwest of the red postbox and ring for Finn.",
+		"The spare flue is on board. Sail back to Eastshore and bring it to Maeve at the café counter.",
+		"The café chimney is smoking again. Grandad's quiet Friday crossing is back on the timetable."
+	]
+	overlay.draw_rect(Rect2(0,0,960,540), Color("#0d1f26cb"))
+	overlay.draw_rect(Rect2(120,62,720,416), INK)
+	overlay.draw_rect(Rect2(120,62,720,416), GOLD, false, 2)
+	_label(Vector2(160,110), "FERRY LOG     /     " + player_name, 16, GOLD)
+	if chapter.step == Chapter.Step.REOPENED:
+		_round_log()
+		return
+	_label(Vector2(160,161), Chapter.TITLE, 36)
+	overlay.draw_line(Vector2(160,184), Vector2(800,184), Color("#546d70"), 2)
+	_label(Vector2(160,233), chapter.objective(), 25, GOLD)
+	_paragraph(Vector2(160,279), notes[chapter.step], 620)
+	_label(Vector2(160,437), "J  /  X    Close log", 16, GOLD)
+
+
+func _draw_cutscene() -> void:
+	var beat := chapter.current()
+	var cue: String = beat[2]
+	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
+	if cue in ["catch", "crash", "giant", "repair", "relit", "memory", "tea"]:
+		var picture := REPAIR if cue in ["repair", "relit"] else Chapter.SQUALL
+		if cue == "memory":
+			picture = MEMORY
+		elif cue == "tea":
+			picture = PICNIC
+		var zoom := 1.0 + 0.035 * progress
+		var centre := Vector2(480,270)
+		if cue == "memory":
+			centre.y -= 9 * progress
+		if cue == "crash":
+			zoom += 0.22
+			centre.x -= 90
+		elif cue == "giant":
+			zoom += 0.20
+			centre.x += 80
+		var size := Vector2(960,540) * zoom
+		overlay.draw_texture_rect(picture, Rect2((centre - size / 2).round(), size.round()), false)
+	if chapter.scene == "storm":
+		if cue in ["westward","hand","rope","ruin"]:
+			overlay.draw_rect(Rect2(0,0,960,540), Color("#18223c78"))
+		for i in 86:
+			var at := Vector2(fposmod(i * 137 - time * 118, 960), fposmod(i * 53 + time * 320, 540))
+			overlay.draw_line(at, at + Vector2(-4,12), Color("#b2dcf675"), 1)
+	overlay.draw_rect(Rect2(0,0,960,39), Color("#101f29eb"))
+	_label(Vector2(32,26), "THE FOURTH STOP", 15, GOLD)
+	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
+	var line: String = beat[1]
+	_draw_story(beat[0], line % player_name if "%s" in line else line)
+
+
 func _draw_story(title: String, line: String) -> void:
-	var font := ThemeDB.fallback_font
-	overlay.draw_rect(Rect2(0, 90, 960, 376), Color(0.04, 0.08, 0.10, 0.24))
-	overlay.draw_rect(Rect2(28, 393, 904, 123), Color("#1c3038"))
-	overlay.draw_rect(Rect2(28, 393, 904, 123), GOLD, false, 2)
-	overlay.draw_string(font, Vector2(49, 422), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-	overlay.draw_string(font, Vector2(49, 457), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
-	var control := "A" if input_hint.begins_with("Stick") else "E / Space"
-	var action := " to continue"
-	overlay.draw_string(font, Vector2(49, 490), control + action, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	var portraits := ["MAEVE","UNA","NIALL","ROSIE","BRÍD","FINN"]
+	var face := portraits.find(title.get_slice("  /",0))
+	var top := -348 if stage == Stage.INTRO and dialogue_line == 2 else 0
+	overlay.draw_set_transform(Vector2(0,top))
+	overlay.draw_rect(Rect2(24,367,912,156), Color("#142832fa"))
+	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
+	var left := 48
+	if face >= 0:
+		var source := Rect2((face % 3)*512, floori(face / 3.0)*512, 512,512)
+		overlay.draw_texture_rect_region(PORTRAITS, Rect2(30,374,144,144), source)
+		left = 185
+	_label(Vector2(left,397), title, 17, GOLD)
+	_paragraph(Vector2(left,428), line, 909 - left)
+	var controller := input_hint.begins_with("Stick")
+	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.playing() or stage == Stage.INTRO:
+		hint += "       Y  Skip scene" if controller else "       X  Skip scene"
+	_label(Vector2(left,507), hint, 15, Color("#9edacc"))
+	overlay.draw_set_transform(Vector2.ZERO)
+
+func _items() -> Array:
+	return [flour_bags, yeast, seeds, wheat, loaves, wood, fish]
+
+
+func _used() -> int:
+	return flour_bags + yeast + seeds + wheat + loaves + wood + fish
+
+
+func _space(count := 1) -> bool:
+	if _used() + count > Kit.CAPACITY:
+		_show_notice("Backpack full. Sell goods to Niall.")
+		return false
+	return true
+
+
+func _tool_input() -> void:
+	for i in Kit.ACTIONS.size():
+		if Input.is_action_just_pressed(Kit.ACTIONS[i]):
+			riding = false
+			equipped = Kit.Tool.NONE if equipped == i else i
+			cast_time = -1.0
+			if equipped == Kit.Tool.NONE:
+				_show_notice("Tool put away")
+			elif equipped == Kit.Tool.BARROW:
+				_show_notice("Wheelbarrow   %d / 20 berries" % berries)
+			else:
+				_show_notice(Kit.TOOLS[i])
+
+
+func _by_water() -> bool:
+	return WEST_PIER.has_point(player) or EAST_PIER.has_point(player) or BEACON_PIER.has_point(player) or Chapter.PIER.has_point(player)
+
+
+func _advance_fishing(delta: float, direction: Vector2) -> void:
+	if cast_time < 0.0:
+		return
+	if direction != Vector2.ZERO:
+		cast_time = -1.0
+		_show_notice("Cast cancelled")
+		return
+	if cast_time < bite_at and cast_time + delta >= bite_at:
+		sound.play("splash")
+	cast_time += delta
+	if cast_time > bite_at + 2.0:
+		cast_time = -1.0
+		_show_notice("The trout got away")
+
+
+func _fish() -> void:
+	if cast_time < 0.0:
+		if _space():
+			sound.play("splash", 0.42)
+			cast_time = 0.0
+			bite_at = randf_range(1.5, 3.5)
+			notice_time = 0
+		return
+	if cast_time < bite_at:
+		_show_notice("Too soon! Wait for the splash.")
+	elif _space():
+		fish += 1
+		_show_notice("Caught a trout   •   %d in bag" % fish)
+	cast_time = -1.0
+
+
+func _pick() -> void:
+	if equipped != Kit.Tool.BARROW:
+		_show_notice("Right arrow for the wheelbarrow")
+		return
+	if berries >= Kit.BARROW_LIMIT:
+		_show_notice("Barrow full. Sell berries to Niall.")
+		return
+	var i := _ripe_bush()
+	if i < 0:
+		return
+	picked[i] = minutes + randf_range(360.0,1440.0)
+	pick_at = bushes[i]
+	pick_time = 0.5
+	berries += 1
+	_show_notice("Berries in barrow   %d / 20" % berries)
+
+
+func _chop() -> void:
+	if equipped != Kit.Tool.AXE:
+		_show_notice("Down arrow for the axe")
+		return
+	var tree := woods.nearby(player, false)
+	if not tree.is_finite() or not _space():
+		return
+	sound.play("chop", 0.84, 0.92 if woods.notched == tree else 1.07)
+	swing_time = 0.25
+	walk_direction = player.direction_to(tree)
+	if woods.swing(tree, minutes):
+		wood += 1
+		_show_notice("Collected firewood   •   %d in bag" % wood)
+	else:
+		_show_notice("One more swing")
+
+
+func _draw_tool(at: Vector2) -> void:
+	if room != Room.OUTSIDE or equipped == Kit.Tool.NONE or _dialogue_open():
+		return
+	var side := -1 if walk_direction.x < 0 else 1
+	var hand := at + Vector2(side * 6,-9)
+	if equipped == Kit.Tool.BARROW:
+		draw_set_transform(at, 0, Vector2(side,1))
+		Kit.icon(self, equipped, Rect2(3,-22,31,30))
+		if berries > 0:
+			Kit.icon(self, 11, Rect2(15,-19,14,14))
+		draw_set_transform(Vector2.ZERO)
+	elif equipped == Kit.Tool.ROD:
+		var tip := hand + Vector2(14*side,-24)
+		draw_line(hand, tip, Color("#7b4929"), 2)
+		draw_line(hand, tip, GOLD, 1)
+		var bob := tip + Vector2(2 * side, 12)
+		if cast_time >= 0:
+			bob = at + (Vector2(36,16) if BEACON_PIER.has_point(at) or Chapter.PIER.has_point(at) else Vector2(10,34))
+			bob.y += sin(time * 5)
+			if cast_time >= bite_at:
+				draw_arc(bob, 5 + fposmod(time * 15, 9), 0, TAU, 18, IVORY)
+				draw_string(ThemeDB.fallback_font,bob - Vector2(3,12),"!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15,GOLD)
+		draw_line(tip,bob, Color("#dce8d7b2"))
+		draw_circle(bob,2.5,Color("#ee513c"))
+		draw_rect(Rect2(bob - Vector2(2,2),Vector2(4,2)),IVORY)
+	else:
+		var angle := sin(swing_time * PI / 0.25) * 1.3 if equipped == Kit.Tool.AXE else 0.0
+		draw_set_transform(hand, side * angle, Vector2(side,1))
+		Kit.icon(self, equipped, Rect2(-3,-14,17,17))
+		draw_set_transform(Vector2.ZERO)
+
+
+func _water_level() -> float:
+	if screen not in [Screen.PLAY, Screen.PAUSE]:
+		return 0.3
+	if stage == Stage.SAILING:
+		return 0.8 + minf(0.2, velocity.length() / 750.0)
+	# Search the same outline used by the terrain. Curved coves often put
+	# the nearest water diagonally above or below the player's feet.
+	var distance := 220.0
+	for island: Rect2 in ISLANDS:
+		if not _inland(player, island):
+			continue
+		distance = minf(distance, minf(player.y - island.position.y, island.end.y - player.y))
+		for dy in range(-216, 217, 12):
+			if absf(dy) > distance:
+				continue
+			var edge := _coast(island, player.y + dy)
+			var dx := minf(absf(player.x - edge.x),absf(player.x - edge.y))
+			distance = minf(distance, Vector2(dx,dy).length())
+		return 1.0 - smoothstep(0.0,220.0,distance)
+	return 1.0
+
+
+func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> void:
+	var present := (villager == 1 and chapter.scene == "storm") or (villager == 3 and chapter.scene == "garage") or (villager == 4 and chapter.scene in ["willow","bell"]) or (villager == 5 and chapter.scene == "una")
+	if not present or chapter.beat < start:
+		_draw_avatar(at, Vector2.DOWN, 0, self, villager)
+		return
+	var duration := offset.length() / 55.0
+	var fraction := smoothstep(0.0, duration, chapter.elapsed) if chapter.beat == start else 1.0
+	var feet := (at + offset * fraction).round()
+	var facing := offset.normalized() if fraction < 1.0 else feet.direction_to(player)
+	_draw_avatar(feet, facing, fraction * offset.length() if fraction < 1.0 else 0.0, self, villager)
+
+func _day() -> int:
+	return floori(minutes / 1440.0)
+
+
+func _order_target() -> int:
+	if player.distance_to(Chapter.UNA) < 27:
+		return 0
+	if player.distance_to(GARAGE) < 33 and mileage < 4800:
+		return 1
+	if player.distance_to(Chapter.ROSIE) < 27:
+		return 2
+	if player.distance_to(Chapter.BELL) < 26:
+		return 3
+	return -1
+
+
+func _order_action() -> String:
+	var customer := _order_target()
+	if customer == 2 and orders.invitation and not orders.picnic and berries >= 3 and loaves >= 1:
+		return "Share 1 loaf and 3 berries for tea"
+	if customer == -1 or not orders.due(customer, _day()):
+		return ""
+	if loaves < 1:
+		return "Ask about the order"
+	return "Deliver to %s   +%d coins" % [RoundBook.CUSTOMERS[customer], RoundBook.PRICES[customer]]
+
+
+func _fill_order() -> void:
+	var person := _order_target()
+	if not orders.due(person,_day()):
+		return
+	var customer: String = RoundBook.CUSTOMERS[person].to_upper()
+	if loaves < 1:
+		_talk(customer, "Just the one loaf for me, thanks. Anytime today will do rightly.")
+		return
+	loaves -= 1
+	var payment := orders.deliver(person, _day())
+	coins += payment
+	sound.play("till",0.6)
+	var line: String = RoundBook.GREETINGS[person][_day() % 2]
+	if orders.remaining(_day()) == 0 and not orders.picnic:
+		line = "That's the last one today. Rosie's putting the kettle on at Willow Bank. Bring a loaf and three lots of berries for jam."
+	_talk(customer + "  /  +%d COINS" % payment, line)
+
+
+func _order_berth() -> Vector2:
+	if orders.remaining(_day()) == 0 and (orders.picnic or not orders.invitation):
+		return Vector2.INF
+	if loaves == 0:
+		return WEST_BERTH
+	if orders.invitation and not orders.picnic and berries >= 3:
+		return Chapter.BERTH
+	if docked_berth == Chapter.BERTH and (orders.due(2,_day()) or orders.due(3,_day())):
+		return Chapter.BERTH
+	if orders.due(0,_day()) or orders.due(1,_day()):
+		return EAST_BERTH
+	if orders.due(2,_day()) or orders.due(3,_day()):
+		return Chapter.BERTH
+	return Vector2.INF
+
+
+func _order_goal() -> Vector2:
+	match docked_berth:
+		WEST_BERTH:
+			return COTTAGE_DOOR if flour_bags > 0 and yeast > 0 else SHOP_DOOR
+		EAST_BERTH:
+			return Chapter.UNA if orders.due(0,_day()) else GARAGE
+		_:
+			if orders.invitation and not orders.picnic and berries >= 3:
+				return Chapter.ROSIE
+			return Chapter.ROSIE if orders.due(2,_day()) else Chapter.BELL
+
+
+func _round_log() -> void:
+	var day := _day()
+	_label(Vector2(160,155), orders.objective(day), 27)
+	_label(Vector2(160,199), "CUSTOMER", 15, GOLD)
+	_label(Vector2(338,199), "DROP-OFF", 15, GOLD)
+	_label(Vector2(660,199), "TODAY", 15, GOLD)
+	for person in orders.count_customers():
+		var y := 232 + person*34
+		var complete := not orders.due(person, day)
+		var status := "Paid" if complete else "%d coins" % RoundBook.PRICES[person]
+		_label(Vector2(160,y), RoundBook.CUSTOMERS[person])
+		_label(Vector2(338,y), RoundBook.PLACES[person],17)
+		_label(Vector2(660,y),status,17, Color("#9edacc") if complete else IVORY)
+	var hint := "One loaf per customer each day. Complete a round for a surprise."
+	if orders.invitation and not orders.picnic:
+		hint = "Meet Rosie for tea. Bring 1 loaf and 3 loads of blackberries."
+	elif orders.picnic:
+		hint = "Ring the shelter bell for Finn. Orders renew at midnight."
+	_label(Vector2(160,375),hint,17,GOLD)
+	_label(Vector2(160,407),"Total deliveries   %d     •     Earnings   %d coins" % [orders.sold, orders.earnings], 16)
+	_label(Vector2(160,446),"J  /  X    Close log",16,GOLD)
+
+
+func _sleep() -> void:
+	var morning := (_day() + 1) * 1440.0 + 420.0
+	var skipped := (morning - minutes) / 2.0
+	if burn_time > 0 or not _cold():
+		health = 100.0
+	minutes = morning
+	burn_time = maxf(0.0, burn_time - skipped)
+	_grow_wheat(skipped)
+	woods.tick(skipped, minutes, player, van)
+	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+
+func _toggle_bike() -> void:
+	if not bike_owned:
+		_show_notice("Basket bike at Niall's   •   24 coins")
+		return
+	if driving or stage == Stage.SAILING or room != Room.OUTSIDE:
+		_show_notice("Use your bike outside on land")
+		return
+	riding = not riding
+	cast_time = -1
+	equipped = Kit.Tool.NONE
+	sound.play("bell",0.26,2.4)
+	_show_notice("Riding   •   Interact to dismount" if riding else "Bike stowed")
+
+
+func _draw_bicycle(at: Vector2) -> void:
+	var direction := -1.0 if walk_direction.x < 0 else 1.0
+	var ink := Color("#21242e")
+	var rim := Color("#c4cbc0")
+	var frame := Color("#38a79c")
+	var side := absf(walk_direction.x) > 0.1
+	var spacing := 11.0 if side else 0.0
+	draw_set_transform(at, 0, Vector2(direction,1))
+	for sign_x in [-1,1]:
+		var hub := Vector2(sign_x * spacing, -3)
+		if side:
+			draw_arc(hub,7,0,TAU,20,ink,2)
+			draw_arc(hub,5.7,0,TAU,20,rim,1)
+			for i in 3:
+				var spoke := Vector2.from_angle(i * PI/3 + pedal_distance / 7.0) * 5
+				draw_line(hub-spoke,hub+spoke,Color("#ced0b8a2"))
+			draw_circle(hub,1.5,ink)
+		else:
+			draw_rect(Rect2(-2,-10,4,15),ink)
+			draw_rect(Rect2(-1,-10,1,14),rim)
+	if side:
+		var frame_points := PackedVector2Array([Vector2(-11,-3),Vector2(-4,-12),Vector2(0,-4),Vector2(-11,-3),Vector2(0,-4),Vector2(8,-13),Vector2(11,-3)])
+		draw_polyline(frame_points,ink,3)
+		draw_polyline(frame_points,frame,1.5)
+		draw_line(Vector2(8,-13),Vector2(7,-18),rim,2)
+		draw_line(Vector2(4,-18),Vector2(9,-18),ink,2)
+		draw_rect(Rect2(-8,-14,8,2),ink)
+		draw_circle(Vector2(0,-4),2.5,ink)
+		draw_circle(Vector2(0,-4),1.5,rim)
+	draw_set_transform(Vector2.ZERO)
+	_draw_avatar(at + Vector2(-direction * spacing * 0.27,-9),walk_direction,pedal_distance * .72)
+	if not side:
+		draw_line(at + Vector2(-8,-16),at + Vector2(8,-16),ink,2)
+	var basket := at + Vector2(direction * spacing - 5,-17 if side else -14)
+	draw_rect(Rect2(basket,Vector2(11,7)),Color("#693c28"))
+	draw_rect(Rect2(basket+Vector2.ONE,Vector2(9,5)),Color("#d69044"))
+	for i in 4:
+		draw_line(basket+Vector2(2+i*2,1),basket+Vector2(2+i*2,5),Color("#945a37"))
+	if loaves > 0:
+		Kit.icon(self,8,Rect2(basket-Vector2(0,7),Vector2(11,11)))
+	draw_rect(Rect2(basket-Vector2(1,0),Vector2(13,2)),Color("#ffcc72"))
+
+func _season() -> int:
+	return floori((_day() % 112) / 28.0)
+
+
+func _night() -> float:
+	var daylight := cos((minutes - 780.0) * TAU / 1440.0)
+	return 1.0 - smoothstep(-0.15,0.12,daylight)
+
+
+func _shower() -> bool:
+	var hour := fposmod(minutes / 60.0,24.0)
+	return _season() != 3 and _day() % 4 == 2 and hour > 9 and hour < 15
+
+
+func _cold() -> bool:
+	return _season() == 3 or (_season() == 2 and _night() > 0.6)
+
+
+func _losing_heat() -> bool:
+	return _cold() and burn_time <= 0.0 and room != Room.CAFE
+
+
+func _warmth(delta: float) -> void:
+	if _losing_heat():
+		var previous := health
+		health = maxf(1,health - delta * 0.28)
+		if previous == 100 or (previous >= 25 and health < 25):
+			_show_notice("Cold! Feed the cottage burner.")
+	elif room == Room.CAFE or (room == Room.HOME and burn_time > 0):
+		health = minf(100, health + delta * 3.0)
+
+
+func _atmosphere() -> void:
+	var sunlight := cos((minutes - 780.0) * TAU / 1440.0)
+	var bounds := Rect2(0,90,960,376)
+	var glow := 1.0 - smoothstep(0.0,0.32,absf(sunlight))
+	overlay.draw_rect(bounds,Color(1.0,0.52,0.22,glow * 0.14))
+	var dusk := clampf(0.17 - sunlight * 0.42, 0, 0.55)
+	overlay.draw_rect(bounds, Color(0.05,0.08,0.25,dusk))
+	if dusk > 0.01:
+		var lamps := [Vector2(103,206),Vector2(195,163),Vector2(1504,222),Vector2(223,197),Vector2(953,994)]
+		if beacon_lit:
+			lamps.append(Vector2(779,-726))
+		for house: Rect2 in VILLAGE_HOUSES:
+			lamps.append(house.get_center())
+		for origin: Vector2 in lamps:
+			var at := (origin - camera.position) * CAMERA_ZOOM + VIEW_SIZE * 0.5
+			if bounds.grow(34).has_point(at):
+				for i in 7:
+					overlay.draw_circle(at,10.0 + i * 6.0,Color(1.0,0.73,0.24,dusk * 0.11))
+	if chapter.scene == "storm":
+		return
+	if _shower():
+		overlay.draw_rect(bounds,Color("#21305433"))
+		for i in 60:
+			var at := Vector2(fposmod(i*173 - time*65,960),90+fposmod(i*47+time*200,366))
+			overlay.draw_line(at,at+Vector2(-3,9),Color("#c1def16b"))
+	elif _season() == 3:
+		for i in 85:
+			var at := Vector2(fposmod(i*173 + 10*sin(i + time*0.9) + time*7,960),90+fposmod(i*47+time*(13+i%30),373))
+			overlay.draw_rect(Rect2(at.round(), Vector2.ONE*(2+i%2)),Color("#f8fcffbb"))
+
+
+func _update_wake(delta: float) -> void:
+	for i in range(wake.size()-1,-1,-1):
+		wake[i].z += delta
+		if wake[i].z > 1.15:
+			wake.remove_at(i)
+	wake_distance += velocity.length()*delta
+	if wake_distance < 4.0:
+		return
+	wake_distance = fmod(wake_distance,4)
+	var stern := ferry - heading * 18
+	for side: int in [-1,1]:
+		var start := stern + heading.orthogonal() * side * (7.0 + sin(time*19))
+		wake.append(Vector4(start.x,start.y,0,(heading.orthogonal()*side).angle()))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and is_physics_processing():
+		# Let the audio thread release its active streams before closing the driver.
+		set_physics_process(false)
+		sound.stop_all()
+		await get_tree().create_timer(0.16).timeout
+		get_tree().quit()
+
+
+func _draw_intro() -> void:
+	overlay.draw_texture_rect(WHEELHOUSE,Rect2(0,0,960,540),false)
+	for i in 12:
+		var y := 210 + fposmod(9*i,29)
+		var x := 447 + roundf(11 * sin(1.7*i))
+		var opacity := maxf(0,sin(time*1.6+i))
+		overlay.draw_rect(Rect2(x,y,5,1),Color(1.0,1.0,0.82,opacity))
+	if dialogue_line == 2:
+		_draw_story("MAEVE  /  A NOTE UNDER THE KEY", INTRO_LINES[2] % player_name)
+	else:
+		_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])

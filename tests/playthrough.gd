@@ -1,0 +1,455 @@
+extends SceneTree
+
+# Run in a debug build with --headless --script res://tests/playthrough.gd.
+# A watchdog exits with failure if a GDScript assertion interrupts a test.
+var g
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("test")
+
+
+func test() -> void:
+	create_timer(12).timeout.connect(func(): quit(1))
+	g = load("res://ferry_run.tscn").instantiate()
+	root.add_child(g)
+	var folder = OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
+	if folder.is_empty():
+		folder = "user://playtest"
+	g.saves.directory = folder.path_join(str(Time.get_ticks_usec()))
+	g._refresh_slots()
+	await menus()
+	g._apply_game_state(g.new_game_state)
+	await fieldwork()
+	g.set_physics_process(false)
+	g._apply_game_state(g.new_game_state)
+	story()
+	g._apply_game_state(g.new_game_state)
+	round_trip()
+	climate()
+	if failures > 0:
+		quit(1)
+		return
+	g.queue_free()
+	await create_timer(.25).timeout
+	print("PASS complete")
+	quit()
+
+
+func climate() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.minutes = 84 * 1440.0 + 500
+	verify(g._season() == 3)
+	g._warmth(100)
+	verify(g.health < 75)
+	g.wood = 1
+	g._enter(g.Room.HOME)
+	g.inside = Vector2(200, 125)
+	g._interact()
+	verify(g.burn_time > 0)
+	g._warmth(10)
+	verify(g.health == 100)
+	g.minutes = 112 * 1440.0 + 480
+	verify(g._season() == 0)
+	g.room = g.Room.OUTSIDE
+	g.player = Vector2(-550, 300)
+	verify(g._water_level() < .05)
+	g.player = Vector2(185, 284)
+	verify(g._water_level() > .6 and g._water_level() < .9)
+	g.player = Vector2(310, 284)
+	verify(g._water_level() == 1)
+	verify(g.sound.theme.playing)
+	print("PASS climate and shoreline")
+
+
+func key(code) -> void:
+	await process_frame
+	var ev = InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await physics_frame
+	await physics_frame
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await physics_frame
+
+
+func menus() -> void:
+	verify(g.screen == g.Screen.TITLE)
+	await key(KEY_E)
+	verify(g.screen == g.Screen.SLOTS)
+	await key(KEY_E)
+	verify(g.screen == g.Screen.CHARACTER)
+	g.name_field.text = "Orla"
+	await key(KEY_UP)
+	await key(KEY_E)
+	verify(g.player_name == "Orla" and g.active_slot == 0)
+	await key(KEY_X)
+	verify(g.stage == g.Stage.WALK_TO_PIER)
+	g.sound.settings_path = g.saves.directory.path_join("test_audio.cfg")
+	await key(KEY_ESCAPE)
+	await key(KEY_UP)
+	verify(g.menu_row == 4)
+	var volume = g.sound.effects
+	await key(KEY_LEFT)
+	verify(g.sound.effects == wrapi(volume-1, 0, 6))
+	await key(KEY_RIGHT)
+	verify(g.sound.effects == volume)
+	await key(KEY_UP)
+	await key(KEY_UP)
+	await key(KEY_E)
+	verify(g.screen == g.Screen.SLOTS)
+	await key(KEY_DOWN)
+	await key(KEY_E)
+	await key(KEY_UP)
+	await key(KEY_E)
+	verify(g.active_slot == 1 and g.player_name == "Glenn" and g.stage == g.Stage.INTRO)
+	verify(g.saves.read_slot(0, g.new_game_state).player_name == "Orla")
+	verify(g.saves.read_slot(0, g.new_game_state).stage == g.Stage.WALK_TO_PIER)
+	g.cafe_open = true
+	g.stage = g.Stage.EXPLORE
+	g.chapter.step = g.Chapter.Step.LETTER
+	await key(KEY_M)
+	verify(g.map_open)
+	await key(KEY_UP)
+	await key(KEY_E)
+	verify(not g.map_open and g.pin == 13)
+	verify(g._goal_position() == g._boarding_point())
+	g.player = g._boarding_point()
+	g._interact()
+	verify(g._goal_position() == g.Chapter.BERTH)
+	g._interact()
+	verify(g.stage == g.Stage.EXPLORE)
+	await key(KEY_M)
+	await key(KEY_DOWN)
+	await key(KEY_E)
+	verify(g.pin == 0 and not g.map_open)
+	print("PASS title, slot isolation, pause, volume and map")
+
+
+func fieldwork() -> void:
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.WALK_TO_PIER
+	var start = g.player
+	await key(KEY_B)
+	verify(g.bag_open)
+	var clock = g.minutes
+	await key(KEY_DOWN)
+	verify(g.equipped == 1 and g.minutes == clock)
+	await key(KEY_ESCAPE)
+	verify(not g.bag_open and g.screen == g.Screen.PLAY)
+	await key(KEY_UP)
+	verify(g.equipped == 0 and g.player == start)
+	await key(KEY_LEFT)
+	verify(g.equipped == 2 and g.player == start)
+	await key(KEY_RIGHT)
+	verify(g.equipped == 3 and g.player == start)
+	await key(KEY_D)
+	verify(g.player.x > start.x)
+	print("PASS controls")
+	g.set_physics_process(false)
+	g.player = Vector2(0, 337)
+	g.berries = 19
+	g.equipped = 0
+	g._interact()
+	verify(g.berries == 19)
+	g.equipped = 3
+	g._interact()
+	verify(g.berries == 20 and g._ripe_bush() == -1)
+	g.minutes += 1441
+	verify(g._ripe_bush() >= 0)
+	g._interact()
+	verify(g.berries == 20 and g._ripe_bush() >= 0)
+	g.shop_selection = 5
+	g._trade()
+	verify(g.berries == 19 and g.coins == 10)
+	print("PASS berries")
+	g.player = Vector2(20, 370)
+	var tree = Vector2(44, 370)
+	for i in 12:
+		g._walk(Vector2.RIGHT, 1.0 / 60)
+	verify(g.player.x < 36)
+	g.equipped = 1
+	g._interact()
+	verify(g.woods.notched == tree)
+	g._interact()
+	verify(g.wood == 1 and g._can_walk(tree))
+	verify(g.saves.write_slot(0, g._game_state()) == OK)
+	g._apply_game_state(g.new_game_state)
+	verify(not g._can_walk(tree) and g.berries == 0 and g.wood == 0)
+	g._apply_game_state(g.saves.read_slot(0, g.new_game_state))
+	verify(g.wood == 1 and g._can_walk(tree) and g.equipped == 1 and g.berries == 19)
+	g.minutes += 4400
+	g.woods.tick(1, g.minutes, tree, g.van)
+	verify(g._can_walk(tree))
+	g.woods.tick(1, g.minutes, g.START, tree)
+	verify(g._can_walk(tree))
+	g.woods.tick(1, g.minutes, g.START, g.van)
+	verify(not g._can_walk(tree))
+	print("PASS trees and saves")
+	g.player = Vector2(303, 285)
+	g.equipped = 2
+	g._interact()
+	verify(g.cast_time == 0.0)
+	g._advance_fishing(g.bite_at+0.1, Vector2.ZERO)
+	g._interact()
+	verify(g.fish == 1)
+	g.shop_selection = 4
+	g._trade()
+	verify(g.coins == 15 and g.fish == 0)
+	g.seeds = 19
+	verify(g._used() == 20)
+	g._interact()
+	verify(g.cast_time < 0)
+	g.shop_selection = 0
+	g._trade()
+	verify(g.coins == 15 and g.flour_bags == 0)
+	g.player = g.WHEAT_PLOT
+	g._interact()
+	verify(g.crop == g.Crop.NEEDS_WATER)
+	g._interact()
+	verify(g.crop == g.Crop.NEEDS_WATER)
+	g.equipped = 0
+	g._interact()
+	g._grow_wheat(11)
+	g._interact()
+	g._grow_wheat(11)
+	verify(g.crop == g.Crop.RIPE)
+	g.wood += 1
+	g._interact()
+	verify(g.crop == g.Crop.RIPE and g.wheat == 0)
+	g.wood -= 1
+	g._interact()
+	verify(g.wheat == 1 and g._used() == 20)
+	print("PASS fish, crops, sales and capacity")
+	var state = g._game_state()
+	for k in ["felled", "equipped", "chapter", "fish", "cast_time", "bite_at"]:
+		state.erase(k)
+	state["stage"] = g.Stage.EXPLORE
+	state["cafe_open"] = true
+	state["player"] = g.CAFE_DOOR
+	state["docked_berth"] = g.EAST_BERTH
+	state["ferry"] = g.EAST_BERTH
+	verify(g.saves.write_slot(3, state) == OK)
+	g._apply_game_state(g.saves.read_slot(3, g.new_game_state))
+	g._interact()
+	verify(g.chapter.scene == "storm")
+	g._advance_scene(true)
+	verify(g.chapter.damaged())
+	print("PASS older slot and skip")
+
+
+func story() -> void:
+	g.screen = g.Screen.PLAY
+	for i in 3:
+		g._interact()
+	walk(g.COTTAGE_DOOR)
+	g._interact()
+	verify(g.room == g.Room.HOME)
+	g.wood = 1
+	walk(Vector2(200, 125))
+	g._interact()
+	verify(g.burn_time > 0)
+	walk(g.EXIT)
+	g._interact()
+	walk(g.FLOUR)
+	g._interact()
+	walk(Vector2(316, 289))
+	g._interact()
+	cross(g.EAST_BERTH)
+	walk(Vector2(1410, 221))
+	walk(Vector2(1410, 266))
+	walk(g.CAFE_DOOR)
+	g._interact()
+	verify(g.room == g.Room.CAFE and not g.cafe_open)
+	walk(Vector2(200, 124))
+	g._interact()
+	verify(g.cafe_open)
+	g._interact()
+	g._interact()
+	verify(g.saves.write_slot(1, g._game_state()) == OK)
+	g._apply_game_state(g.saves.read_slot(1, g.new_game_state))
+	verify(g.room == g.Room.CAFE and g.cafe_open)
+	walk(g.EXIT)
+	g._interact()
+	verify(g.chapter.scene == "storm")
+	g._advance_scene()
+	g._advance_scene()
+	reload_game()
+	verify(g.chapter.scene == "storm" and g.chapter.beat == 2)
+	finish_scene("storm")
+	walk(Vector2(1950, 273))
+	walk(Vector2(1950, -58))
+	walk(Vector2(2390, -52))
+	walk(g.GARAGE)
+	g._interact()
+	finish_scene("garage")
+	verify(g.yeast == 1 and g.flour_bags == 1)
+	walk(Vector2(1950, -58))
+	walk(Vector2(1950, 273))
+	east_pier()
+	cross(g.WEST_BERTH)
+	walk(Vector2(150, 284))
+	walk(g.COTTAGE_DOOR)
+	g._interact()
+	walk(Vector2(450, 120))
+	g._interact()
+	verify(g.loaves == 1)
+	walk(g.EXIT)
+	g._interact()
+	walk(Vector2(150, 284))
+	walk(g._boarding_point())
+	g._interact()
+	cross(g.EAST_BERTH)
+	east_cafe()
+	walk(Vector2(1804, 275))
+	walk(g.Chapter.UNA+Vector2(0, 14))
+	g._interact()
+	finish_scene("una")
+	verify(g.loaves == 0)
+	walk(Vector2(1804, 275))
+	east_pier()
+	cross(g.BEACON_BERTH)
+	walk(g.BEACON_DOOR)
+	g._interact()
+	finish_scene("signal")
+	walk(g._boarding_point())
+	g._interact()
+	cross(g.Chapter.BERTH)
+	walk(Vector2(829, 1052))
+	walk(g.Chapter.ROSIE+Vector2(-12, 2))
+	g._interact()
+	finish_scene("willow")
+	walk(g.Chapter.POSTBOX)
+	g._interact()
+	finish_scene("post")
+	walk(Vector2(829, 1124))
+	walk(Vector2(829, 994))
+	walk(g.Chapter.BELL)
+	g._interact()
+	finish_scene("bell")
+	walk(Vector2(829, 994))
+	walk(g._boarding_point())
+	g._interact()
+	cross(g.EAST_BERTH)
+	east_cafe()
+	g._interact()
+	walk(Vector2(200, 124))
+	g._interact()
+	finish_scene("return")
+	reload_game()
+	verify(g.chapter.step == g.Chapter.Step.REOPENED and g.coins == 30)
+	print("PASS journey")
+
+
+func round_trip() -> void:
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	g.chapter.step = g.Chapter.Step.REOPENED
+	g.loaves = 4
+	g.berries = 3
+	for customer in [g.Chapter.UNA, g.GARAGE, g.Chapter.ROSIE]:
+		g.player = customer
+		g._interact()
+		print(g.conversation)
+		g._interact()
+	verify(g.orders.sold == 3 and g.coins == 37 and g.orders.invitation)
+	g._interact()
+	verify(g.chapter.scene == "tea" and g.loaves == 0 and g.berries == 0)
+	verify(g.saves.write_slot(0, g._game_state()) == OK)
+	g._apply_game_state(g.saves.read_slot(0, g.new_game_state))
+	g._advance_scene(true)
+	verify(g.orders.picnic and g.orders.remaining(0) == 1)
+	g.loaves = 2
+	g.player = g.Chapter.BELL
+	g._interact()
+	g._interact()
+	verify(g.orders.remaining(0) == 0 and g.coins == 49)
+	g._interact()
+	verify(g.coins == 49 and g.loaves == 1)
+	g.player = g.SHOP_DOOR
+	g.met_niall = true
+	g._interact()
+	g.shop_selection = 8
+	g._interact()
+	g._interact()
+	verify(g.bike_owned and g.coins == 25)
+	g.shop_selection = 9
+	g._interact()
+	g._toggle_bike()
+	verify(g.riding)
+	g._walk(Vector2.DOWN, 0.1)
+	verify(g.player.y > 228)
+	g._interact()
+	verify(not g.riding)
+	g._enter(g.Room.HOME)
+	g.inside = Vector2(70, 170)
+	g._interact()
+	verify(g._day() == 1 and g.orders.remaining(g._day()) == 4)
+	print("PASS round, picnic, save, bike and sleep")
+
+
+func walk(point: Vector2) -> void:
+	for i in 1200:
+		var pos = g.player if g.room == g.Room.OUTSIDE else g.inside
+		if pos.distance_to(point) < 2:
+			return
+		g._walk(pos.direction_to(point), 1.0 / 60)
+	print("Stuck walking to ", point, " from ", g.player, g.inside)
+	quit(1)
+
+
+func cross(to: Vector2) -> void:
+	for i in 1300:
+		if g.ferry.distance_to(to) < 24:
+			break
+		g._sail(g.ferry.direction_to(to), 1.0 / 60)
+	Input.action_press("brake")
+	for i in 40:
+		g._sail(Vector2.ZERO, 1.0 / 60)
+	Input.action_release("brake")
+	print("Landing ", g.ferry, " destination ", to)
+	verify(g._dock_ready())
+	g._interact()
+	verify(g.stage != g.Stage.SAILING)
+
+
+func east_cafe() -> void:
+	walk(Vector2(1410, 221))
+	walk(Vector2(1410, 266))
+	walk(g.CAFE_DOOR)
+
+
+func east_pier() -> void:
+	walk(Vector2(1410, 266))
+	walk(Vector2(1410, 221))
+	walk(g._boarding_point())
+	g._interact()
+	verify(g.stage == g.Stage.SAILING)
+
+
+func finish_scene(key) -> void:
+	print("Scene ", g.chapter.scene, " expected ", key)
+	verify(g.chapter.scene == key)
+	while g.chapter.playing():
+		g._interact()
+	reload_game()
+
+
+func reload_game() -> void:
+	verify(g.saves.write_slot(1, g._game_state()) == OK)
+	g._apply_game_state(g.saves.read_slot(1, g.new_game_state))
+
+
+func verify(ok: bool) -> void:
+	if not ok:
+		failures += 1
+		push_error("Playtest failed")
+		print_stack()

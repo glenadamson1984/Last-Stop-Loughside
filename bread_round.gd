@@ -1,0 +1,66 @@
+extends RefCounted
+
+# Orders belong to a day, so visiting other islands or loading a slot never resets them.
+const CUSTOMERS := ["Una", "Bríd", "Rosie", "Finn McCool"]
+const PLACES := ["First house east of the café", "Eastshore garage", "Willow Bank boat shed", "Willow Bank shelter bell"]
+const PRICES := [9, 9, 11, 12]
+const DAYS := ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
+const GREETINGS := [
+	["You're a dote. Give us a shout next time you're passing.", "That's my lunch sorted. Have you tried it toasted with a bit of butter?"],
+	["Ach, brilliant. I've a pair of clean hands here somewhere.", "Stick it on the bench there, would ye? Well away from that tin of grease."],
+	["I got seven across at last. Harbour. Now stay for a cup while I get stuck on the next one.", "Set it on the windowsill there, love. I'll put the kettle on."],
+	["Ah, would you look at that. A whole loaf. Mind you, I could do with a second slice.", "That's grand. Tell Bríd I haven't touched a chimney since."]
+]
+
+var visits := {}
+var sold := 0
+var earnings := 0
+var invitation := false
+var picnic := false
+
+
+func serialise() -> Dictionary:
+	return {"visits": visits.duplicate(), "sold": sold, "earnings": earnings, "invitation": invitation, "picnic": picnic}
+
+
+func restore(state: Dictionary) -> void:
+	visits = state.get("visits", {}).duplicate()
+	sold = state.get("sold", 0)
+	earnings = state.get("earnings", 0)
+	invitation = state.get("invitation", false)
+	picnic = state.get("picnic", false)
+
+
+func count_customers() -> int:
+	return 4 if picnic else 3
+
+
+func due(person: int, day: int) -> bool:
+	return person >= 0 and person < count_customers() and visits.get(person, -1) != day
+
+
+func remaining(day: int) -> int:
+	var count := 0
+	for person in count_customers():
+		if due(person, day):
+			count += 1
+	return count
+
+
+func deliver(person: int, day: int) -> int:
+	if not due(person, day):
+		return 0
+	visits[person] = day
+	sold += 1
+	earnings += PRICES[person]
+	if remaining(day) == 0:
+		invitation = true
+	return PRICES[person]
+
+
+func objective(day: int) -> String:
+	if invitation and not picnic:
+		return "Bring Rosie 3 berries and 1 loaf"
+	if remaining(day) == 0:
+		return "Today's bread round is done"
+	return "%s bread round    %d / %d" % [DAYS[day % 7], count_customers() - remaining(day), count_customers()]
