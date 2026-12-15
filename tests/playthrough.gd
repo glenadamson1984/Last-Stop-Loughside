@@ -30,6 +30,7 @@ func test() -> void:
 	friday_post()
 	lost_island()
 	side_stories()
+	bakery_progression()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -39,6 +40,77 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func bakery_progression() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	var b = g.bakery
+	g.coins = 0
+	b.purchase(g)
+	verify(not b.confirm and b.level==1)
+	g.coins = 2000
+	for level in range(1,6):
+		verify(b.level == level)
+		g.flour_bags = 6
+		g.yeast = 5
+		g.loaves = 0
+		g._bake()
+		verify(g.loaves == level and g.yeast == 5-level and g.flour_bags == 6-level)
+		while b.staff < b.LIMIT[level-1]:
+			b.row = 1
+			var before = g.coins
+			var hired = b.staff
+			b.purchase(g)
+			verify(b.confirm and g.coins==before)
+			b.purchase(g)
+			verify(b.staff==hired+1 and g.coins == before-b.HIRE[hired])
+			if b.staff==hired:
+				return
+			b.row = 2
+			before = g.coins
+			var income = b.ORDER[b.staff]*b.PRICE
+			var net = income-b.costs()
+			b.purchase(g)
+			b.purchase(g)
+			verify(g.coins == before-b.costs() and b.quantity == b.ORDER[b.staff])
+			verify(net>0)
+			reload_game()
+			g.minutes = b.dispatch
+			if b.staff < 3:
+				verify(b.awaiting_drop(g.minutes))
+				g.player = g.SHOP_DOOR
+				g._interact()
+			else:
+				verify(b.vans == (2 if b.staff==5 else 1))
+				b.tick(g)
+				verify(g.coins == before-b.costs())
+				reload_game()
+				g.minutes = b.finish
+				b.tick(g)
+			reload_game()
+			b.tick(g)
+			verify(b.quantity == 0 and g.coins == before+net)
+			b.row = 2
+			b.purchase(g)
+			verify(not b.confirm)
+			print("SHIFT ",b.staff," staff, ",b.seconds()," seconds, profit ",net)
+			g._sleep()
+		if level<5:
+			b.row = 0
+			b.purchase(g)
+			b.purchase(g)
+			reload_game()
+	verify(b.level==5 and b.staff==5 and b.delivered==55 and b.profit==175)
+	verify(g._can_walk(b.DOOR) and not g._can_walk(b.WALL.get_center()))
+	g.player = b.DOOR
+	g._interact()
+	verify(g.book.page=="Bakery")
+	g._apply_game_state(g.new_game_state)
+	verify(b.level==1 and b.staff==0 and b.profit==0)
+	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
 
 
 func side_stories() -> void:
@@ -310,6 +382,10 @@ func menus() -> void:
 	await pad(JOY_BUTTON_START)
 	verify(g.screen == g.Screen.PAUSE)
 	var start_time = g.minutes
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page == "Bakery")
+	await pad(JOY_BUTTON_B)
 	await pad(JOY_BUTTON_DPAD_UP)
 	await pad(JOY_BUTTON_A)
 	verify(g.book.page == "Friends")

@@ -208,6 +208,7 @@ var van_owned := false
 var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
+var bakery = preload("res://bakery.gd").new()
 var book = preload("res://island_book.gd").new()
 var mournes = preload("res://mournes.gd").new()
 var tracked := ""
@@ -349,6 +350,9 @@ func _physics_process(delta: float) -> void:
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
 	if screen == Screen.PAUSE:
+		if book.page == "Bakery":
+			bakery.handle(self)
+			return
 		if book.page != "":
 			book.handle(self)
 			return
@@ -406,7 +410,7 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if screen != Screen.PLAY:
-		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 8
+		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 9
 		if Input.is_action_just_pressed("move_up"):
 			menu_row = wrapi(menu_row - 1, 0, row_count)
 			menu_message = ""
@@ -439,6 +443,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _dialogue_open():
 		minutes += delta * 2.0
+		bakery.tick(self)
 		wake_fade = maxf(0.0, wake_fade - delta)
 		burn_time = maxf(0.0, burn_time - delta)
 		_warmth(delta)
@@ -527,7 +532,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
+		"bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
@@ -547,7 +552,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "friendships":
+		if key == "bakery_state":
+			bakery.restore(state[key])
+		elif key == "friendships":
 			book.restore(state[key])
 		elif key == "ridge":
 			mournes.restore(state[key])
@@ -656,6 +663,10 @@ func _confirm_menu() -> void:
 		menu_message = ""
 		return
 
+	if menu_row == 8:
+		bakery.reset_menu()
+		book.page = "Bakery"
+		return
 	if menu_row >= 5:
 		book.open_page(self,["Map","Quests","Friends"][menu_row-5])
 		return
@@ -796,6 +807,8 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
+	if bakery.level >= 3 and bakery.WALL.has_point(point):
+		return false
 	if mournes.CAMP.has_point(point) or mournes.SUMMIT.has_point(point) or Rect2(1918,-490,520,111).has_point(point):
 		return false
 	if lost.unlocked() and (Lost.PIER.has_point(point) or _inland(point,Lost.ISLAND)):
@@ -887,7 +900,8 @@ func _home_action() -> String:
 	if stage != Stage.WALK_TO_PIER and stage != Stage.READY_TO_BOARD and stage != Stage.EXPLORE:
 		return ""
 	if player.distance_to(OVEN) <= 19.0:
-		return "Bake one loaf" if flour_bags > 0 and yeast > 0 else "Oven recipe: 1 flour + 1 yeast"
+		var count := mini(mini(flour_bags,yeast),bakery.capacity())
+		return ("Bake one loaf" if count==1 else "Bake %d loaves" % count) if count>0 else "Oven recipe: 1 flour + 1 yeast"
 	if player.distance_to(QUERN) <= 19.0:
 		return "Grind wheat into flour" if wheat > 0 else "Mill: bring harvested wheat"
 	if player.distance_to(WHEAT_PLOT) <= 22.0:
@@ -935,11 +949,12 @@ func _room_action() -> String:
 
 
 func _bake() -> void:
-	if flour_bags > 0 and yeast > 0:
-		flour_bags -= 1
-		yeast -= 1
-		loaves += 1
-		_show_notice("Baked one loaf")
+	var count := mini(mini(flour_bags,yeast),bakery.capacity())
+	if count>0:
+		flour_bags -= count
+		yeast -= count
+		loaves += count
+		_show_notice("Baked one loaf" if count==1 else "Baked %d loaves" % count)
 	else:
 		_show_notice("Bring 1 flour and 1 yeast")
 
@@ -1068,6 +1083,10 @@ func _advance_scene(skip: bool = false) -> void:
 func _chapter_action() -> String:
 	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
 		return ""
+	if bakery.level >= 3 and player.distance_to(bakery.DOOR)<23:
+		return "Manage bakery"
+	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
+		return "Deliver wholesale crate"
 	var side: String = mournes.prompt(player)
 	if cafe_open and not side.is_empty():
 		return side
@@ -1113,6 +1132,15 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action == "Manage bakery":
+		_toggle_pause()
+		menu_row = 8
+		_confirm_menu()
+		return
+	if action == "Deliver wholesale crate":
+		bakery.settle(self)
+		book.greet("Niall",_day())
+		return
 	if action == mournes.prompt(player):
 		mournes.interact(self,action)
 		return
@@ -1547,6 +1575,7 @@ func _draw() -> void:
 	_draw_trees()
 	_draw_home_island()
 	_draw_bakery_landmarks()
+	bakery.draw_shop(self)
 	_draw_ferry()
 	if chapter.scene == "storm" and chapter.current()[2] in ["rope","hand"]:
 		var end := ferry + Vector2(-172, 40)
@@ -1567,6 +1596,9 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	if screen == Screen.PAUSE and book.page == "Bakery":
+		bakery.draw(self)
+		return
 	if screen == Screen.PAUSE and book.page != "":
 		book.draw(self)
 		return
@@ -1725,7 +1757,7 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
-	if Rect2(1870,-510,590,295).has_point(point):
+	if Rect2(-315,74,310,197).has_point(point) or Rect2(1870,-510,590,295).has_point(point):
 		return true
 	if Rect2(632, 804, 450, 358).has_point(point):
 		return true
@@ -2160,6 +2192,8 @@ func _destinations() -> Array:
 	if lost.unlocked():
 		places.append(["Rowan Bank",Lost.SCHOOL,Lost.BERTH])
 	places.append_array([["Mourne tent",mournes.TENT,EAST_BERTH],["Summit cairn",mournes.CAIRN,EAST_BERTH],["Dessie's shore",mournes.PIER,EAST_BERTH]])
+	if bakery.level>=3:
+		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
 	return places
 
 
@@ -2441,11 +2475,11 @@ func _draw_game_menu() -> void:
 	overlay.draw_string(font, Vector2(256, box.position.y+38), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
 	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots",
 		"Music     ‹   %d%%   ›" % (sound.music * 20), "Water & effects     ‹   %d%%   ›" % (sound.effects * 20),
-		"Map     /     Landmarks", "Quests", "Friends     /     Hearts"]
+		"Map     /     Landmarks", "Quests", "Friends     /     Hearts", "Bakery     /     Level %d" % bakery.level]
 	if slot_screen:
 		rows = slot_labels
 	for i in rows.size():
-		var y := int(box.position.y)+77 + i * 41
+		var y := int(box.position.y)+77 + i * (41 if slot_screen else 37)
 		if i == menu_row:
 			overlay.draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
 		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
@@ -2909,6 +2943,7 @@ func _rest_until(morning: float) -> void:
 	if burn_time > 0 or not _cold():
 		health = 100.0
 	minutes = morning
+	bakery.tick(self)
 	burn_time = maxf(0.0, burn_time - skipped)
 	_grow_wheat(skipped)
 	woods.tick(skipped, minutes, player, van)
