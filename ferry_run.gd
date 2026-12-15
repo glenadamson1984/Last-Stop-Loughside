@@ -1,0 +1,332 @@
+extends Node2D
+
+enum Stage { WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, COMPLETE }
+
+const WORLD := Rect2(0, 90, 960, 376)
+const WEST_LAND := Rect2(0, 90, 258, 376)
+const EAST_LAND := Rect2(724, 90, 236, 376)
+const WEST_PIER := Rect2(242, 266, 90, 38)
+const EAST_PIER := Rect2(644, 202, 94, 38)
+const WEST_BERTH := Vector2(324, 327)
+const EAST_BERTH := Vector2(654, 264)
+const FLOUR := Vector2(281, 281)
+const CAFE_DOOR := Vector2(850, 266)
+const CAFE_WALLS := Rect2(784, 152, 132, 99)
+const START := Vector2(120, 355)
+const IVORY := Color("#fff0cd")
+const GOLD := Color("#f5bb70")
+const INK := Color("#16282f")
+
+var stage := Stage.WALK_TO_PIER
+var player := START
+var ferry := WEST_BERTH
+var velocity := Vector2.ZERO
+var heading := Vector2.RIGHT
+var walk_direction := Vector2.DOWN
+var walk_phase := 0.0
+var time := 0.0
+var waves: Array[Vector2] = []
+var plants: Array[Vector2] = []
+var input_hint := "WASD / arrows  •  E / Space to interact"
+
+
+func _ready() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5701
+	for i in range(215):
+		waves.append(Vector2(rng.randf_range(260, 722), rng.randf_range(95, 462)))
+	for i in range(170):
+		plants.append(Vector2(rng.randf_range(4, 956), rng.randf_range(96, 461)))
+	_register_action("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
+	_register_action("move_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
+	_register_action("move_up", [KEY_W, KEY_UP], [JOY_BUTTON_DPAD_UP])
+	_register_action("move_down", [KEY_S, KEY_DOWN], [JOY_BUTTON_DPAD_DOWN])
+	_register_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
+	_register_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
+	_register_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)
+	_register_axis("move_down", JOY_AXIS_LEFT_Y, 1.0)
+	_register_action("interact", [KEY_E, KEY_SPACE], [JOY_BUTTON_A])
+	_register_action("brake", [KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER])
+	_register_action("restart", [KEY_R], [JOY_BUTTON_START])
+
+
+func _register_action(action: StringName, keys: Array, buttons: Array) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.22)
+	for key in keys:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		InputMap.action_add_event(action, event)
+	for button in buttons:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		InputMap.action_add_event(action, event)
+
+
+func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	InputMap.action_add_event(action, event)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		input_hint = "Stick / D-pad  •  A to interact"
+	elif event is InputEventKey:
+		input_hint = "WASD / arrows  •  E / Space to interact"
+
+
+func _physics_process(delta: float) -> void:
+	time += delta
+	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if stage == Stage.SAILING:
+		_sail(direction, delta)
+	elif stage != Stage.COMPLETE:
+		_walk(direction, delta)
+	if Input.is_action_just_pressed("interact"):
+		_interact()
+	if stage == Stage.COMPLETE and Input.is_action_just_pressed("restart"):
+		stage = Stage.WALK_TO_PIER
+		player = START
+		ferry = WEST_BERTH
+		velocity = Vector2.ZERO
+		heading = Vector2.RIGHT
+		walk_direction = Vector2.DOWN
+		walk_phase = 0.0
+	queue_redraw()
+
+
+func _walk(direction: Vector2, delta: float) -> void:
+	var step := direction * 135.0 * delta
+	var next_x := player + Vector2(step.x, 0)
+	if _can_walk(next_x):
+		player.x = next_x.x
+	var next_y := player + Vector2(0, step.y)
+	if _can_walk(next_y):
+		player.y = next_y.y
+	walk_phase = walk_phase + delta * 18.0 if direction.length() > 0.05 else 0.0
+	if direction.length() > 0.05:
+		walk_direction = direction
+
+
+func _can_walk(point: Vector2) -> bool:
+	if not WORLD.grow(-9).has_point(point) or CAFE_WALLS.grow(5).has_point(point):
+		return false
+	return WEST_LAND.has_point(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point)
+
+
+func _sail(direction: Vector2, delta: float) -> void:
+	var braking := Input.is_action_pressed("brake")
+	var acceleration := 310.0 if braking else 135.0
+	var desired := Vector2.ZERO if braking else direction * 151.0
+	velocity = velocity.move_toward(desired, acceleration * delta)
+	var next := ferry + velocity * delta
+	if _can_sail(Vector2(next.x, ferry.y)):
+		ferry.x = next.x
+	else:
+		velocity.x = 0.0
+	if _can_sail(Vector2(ferry.x, next.y)):
+		ferry.y = next.y
+	else:
+		velocity.y = 0.0
+	if velocity.length() > 9.0:
+		heading = velocity.normalized()
+
+
+func _can_sail(point: Vector2) -> bool:
+	return Rect2(278, 113, 426, 333).has_point(point) and not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point)
+
+
+func _dock_ready() -> bool:
+	return ferry.distance_to(EAST_BERTH) <= 31.0 and velocity.length() <= 42.0
+
+
+func _interact() -> void:
+	match stage:
+		Stage.WALK_TO_PIER:
+			if player.distance_to(FLOUR) <= 28.0:
+				stage = Stage.READY_TO_BOARD
+		Stage.READY_TO_BOARD:
+			if player.distance_to(Vector2(316, 289)) <= 28.0:
+				stage = Stage.SAILING
+		Stage.SAILING:
+			if _dock_ready():
+				ferry = EAST_BERTH
+				heading = Vector2.LEFT
+				velocity = Vector2.ZERO
+				player = Vector2(672, 221)
+				stage = Stage.WALK_TO_CAFE
+		Stage.WALK_TO_CAFE:
+			if player.distance_to(CAFE_DOOR) <= 29.0:
+				stage = Stage.COMPLETE
+
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, 960, 540), INK)
+	draw_rect(WORLD, Color("#315461"))
+	_draw_water()
+	_draw_land(WEST_LAND, true)
+	_draw_land(EAST_LAND, false)
+	_draw_pier(WEST_PIER)
+	_draw_pier(EAST_PIER)
+	_draw_cafe()
+	_draw_trees()
+	_draw_ferry()
+	if stage == Stage.WALK_TO_PIER:
+		_draw_crate(FLOUR)
+	if stage != Stage.SAILING:
+		_draw_person(player)
+	_draw_goal()
+	_draw_hud()
+
+
+func _draw_water() -> void:
+	for i in waves.size():
+		var drift := 5.0 * sin(time * 1.35 + float(i))
+		var point := (waves[i] + Vector2(drift, 0)).round()
+		var width := 5.0 + float(i % 7) * 3.0
+		draw_rect(Rect2(point, Vector2(width, 2)), Color("#466c74") if i % 3 == 0 else Color("#385e69"))
+	if velocity.length() > 15.0:
+		for i in range(1, 6):
+			var point := (ferry - heading * float(20 + i * 5)).round()
+			draw_circle(point, float(6 - i), Color(0.76, 0.89, 0.85, 0.26))
+
+
+func _draw_land(area: Rect2, west: bool) -> void:
+	draw_rect(area.grow_individual(0, 0, 10, 0) if west else area.grow_individual(10, 0, 0, 0), Color("#507578"))
+	draw_rect(area.grow_individual(0, 0, 4, 0) if west else area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
+	draw_rect(area, Color("#68784d"))
+	var path := Rect2(42, 264, 216, 43) if west else Rect2(724, 201, 132, 43)
+	draw_rect(path, Color("#9d906a"))
+	var branch := Rect2(96, 294, 50, 103) if west else Rect2(821, 234, 52, 54)
+	draw_rect(branch, Color("#9d906a"))
+	for i in plants.size():
+		var point := plants[i].round()
+		if area.has_point(point) and not path.has_point(point) and not branch.has_point(point):
+			draw_rect(Rect2(point, Vector2(5 + i % 4, 3)), Color("#78885a") if i % 2 == 0 else Color("#536743"))
+
+
+func _draw_pier(area: Rect2) -> void:
+	draw_rect(Rect2(area.position + Vector2(0, 5), area.size), Color("#263d40"))
+	draw_rect(area, Color("#a67b58"))
+	for offset in range(2, int(area.size.x), 8):
+		draw_rect(Rect2(area.position + Vector2(offset, 0), Vector2(2, area.size.y)), Color("#745640"))
+	for corner in [area.position + Vector2(5, 1), area.position + Vector2(area.size.x - 10, 1), area.position + Vector2(5, area.size.y - 8), area.end - Vector2(10, 8)]:
+		draw_rect(Rect2(corner, Vector2(6, 9)), Color("#4e3b32"))
+
+
+func _draw_cafe() -> void:
+	draw_rect(Rect2(780, 157, 144, 102), Color("#46563e"))
+	draw_rect(CAFE_WALLS, Color("#d2bd91"))
+	draw_rect(Rect2(775, 147, 150, 56), Color("#733f42"))
+	for offset in range(151, 195, 8):
+		draw_rect(Rect2(778, offset, 144, 2), Color("#8d5150"))
+	draw_rect(Rect2(782, 195, 136, 8), Color("#55343a"))
+	draw_rect(Rect2(835, 220, 29, 31), Color("#624538"))
+	var lamp := GOLD if stage == Stage.COMPLETE else Color("#344952")
+	for x in [802, 875]:
+		draw_rect(Rect2(x - 3, 213, 27, 25), Color("#624538"))
+		draw_rect(Rect2(x, 216, 21, 19), lamp)
+		draw_rect(Rect2(x + 9, 216, 3, 19), Color("#624538"))
+		draw_rect(Rect2(x, 224, 21, 2), Color("#624538"))
+	if stage == Stage.COMPLETE:
+		draw_circle(Vector2(850, 258), 22, Color(0.98, 0.72, 0.39, 0.16))
+		draw_rect(Rect2(841, 223, 17, 27), GOLD)
+
+
+func _draw_trees() -> void:
+	for point: Vector2 in [Vector2(48, 154), Vector2(92, 185), Vector2(175, 153), Vector2(206, 187), Vector2(51, 409), Vector2(183, 408), Vector2(224, 434), Vector2(771, 348), Vector2(812, 402), Vector2(930, 391), Vector2(907, 323)]:
+		draw_rect(Rect2(point + Vector2(-3, 6), Vector2(6, 15)), Color("#504337"))
+		draw_rect(Rect2(point + Vector2(-16, -8), Vector2(34, 19)), Color("#364e3c"))
+		draw_rect(Rect2(point + Vector2(-11, -17), Vector2(25, 22)), Color("#496044"))
+		draw_rect(Rect2(point + Vector2(-5, -20), Vector2(13, 8)), Color("#61764f"))
+
+
+func _draw_ferry() -> void:
+	var position := ferry.round()
+	draw_set_transform(position, heading.angle(), Vector2.ONE)
+	draw_colored_polygon(PackedVector2Array([Vector2(-23, -11), Vector2(16, -11), Vector2(27, 0), Vector2(16, 11), Vector2(-23, 11)]), Color("#263b42"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-21, -8), Vector2(15, -8), Vector2(23, 0), Vector2(15, 8), Vector2(-21, 8)]), Color("#bf785b"))
+	draw_rect(Rect2(-17, -6, 18, 12), Color("#dfbc87"))
+	draw_rect(Rect2(-15, -5, 8, 10), Color("#526d72"))
+	if stage == Stage.SAILING:
+		draw_rect(Rect2(7, -4, 8, 8), GOLD)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_person(at: Vector2) -> void:
+	var point := at.round()
+	var stride := roundf(sin(walk_phase) * 3.0)
+	draw_rect(Rect2(point + Vector2(-7, 2), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
+	draw_rect(Rect2(point + Vector2(-5, stride), Vector2(4, 6)), INK)
+	draw_rect(Rect2(point + Vector2(1, -stride), Vector2(4, 6)), INK)
+	draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 11)), Color("#cf9053"))
+	draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
+	draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), Color("#6e4045"))
+	if walk_direction.y >= -0.6:
+		draw_rect(Rect2(point + Vector2(1 if walk_direction.x >= 0 else -3, -12), Vector2(2, 2)), INK)
+	if stage == Stage.WALK_TO_CAFE:
+		_draw_crate(point + Vector2(8, -3))
+
+
+func _draw_crate(at: Vector2) -> void:
+	draw_rect(Rect2(at - Vector2(8, 6), Vector2(16, 12)), Color("#694b37"))
+	draw_rect(Rect2(at - Vector2(6, 4), Vector2(12, 8)), Color("#dfb079"))
+	draw_rect(Rect2(at - Vector2(2, 4), Vector2(3, 8)), Color("#f2cc94"))
+
+
+func _draw_goal() -> void:
+	var at := Vector2.ZERO
+	match stage:
+		Stage.WALK_TO_PIER:
+			at = FLOUR
+		Stage.READY_TO_BOARD:
+			at = Vector2(316, 289)
+		Stage.SAILING:
+			var berth_color := IVORY if _dock_ready() else GOLD
+			draw_arc(EAST_BERTH, 29.0, 0, TAU, 26, berth_color, 2.0, true)
+			at = EAST_BERTH
+		Stage.WALK_TO_CAFE:
+			at = CAFE_DOOR
+		Stage.COMPLETE:
+			return
+	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
+	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
+
+
+func _draw_hud() -> void:
+	var objective := ""
+	var detail := input_hint
+	var controller := input_hint.begins_with("Stick")
+	var interact := "A" if controller else "E"
+	match stage:
+		Stage.WALK_TO_PIER:
+			objective = "Pick up the flour at West Pier"
+			if player.distance_to(FLOUR) <= 28.0:
+				detail = "%s   Load flour" % interact
+		Stage.READY_TO_BOARD:
+			objective = "Board the ferry at the end of the pier"
+			if player.distance_to(Vector2(316, 289)) <= 28.0:
+				detail = "%s   Board ferry" % interact
+		Stage.SAILING:
+			objective = "Sail east to the marked berth"
+			detail = "Hold %s to brake" % ("LB" if controller else "Shift")
+			if _dock_ready():
+				detail = "%s   Dock ferry" % interact
+			elif ferry.distance_to(EAST_BERTH) <= 42.0:
+				detail = "Slow down to dock   •   " + detail
+		Stage.WALK_TO_CAFE:
+			objective = "Deliver the flour to the café"
+			if player.distance_to(CAFE_DOOR) <= 29.0:
+				detail = "%s   Deliver flour" % interact
+		Stage.COMPLETE:
+			objective = "The café is open"
+			detail = "Flour delivered   •   %s to replay" % ("Start" if controller else "R")
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
+	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
+	draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
+	if stage == Stage.SAILING:
+		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
