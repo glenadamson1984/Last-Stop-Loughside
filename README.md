@@ -41,7 +41,7 @@ Press **Esc / Start** for the map, quests, friendships and bakery. Press **B** o
 
 The controller name keyboard supports accented vowels. Use the D-pad and A to type, Y to change case, X to delete and RB to finish. B cancels.
 
-After the cottage letter, look for Etta's tent on the ridge north of Eastshore Motors, Dessie on the shore below Maeve's café and a ringing red payphone west of the lighthouse on Beacon Island. Explore the Giant's Steps and Ballybracken Distillery to unlock a daily night-shift delivery. Friendship increases by one heart per person per day for conversations, visits and deliveries.
+After the cottage letter, look for Etta's tent on the ridge north of Eastshore Motors, Dessie on the shore below Maeve's café and a ringing red payphone west of the lighthouse on Beacon Island. Explore the Giant's Steps and Ballybracken Distillery to unlock a daily night-shift delivery. Friendship increases by one heart per person per day for conversations, visits and deliveries. Choose a neighbour under **Friends** with E / A to see their postcard and perk. A personal note opens at three hearts and a unique perk takes effect at five. For instance, Maeve teaches you to keep the stove burning longer and Dessie gives you an extra second to catch a fish.
 
 ## Bakery ledger
 

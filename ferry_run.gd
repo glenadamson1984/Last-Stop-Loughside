@@ -839,7 +839,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 	if (tired or health < 25) and not riding:
 		speed *= 0.85
 	if driving:
-		speed = 48.0 if mileage >= 4800 else 290.0
+		speed = 48.0 if mileage >= _service_limit() else 290.0
 	var step := direction * speed * delta
 	var next_x := player + Vector2(step.x, 0)
 	if _can_walk(next_x):
@@ -1051,7 +1051,7 @@ func _inside_interaction() -> void:
 		"Feed the burner":
 			if wood > 0:
 				wood -= 1
-				burn_time += BURN_DURATION
+				burn_time += BURN_DURATION + (30 if book.close_to("Maeve") else 0)
 				_show_notice("The fire is going nicely")
 			else:
 				_show_notice("Bring split wood")
@@ -1235,8 +1235,9 @@ func _chapter_interact(action: String) -> void:
 			if post.step == Post.Step.SHOP:
 				_start_scene("postmark")
 			elif post.collected:
-				coins += post.hand_in()
-				_talk("NIALL","That's the lot delivered. Eight coins for your trouble, skipper.")
+				var paid := post.hand_in() + (2 if book.close_to("Rosie") else 0)
+				coins += paid
+				_talk("NIALL","That's the lot delivered. %d coins for your trouble, skipper." % paid)
 		"Tell Rosie the news":
 			sound.play("bell")
 			_start_scene("post_run")
@@ -1360,7 +1361,7 @@ func _local_action() -> String:
 	if player.distance_to(SALES) < 31:
 		return "Talk to Finn" if van_owned else "Buy delivery van · 45 coins"
 	if player.distance_to(GARAGE) < 33:
-		return "Repair van · 3 coins" if mileage >= 4800 else "Talk to Bríd"
+		return ("Repair van · 1 coin" if book.close_to("Bríd") else "Repair van · 3 coins") if mileage >= _service_limit() else "Talk to Bríd"
 	if player.distance_to(VillageLife.pose(2,minutes)[0]) < 22:
 		return "Talk to Finn"
 	if player.distance_to(VillageLife.pose(3,minutes)[0]) < 22:
@@ -1414,8 +1415,8 @@ func _interact() -> void:
 					_talk("FINN  /  EASTSHORE MOTORS", "There's your keys. Bríd's next door if she gives you bother.")
 				else:
 					_talk("FINN  /  EASTSHORE MOTORS", "Forty-five coins for the wee bread van. Call back any time.")
-			"Repair van · 3 coins":
-				if _pay(3):
+			"Repair van · 3 coins", "Repair van · 1 coin":
+				if _pay(1 if book.close_to("Bríd") else 3):
 					mileage = 0
 					_talk("BRÍD  /  GARAGE", "She's running sweet as a nut again.")
 			"Talk to Bríd":
@@ -1510,6 +1511,14 @@ func _show_notice(message: String) -> void:
 	notice_time = 3.0
 
 
+func _service_limit() -> int:
+	return 6000 if book.close_to("Finn") else 4800
+
+
+func _sale_price() -> int:
+	return LOAF_PRICE+int(book.close_to("Niall"))
+
+
 func _trade() -> void:
 	if shop_selection < 3 and not _space():
 		return
@@ -1527,8 +1536,8 @@ func _trade() -> void:
 			if loaves > 0:
 				loaves -= 1
 				sound.play("till", 0.55)
-				coins += LOAF_PRICE
-				_show_notice("Loaf sold for %d coins" % LOAF_PRICE)
+				coins += _sale_price()
+				_show_notice("Loaf sold for %d coins" % _sale_price())
 			else:
 				_show_notice("Bring a baked loaf to sell")
 		4:
@@ -1584,11 +1593,11 @@ func _tend_wheat() -> void:
 		Crop.NEEDS_WATER:
 			sound.play("splash",0.48,1.3)
 			crop = Crop.SPROUTING
-			growth_time = GROW_SECONDS
+			growth_time = GROW_SECONDS * (0.75 if book.close_to("Una") else 1.0)
 		Crop.NEEDS_SECOND_WATER:
 			sound.play("splash",0.48,1.3)
 			crop = Crop.RIPENING
-			growth_time = GROW_SECONDS
+			growth_time = GROW_SECONDS * (0.75 if book.close_to("Una") else 1.0)
 		Crop.RIPE:
 			crop = Crop.EMPTY
 			wheat += 1
@@ -2055,7 +2064,7 @@ func _draw_shop_menu() -> void:
 		"Buy flour  ·  %d coins" % FLOUR_PRICE,
 		"Buy yeast  ·  %d coin" % YEAST_PRICE,
 		"Buy wheat seed  ·  %d coins" % SEED_PRICE,
-		"Sell a loaf  ·  +%d coins" % LOAF_PRICE,
+		"Sell a loaf  ·  +%d coins" % _sale_price(),
 		"Sell trout  ·  +5 coins  (%d)" % fish,
 		"Sell berries  ·  +2 coins  (%d)" % berries,
 		"Sell wood  ·  +1 coin  (%d)" % wood,
@@ -2524,7 +2533,7 @@ func _draw_hud() -> void:
 	if bike_owned and not driving and not riding and room == Room.OUTSIDE and stage == Stage.EXPLORE:
 		detail += "   •   RB Bike" if controller else "   •   R Bike"
 	if driving:
-		objective = "Van needs repairs" if mileage >= 4800 else "Delivery van"
+		objective = "Van needs repairs" if mileage >= _service_limit() else "Delivery van"
 	if room != Room.OUTSIDE:
 		objective = "Home  /  Cottage" if room == Room.HOME else "Maeve's café"
 		home_action = _room_action()
@@ -2728,7 +2737,7 @@ func _draw_cutscene() -> void:
 
 
 func _draw_story(title: String, line: String) -> void:
-	var portraits := ["MAEVE","UNA","NIALL","ROSIE","BRÍD","FINN"]
+	var portraits: Array = book.PEOPLE.map(func(person): return person.to_upper())
 	var face := portraits.find(title.get_slice("  /",0))
 	var top := -348 if stage == Stage.INTRO and dialogue_line == memory.LINE_COUNT+2 else 0
 	overlay.draw_set_transform(Vector2(0,top))
@@ -2736,8 +2745,7 @@ func _draw_story(title: String, line: String) -> void:
 	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
 	var left := 48
 	if face >= 0:
-		var source := Rect2((face % 3)*512, floori(face / 3.0)*512, 512,512)
-		overlay.draw_texture_rect_region(PORTRAITS, Rect2(30,374,144,144), source)
+		book.portrait(self,face,Rect2(30,374,144,144))
 		left = 185
 	_label(Vector2(left,397), title, 17, GOLD)
 	_paragraph(Vector2(left,428), line, 909 - left)
@@ -2791,7 +2799,7 @@ func _advance_fishing(delta: float, direction: Vector2) -> void:
 	if cast_time < bite_at and cast_time + delta >= bite_at:
 		sound.play("splash")
 	cast_time += delta
-	if cast_time > bite_at + 2.0:
+	if cast_time > bite_at + (3.0 if book.close_to("Dessie") else 2.0):
 		cast_time = -1.0
 		_show_notice("The trout got away")
 
@@ -2827,7 +2835,7 @@ func _pick() -> void:
 	picked[i] = minutes + randf_range(360.0,1440.0)
 	pick_at = bushes[i]
 	pick_time = 0.5
-	berries += 1
+	berries = mini(Kit.BARROW_LIMIT,berries+(2 if book.close_to("Etta") else 1))
 	_show_notice("Berries in barrow   %d / 20" % berries)
 
 
@@ -2939,7 +2947,7 @@ func _order_target() -> int:
 		return 4
 	if _near_resident(5, Chapter.UNA, 27):
 		return 0
-	if _near_resident(3, GARAGE, 33) and mileage < 4800:
+	if _near_resident(3, GARAGE, 33) and mileage < _service_limit():
 		return 1
 	if _near_resident(4, Chapter.ROSIE, 27):
 		return 2
@@ -3056,6 +3064,8 @@ func _rest_until(morning: float) -> void:
 	if burn_time > 0 or not _cold():
 		health = 100.0
 	minutes = morning
+	if book.close_to("Finn McCool"):
+		wood_remaining = mini(4,wood_remaining+2)
 	bakery.tick(self)
 	burn_time = maxf(0.0, burn_time - skipped)
 	_grow_wheat(skipped)

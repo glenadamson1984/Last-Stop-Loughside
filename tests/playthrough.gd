@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 
 func test() -> void:
-	create_timer(12).timeout.connect(func(): quit(1))
+	create_timer(25).timeout.connect(func(): quit(1))
 	g = load("res://ferry_run.tscn").instantiate()
 	root.add_child(g)
 	var folder = OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
@@ -20,6 +20,7 @@ func test() -> void:
 	g.saves.directory = folder.path_join(str(Time.get_ticks_usec()))
 	g._refresh_slots()
 	await menus()
+	await full_backpack()
 	g._apply_game_state(g.new_game_state)
 	await fieldwork()
 	g.set_physics_process(false)
@@ -31,6 +32,7 @@ func test() -> void:
 	lost_island()
 	side_stories()
 	bakery_progression()
+	friendships()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -40,6 +42,64 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func friendships() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	for who in g.book.PEOPLE:
+		for day in 12:
+			g.book.greet(who,day)
+			g.book.greet(who,day)
+			verify(g.book.hearts[who]==mini(10,day+1))
+	reload_game()
+	verify(g._sale_price()==8 and g._service_limit()==6000)
+	g.coast_trip.step=4
+	verify(g.coast_trip.price(g)==14)
+	g.wood_remaining=0
+	g._sleep()
+	verify(g.wood_remaining==2)
+	g.player = Vector2(0,337)
+	g.equipped=g.Kit.Tool.BARROW
+	g._pick()
+	verify(g.berries==2)
+	g.minutes += 1441
+	g.berries=19
+	g._pick()
+	verify(g.berries==20)
+	g.cast_time=0
+	g.bite_at=2
+	g._advance_fishing(4.5,Vector2.ZERO)
+	verify(g.cast_time>4)
+	g._advance_fishing(1,Vector2.ZERO)
+	verify(g.cast_time<0)
+	g.equipped=g.Kit.Tool.CAN
+	g.crop=g.Crop.NEEDS_WATER
+	g._tend_wheat()
+	verify(g.growth_time==7.5)
+	g._enter(g.Room.HOME)
+	g.inside=Vector2(200,125)
+	g.wood=1
+	g._interact()
+	verify(g.burn_time==120)
+	g.room=g.Room.OUTSIDE
+	g.player=g.GARAGE
+	g.van_owned=true
+	g.mileage=6100
+	var before=g.coins
+	g._interact()
+	verify(g.mileage==0 and g.coins==before-1)
+	g._interact()
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.orders.picnic=true
+	g.post.step=g.Post.Step.REGULAR
+	g.post.collected=true
+	g.player=g.SHOP_DOOR
+	g._interact()
+	verify(g.coins==before+9)
+	print("PASS ten neighbour bonuses and heart limits")
 
 
 func bakery_progression() -> void:
@@ -394,6 +454,51 @@ func pad(button) -> void:
 	ev.pressed = false
 	Input.parse_input_event(ev)
 	await physics_frame
+
+
+func full_backpack() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.WALK_TO_CAFE
+	g._enter(g.Room.CAFE)
+	g.inside = Vector2(214,124)
+	g.wood = 20
+	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_A)
+	verify(g.legacy.step==g.legacy.Step.LETTER and g._used()==20)
+	await pad(JOY_BUTTON_B)
+	verify(g.bag_open)
+	await pad(JOY_BUTTON_A)
+	verify(g.legacy.step==g.legacy.Step.KEY and g._used()==20)
+	await pad(JOY_BUTTON_A)
+	verify(not g.bag_open)
+	g.room = g.Room.OUTSIDE
+	g.player = g.COTTAGE_DOOR
+	await pad(JOY_BUTTON_A)
+	verify(g.room==g.Room.HOME)
+	g.inside = g.legacy.DESK
+	await pad(JOY_BUTTON_A)
+	verify(g.legacy.reading)
+	await pad(JOY_BUTTON_B)
+	verify(not g.legacy.reading)
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_A)
+	verify(g.legacy.reading and g._used()==20)
+	await pad(JOY_BUTTON_A)
+	g.legacy.step = g.legacy.Step.LETTER
+	await key(KEY_B)
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = g.legacy.POCKET.get_center()
+	click.pressed = true
+	g._input(click)
+	await physics_frame
+	await physics_frame
+	verify(g.legacy.step==g.legacy.Step.KEY)
+	await key(KEY_E)
+	verify(not g.bag_open)
+	print("PASS full backpack, controller and mouse key, letter and reread")
 
 
 func menus() -> void:

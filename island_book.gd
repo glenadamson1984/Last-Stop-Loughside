@@ -1,7 +1,25 @@
 extends RefCounted
 
-const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie"]
-const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore"]
+const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie","Malachy"]
+const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore","Distillery"]
+const PORTRAITS := preload("res://art/neighbours.png")
+const NOTES := [
+	"I found two names scratched under the counter. Your grandad and mine. They built it on a wet Sunday with the door off the old phone box. That's why it still sticks.",
+	"Your granny taught me to bake by ear. A good loaf sounds hollow underneath. A burnt one's when the neighbours start knocking.",
+	"Found a receipt for a bicycle bell from 1974. Paid in full with a jar of brambles. I'm still trying to get that through the books.",
+	"Your grandad rang once for post and twice for tea. He'd ring three times if he needed me to pretend I'd forgotten it was his birthday.",
+	"The rattling under your grandad's bonnet was a teaspoon. He wanted me to leave it in. Said he'd never find it in the kitchen.",
+	"Your grandad bought his first van off me. He asked if it came with a warranty. I said it came with a steering wheel and we shook on it.",
+	"Your wee boat used to go past my window every morning. I built a step to wave from. There are a few more of them than I intended.",
+	"Got my film back from the chemist. Twenty-three pictures of sheep and one of a giant. He's the one holding the camera.",
+	"I asked a man in town for a reel. Came home with a fiddle tune on cassette. It works a treat on the trout.",
+	"That biscuit tin was for ferry fares. Your grandad insisted the night shift travel free, so we filled it with shortbread instead."
+]
+const PERKS := ["A log burns for 30 seconds longer.","Wheat needs 25% less growing time.",
+	"Niall pays one extra coin per loaf.","The Friday post pays two extra coins.",
+	"Van repairs cost one coin.","Your own van goes 25% further before a repair.",
+	"Finn restocks two woodlot logs while you sleep.","Pick two loads of berries at a time.",
+	"An extra second to reel in a trout.","The night shift pays two extra coins per loaf."]
 const MINT := Color("#a3e2cb")
 const ROSE := Color("#ff807a")
 const PAPER := Color("#203d45")
@@ -28,6 +46,33 @@ func greet(speaker: String, day: int) -> void:
 			hearts[person] = mini(10,hearts.get(person,0)+1)
 			last[person] = day
 			return
+
+
+func close_to(person: String) -> bool:
+	return hearts.get(person,0)>=5
+
+
+func portrait(g, index: int, box: Rect2) -> void:
+	if index<6:
+		g.overlay.draw_texture_rect_region(g.PORTRAITS,box,Rect2((index%3)*512,floori(index/3.0)*512,512,512))
+	else:
+		var tile := PORTRAITS.get_size()/2
+		g.overlay.draw_texture_rect_region(PORTRAITS,box,Rect2(Vector2((index-6)%2,floori((index-6)/2.0))*tile,tile))
+
+
+func card(g) -> void:
+	var person: String = PEOPLE[row]
+	var n: int = hearts.get(person,0)
+	var o = g.overlay
+	o.draw_rect(Rect2(44,94,872,359),PAPER)
+	portrait(g,row,Rect2(66,128,214,214))
+	g._label(Vector2(84,382),person,25,g.GOLD)
+	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
+	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
+	g._paragraph(Vector2(314,181),NOTES[row] if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
+	g._paragraph(Vector2(314,378),PERKS[row],556,18)
+	g._label(Vector2(44,507),"Up / Down   Change neighbour",16,MINT)
 
 
 func quests(g) -> Array:
@@ -57,7 +102,7 @@ func quests(g) -> Array:
 		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"Earned 12 coins." if m.giant==4 else m.HINTS[m.giant]])
 		entries.append([m.LUNCH,"Tin returned to Dessie." if m.lunch == 3 else m.MEALS[m.lunch],m.lunch==3,"Earned 6 coins." if m.lunch==3 else m.TIPS[m.lunch]])
 		var c = g.coast_trip
-		entries.append([c.TITLE,"One loaf daily for the night shift." if c.step==4 else c.GOALS[c.step],c.step==4,"Earn 12 coins each day at Ballybracken Distillery on Beacon Island." if c.step==4 else c.HINTS[c.step]])
+		entries.append([c.TITLE,"One loaf daily for the night shift." if c.step==4 else c.GOALS[c.step],c.step==4,"Deliver daily at Ballybracken Distillery on Beacon Island." if c.step==4 else c.HINTS[c.step]])
 	return entries
 
 
@@ -103,11 +148,18 @@ func open_page(g, title: String) -> void:
 
 func handle(g) -> void:
 	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag") or (page == "Map" and Input.is_action_just_pressed("chart")):
-		page = ""
+		page = "Friends" if page=="Postcards" else ""
 	elif page == "Map":
 		g._chart_input()
 	elif Input.is_action_just_pressed("chart"):
 		open_page(g,"Map")
+	elif page in ["Friends","Postcards"]:
+		if Input.is_action_just_pressed("move_up"):
+			row = wrapi(row-1,0,PEOPLE.size())
+		elif Input.is_action_just_pressed("move_down"):
+			row = wrapi(row+1,0,PEOPLE.size())
+		elif Input.is_action_just_pressed("interact"):
+			page = "Postcards" if page=="Friends" else "Friends"
 	elif page == "Quests":
 		var list := quests(g)
 		if Input.is_action_just_pressed("move_up"):
@@ -134,31 +186,32 @@ func draw(g) -> void:
 	g._label(Vector2(44,49),"LOUGHSIDE    /    "+page.to_upper(),23,g.GOLD)
 	g._label(Vector2(749,48),"DAY %d     •     YEAR %d" % [g._day()+1,1+floori(g._day()/112.0)],15,MINT)
 	o.draw_line(Vector2(44,68),Vector2(916,68),Color("#43616a"),2)
-	if page == "Friends":
+	if page == "Postcards":
+		card(g)
+	elif page == "Friends":
 		for i in PEOPLE.size():
 			var person: String = PEOPLE[i]
-			var y := 100+i*43
+			var y := 100+i*40
 			if i%2 == 0:
 				o.draw_rect(Rect2(44,y-25,872,40),PAPER)
-			if i<6:
-				o.draw_texture_rect_region(g.PORTRAITS,Rect2(49,y-24,38,38),Rect2((i%3)*512,floori(i/3.0)*512,512,512))
-			else:
-				o.draw_circle(Vector2(69,y-5),14,Color("#44646a"))
-				g._label(Vector2(63,y),person.left(1),15,g.GOLD)
+			if row==i:
+				o.draw_rect(Rect2(44,y-25,872,40),Color("#43676b"))
+				o.draw_rect(Rect2(44,y-25,4,40),g.GOLD)
+			portrait(g,i,Rect2(49,y-24,38,38))
 			g._label(Vector2(104,y),person,18)
 			g._label(Vector2(270,y),PLACES[i],16,MINT)
 			var n: int = hearts.get(person,0)
 			for k in 10:
 				var p := Vector2(452+k*32,y-15)
-				var color := ROSE if k<n else Color("#4b666b")
+				var color := ROSE if k<n else Color("#6a8285")
 				for j in 7:
 					var inset: int = [1,0,0,0,1,2,3][j]
 					o.draw_rect(Rect2(p+Vector2(inset*3,j*3),Vector2(21-inset*6,3)),color)
-				o.draw_rect(Rect2(p+Vector2(9,0),Vector2(3,3)),PAPER if i%2==0 else g.INK)
+				o.draw_rect(Rect2(p+Vector2(9,0),Vector2(3,3)),Color("#43676b") if row==i else (PAPER if i%2==0 else g.INK))
 			g._label(Vector2(791,y),"%d / 10" % n,16)
 			if last.get(person,-1) == g._day():
 				g._label(Vector2(857,y),"Today",15,MINT)
-		g._label(Vector2(44,507),"One heart per person per day through chats, visits and deliveries.",16,MINT)
+		g._label(Vector2(44,507),"Up / Down    Choose     •     E / A    Postcard and bonus     •     One heart per day",16,MINT)
 	else:
 		var list := quests(g)
 		var choice: Array = list[row]

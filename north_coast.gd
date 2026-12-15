@@ -39,6 +39,10 @@ func goal(g) -> Vector2:
 	return SITES[mini(step,3)]
 
 
+func price(g) -> int:
+	return (18 if step==3 else 12)+(2 if g.book.close_to("Malachy") else 0)
+
+
 func action(g) -> String:
 	if g.player.distance_to(BOARD)<19:
 		return "Check the ferry timetable"
@@ -50,7 +54,7 @@ func action(g) -> String:
 		if step==2:
 			return "Hand over the docket"
 		if step>=3 and g.loaves>0 and last_delivery!=g._day():
-			return "Deliver a loaf   +%d coins" % (18 if step==3 else 12)
+			return "Deliver a loaf   +%d coins" % price(g)
 		return "Knock at the distillery"
 	return ""
 
@@ -79,18 +83,18 @@ func interact(g, prompt: String) -> void:
 			var line := "The cooper's on the phone. Has been since Tuesday. Try the red box below the lighthouse."
 			if step>=3:
 				line = "That's us sorted till tomorrow, thanks." if last_delivery==g._day() else "A fresh loaf for the night shift would be grand."
-			g._talk("BALLYBRACKEN DISTILLERY",line)
+			g._talk("MALACHY  /  DISTILLERY",line)
 			return
 		_:
 			if not prompt.begins_with("Deliver a loaf   +") or g.loaves<1 or last_delivery==g._day():
 				return
-			var fee := 18 if step==3 else 12
+			var fee := price(g)
 			g.coins += fee
 			g.loaves -= 1
 			step = 4
 			last_delivery = g._day()
 			g.sound.play("till")
-			g._talk("MALACHY  /  +%d COINS" % fee,"That's the taste I remember. Bring another tomorrow and we'll give you twelve. Any chance of a lend of ten pence?")
+			g._talk("MALACHY  /  +%d COINS" % fee,"That's the taste I remember. Same again tomorrow? Any chance of a lend of ten pence?")
 	if step<4:
 		g.tracked = TITLE
 		g.mournes.tracking = ""
