@@ -148,6 +148,36 @@ func side_stories() -> void:
 		reload_game()
 	verify(m.lunch == 3 and g.coins == start+18)
 	verify(g.book.hearts.get("Dessie") == 1)
+	g.player = g.BEACON_BOARDING
+	g.docked_berth = g.BEACON_BERTH
+	g.ferry = g.docked_berth
+	walk(Vector2(779,-476))
+	walk(g.coast_trip.PHONE)
+	g._interact()
+	g._interact()
+	verify(g.coast_trip.step==1)
+	walk(Vector2(577,-475))
+	walk(Vector2(577,-962))
+	walk(g.coast_trip.STEPS)
+	g._interact()
+	g._interact()
+	reload_game()
+	walk(g.coast_trip.DISTILLERY)
+	g._interact()
+	g._interact()
+	verify(g._objective_berth()==g.WEST_BERTH)
+	g.loaves=2
+	g._interact()
+	g._interact()
+	g._interact()
+	g._interact()
+	verify(g.coast_trip.step==4 and g.loaves==1 and g.coins==start+36)
+	reload_game()
+	g.minutes+=1440
+	g._interact()
+	g._interact()
+	verify(g.loaves==0 and g.coins==start+48)
+	print("PASS payphone, Giant's Steps, night shift and daily delivery")
 	g._apply_game_state(g.new_game_state)
 	verify(g.book.hearts.is_empty() and m.giant == 0)
 	print("PASS Mourne trail, lunch tin, rewards and daily friendships")
@@ -372,6 +402,13 @@ func menus() -> void:
 	verify(g.screen == g.Screen.SLOTS)
 	await key(KEY_E)
 	verify(g.screen == g.Screen.CHARACTER)
+	await pad(JOY_BUTTON_A)
+	verify(g.name_pad.opened)
+	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(not g.name_pad.opened and g.name_field.text=="Ab")
 	g.name_field.text = "Orla"
 	await key(KEY_UP)
 	await key(KEY_E)
@@ -424,7 +461,7 @@ func menus() -> void:
 	g.chapter.step = g.Chapter.Step.LETTER
 	await key(KEY_M)
 	verify(g.map_open)
-	for n in 4:
+	for n in 7:
 		await key(KEY_UP)
 	await key(KEY_E)
 	verify(not g.map_open and g.pin == 13)
@@ -435,7 +472,7 @@ func menus() -> void:
 	g._interact()
 	verify(g.stage == g.Stage.EXPLORE)
 	await key(KEY_M)
-	for n in 4:
+	for n in 7:
 		await key(KEY_DOWN)
 	await key(KEY_E)
 	verify(g.pin == 0 and not g.map_open)

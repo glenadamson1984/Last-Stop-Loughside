@@ -8,7 +8,9 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glenn.
 
-Your grandad's ferry is up for sale. Maeve has left a note under the key asking you to bring flour across the lough. Pick up the sack at West Pier, board at the end of the pier, sail east and brake near the gold ring. Dock at low speed. Walk into the café, approach Maeve's counter, then leave by the red mat. The weather will turn.
+The opening memory takes place in 1974. The present day is spring 1992. Press E or A to advance and X or Y to skip.
+
+Your grandad's ferry is up for sale. Maeve has left a note under the key asking you to bring flour across the lough. Pick up the sack at West Pier, board at the end of the pier, sail east and brake near the gold ring. Dock at low speed. Walk into the café, approach Maeve's counter, then take Grandad's envelope. Press **B** for the backpack, **E / A** to open it and **E / A** again to take the key. It uses a separate pocket, so a full bag won't block the story. Leave by the red mat and sail back to West Pier. Unlock your cottage, walk to the wax-sealed note on the kitchen table and read it. You can read it again in the backpack. Return to Maeve to continue the story.
 
 If a previous save already has the café open, interact at the café entrance or leave through its red mat to start **The Fourth Stop**. The ferry log shows the current objective. Cutscenes use written dialogue. Skipping a scene still applies its outcome.
 
@@ -32,6 +34,28 @@ If a previous save already has the café open, interact at the café entrance or
 | Choose in menus and on the chart | Arrow keys or WASD | D-pad or left stick |
 
 Press a direction to equip a tool, then interact to use it. Press the same direction again to put the tool away. The four quick tools stay available when all 20 backpack slots are full. The wheelbarrow separately carries 20 loads of berries. The flour consignment and repair parts travel as story cargo.
+
+## Pause and explore
+
+Press **Esc / Start** for the map, quests, friendships and bakery. Press **B** on a controller to go back. Choose an active quest with **E / A** to preview its destination and confirm again to resume. On the chart, select landmarks with up and down, then zoom with left and right, LB / RB, minus / equals or the mouse wheel. There are four zoom levels. M / View opens the map outdoors. J / X opens the ferry log.
+
+The controller name keyboard supports accented vowels. Use the D-pad and A to type, Y to change case, X to delete and RB to finish. B cancels.
+
+After the cottage letter, look for Etta's tent on the ridge north of Eastshore Motors, Dessie on the shore below Maeve's café and a ringing red payphone west of the lighthouse on Beacon Island. Explore the Giant's Steps and Ballybracken Distillery to unlock a daily night-shift delivery. Friendship increases by one heart per person per day for conversations, visits and deliveries.
+
+## Bakery ledger
+
+Choose **Bakery** on the pause menu. Review each cost and confirm a second time to buy. The cottage oven uses one flour and one yeast per loaf, up to your current batch size. Your delivery van from Eastshore Motors is separate from the staff fleet.
+
+| Level | Upgrade cost | Per batch | Staff places | Fleet vans |
+| --- | ---: | ---: | ---: | ---: |
+| Cottage kitchen | Free | 1 | 0 | 0 |
+| Double oven | 30 | 2 | 0 | 0 |
+| Village bakery | 85 | 3 | 2 | 0 |
+| Delivery depot | 185 | 4 | 3 | 1 |
+| Loughside Bakehouse | 360 | 5 | 5 | 2 |
+
+From level 3, visit the new shop on the road west of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
 
 ## The Friday Post
 
@@ -60,6 +84,10 @@ Use **Save game** or **Save & return to slots** on the pause menu. Progress afte
 
 The pause menu has separate music and effects controls shared between slots. The original daytime theme *Two for Tea* fades into *The Last Light* at dusk. Waves change with shoreline distance and ferry speed. The soundtrack and effects are included as WAVs. To regenerate them from the original score and synthesis code, run `node tools/soundscape.cjs` from the project folder. This is optional.
 
+## Steam Deck test build
+
+Use the Steam Deck export preset with the standard Godot Linux x86_64 templates. Extract the test ZIP in Desktop Mode, keep Loughside.pck next to Loughside.x86_64 and mark the executable runnable under Properties → Permissions if needed. Add the executable to Steam as a non-Steam game and use the Gamepad layout in Gaming Mode. Leave forced Proton compatibility off for the native Linux build. Test saves are local to the device.
+
 ## Regression playtest
 
 Run the following from the project folder using the Godot editor binary. On Windows the console executable prints the test results.
@@ -69,6 +97,6 @@ godot --headless --import
 godot --headless --script res://tests/playthrough.gd
 ```
 
-The playtest writes its own temporary slots under `user://playtest` or the directory set by `LOUGHSIDE_TEST_SAVE_PATH`. It checks actual input, capacity, tree collision, fishing, planting, old saves, chapter transitions, all four ferry stops, the bread round, the bike, sleep, weather and shore audio. Look for `PASS complete` and a zero exit code.
+The playtest writes its own temporary slots under `user://playtest` or the directory set by `LOUGHSIDE_TEST_SAVE_PATH`. It checks actual input, capacity, tree collision, fishing, planting, old saves, chapter transitions, all five ferry stops, the bread round, the bike, sleep, weather and shore audio. Look for `PASS complete` and a zero exit code.
 
 The startup mark comes from [Modern Software](https://www.modern-software.co.uk/brand/mark.svg). The game uses local art and works offline.

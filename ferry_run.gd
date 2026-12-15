@@ -208,6 +208,8 @@ var van_owned := false
 var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
+var coast_trip = preload("res://north_coast.gd").new()
+var name_pad = preload("res://name_pad.gd").new()
 var memory = preload("res://crossing.gd").new()
 var legacy = preload("res://inheritance.gd").new()
 var bakery = preload("res://bakery.gd").new()
@@ -353,6 +355,14 @@ func _physics_process(delta: float) -> void:
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
+	if screen==Screen.PLAY and stage==Stage.SHOP_MENU and Input.is_action_just_pressed("bag"):
+		stage = return_stage
+		_redraw()
+		return
+	if screen==Screen.PLAY and journal_open and Input.is_action_just_pressed("bag"):
+		journal_open = false
+		_redraw()
+		return
 	if screen == Screen.PLAY and legacy.reading:
 		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
 			legacy.reading = false
@@ -364,6 +374,10 @@ func _physics_process(delta: float) -> void:
 			return
 		if book.page != "":
 			book.handle(self)
+			return
+		if Input.is_action_just_pressed("bag"):
+			_toggle_pause()
+			_redraw()
 			return
 		if Input.is_action_just_pressed("chart") or Input.is_action_just_pressed("journal"):
 			book.open_page(self,"Map" if Input.is_action_just_pressed("chart") else "Quests")
@@ -411,7 +425,7 @@ func _physics_process(delta: float) -> void:
 			menu_message = ""
 		_redraw()
 		return
-	if screen == Screen.SLOTS and Input.is_action_just_pressed("pause_game"):
+	if screen == Screen.SLOTS and (Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag")):
 		screen = Screen.TITLE
 		_redraw()
 		return
@@ -525,6 +539,9 @@ func _update_camera(delta: float, snap: bool = false) -> void:
 	if stage != Stage.SAILING:
 		var focus := minf(subject.distance_to(BEACON_DOOR), subject.distance_to(CAFE_DOOR))
 		look_ahead += 37.0 * (1.0 - smoothstep(28.0, 145.0, focus))
+		var landmark := minf(subject.distance_to(coast_trip.DISTILLERY),subject.distance_to(coast_trip.STEPS))
+		landmark = minf(landmark,subject.distance_to(mournes.TENT))
+		look_ahead += 55.0 * (1.0-smoothstep(24,153,landmark))
 	var target := Vector2(
 		clampf(subject.x, WORLD.position.x + half_width, WORLD.end.x - half_width),
 		clampf(subject.y - look_ahead, WORLD.position.y + 180.0 / CAMERA_ZOOM, WORLD.end.y - 196.0 / CAMERA_ZOOM)
@@ -549,7 +566,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
+		"northern_shore":coast_trip.save(), "inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
@@ -569,7 +586,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "inheritance_step":
+		if key == "northern_shore":
+			coast_trip.restore(state[key])
+		elif key == "inheritance_step":
 			legacy.restore(state[key])
 		elif key == "bakery_state":
 			bakery.restore(state[key])
@@ -732,11 +751,16 @@ func _begin_character_setup() -> void:
 
 
 func _character_input() -> void:
+	if name_pad.opened:
+		name_pad.handle(self)
+		if not name_pad.opened:
+			name_field.show()
+		return
 	if name_field.has_focus():
-		if Input.is_action_just_pressed("pause_game"):
+		if Input.is_action_just_pressed("pause_game") or (input_hint.begins_with("Stick") and Input.is_action_just_pressed("bag")):
 			name_field.release_focus()
 		return
-	if Input.is_action_just_pressed("pause_game"):
+	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
 		name_field.hide()
 		menu_row = pending_slot
 		pending_slot = -1
@@ -752,7 +776,10 @@ func _character_input() -> void:
 	elif Input.is_action_just_pressed("move_right"):
 		_cycle_appearance(1)
 	elif Input.is_action_just_pressed("interact"):
-		if menu_row == 0:
+		if menu_row==0 and input_hint.begins_with("Stick"):
+			name_field.hide()
+			name_pad.begin()
+		elif menu_row == 0:
 			name_field.grab_focus()
 			name_field.select_all()
 		elif menu_row == CHARACTER_FIELDS.size() - 1:
@@ -831,6 +858,8 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
+	if coast_trip.blocked(point):
+		return false
 	if bakery.level >= 3 and bakery.WALL.has_point(point):
 		return false
 	if mournes.CAMP.has_point(point) or mournes.SUMMIT.has_point(point) or Rect2(1918,-490,520,111).has_point(point):
@@ -1122,6 +1151,9 @@ func _chapter_action() -> String:
 		return "Deliver wholesale crate"
 	if legacy.pending():
 		return ""
+	var shore: String = coast_trip.action(self)
+	if cafe_open and shore!="":
+		return shore
 	var side: String = mournes.prompt(player)
 	if cafe_open and not side.is_empty():
 		return side
@@ -1176,7 +1208,11 @@ func _chapter_interact(action: String) -> void:
 		bakery.settle(self)
 		book.greet("Niall",_day())
 		return
+	if action==coast_trip.action(self):
+		coast_trip.interact(self,action)
+		return
 	if action == mournes.prompt(player):
+		tracked = ""
 		mournes.interact(self,action)
 		return
 	if not action.is_empty() and action == _rowan_action():
@@ -1242,6 +1278,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==coast_trip.TITLE:
+		return WEST_BERTH if coast_trip.step==3 and loaves==0 else BEACON_BERTH
 	if mournes.tracking != "":
 		return WEST_BERTH if mournes.destination(mournes.tracking) == mournes.GULL else EAST_BERTH
 	if book.current(self) == "Bread round":
@@ -1272,6 +1310,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==coast_trip.TITLE:
+		return coast_trip.goal(self)
 	if mournes.tracking != "":
 		return mournes.destination(mournes.tracking)
 	if book.current(self) == "Bread round":
@@ -1286,7 +1326,7 @@ func _chapter_goal(remote := false) -> Vector2:
 				if post.step == Post.Step.BELL:
 					return Chapter.BELL
 				return SHOP_DOOR if post.step == Post.Step.SHOP or post.collected else Chapter.POSTBOX
-			return _order_goal()
+			return _order_goal(berth)
 		Chapter.Step.BROKEN:
 			return GARAGE
 		Chapter.Step.OVEN:
@@ -1611,6 +1651,7 @@ func _draw() -> void:
 	_draw_pier(WEST_PIER)
 	_draw_pier(EAST_PIER)
 	_draw_beacon_island()
+	coast_trip.draw(self)
 	_draw_pier(Chapter.PIER)
 	chapter.draw_landing(self, chapter.step == Chapter.Step.REOPENED)
 	if chapter.scene in ["bell","post_run"]:
@@ -1809,6 +1850,8 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
+	if Rect2(521,-1175,528,249).has_point(point):
+		return true
 	if Rect2(-315,74,310,197).has_point(point) or Rect2(1870,-510,590,295).has_point(point):
 		return true
 	if Rect2(632, 804, 450, 358).has_point(point):
@@ -2246,6 +2289,7 @@ func _destinations() -> Array:
 	places.append_array([["Mourne tent",mournes.TENT,EAST_BERTH],["Summit cairn",mournes.CAIRN,EAST_BERTH],["Dessie's shore",mournes.PIER,EAST_BERTH]])
 	if bakery.level>=3:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
+	places.append_array([["Red payphone",coast_trip.PHONE,BEACON_BERTH],["Giant's Steps",coast_trip.STEPS,BEACON_BERTH],["Ballybracken",coast_trip.DISTILLERY,BEACON_BERTH]])
 	return places
 
 
@@ -2449,7 +2493,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if mournes.tracking != "":
+			if tracked==coast_trip.TITLE:
+				objective = coast_trip.GOALS[coast_trip.step]
+			elif mournes.tracking != "":
 				objective = mournes.objective()
 			elif book.current(self) == "Bread round":
 				objective = orders.objective(_day())
@@ -2549,6 +2595,9 @@ func _draw_game_menu() -> void:
 
 
 func _draw_character_setup() -> void:
+	if name_pad.opened:
+		name_pad.draw(self)
+		return
 	var font := ThemeDB.fallback_font
 	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.72))
 	overlay.draw_rect(Rect2(202, 79, 556, 388), Color("#1c3038"))

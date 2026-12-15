@@ -56,6 +56,8 @@ func quests(g) -> Array:
 		var m = g.mournes
 		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"Earned 12 coins." if m.giant==4 else m.HINTS[m.giant]])
 		entries.append([m.LUNCH,"Tin returned to Dessie." if m.lunch == 3 else m.MEALS[m.lunch],m.lunch==3,"Earned 6 coins." if m.lunch==3 else m.TIPS[m.lunch]])
+		var c = g.coast_trip
+		entries.append([c.TITLE,"One loaf daily for the night shift." if c.step==4 else c.GOALS[c.step],c.step==4,"Earn 12 coins each day at Ballybracken Distillery on Beacon Island." if c.step==4 else c.HINTS[c.step]])
 	return entries
 
 
@@ -70,6 +72,8 @@ func current(g) -> String:
 		return "First crossing"
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
+	if g.tracked == g.coast_trip.TITLE:
+		return g.tracked
 	if g.tracked == "The Friday Post" and g._post_active():
 		return g.tracked
 	if g.tracked == "Bread round" and g.orders.remaining(g._day()) > 0:
@@ -114,7 +118,7 @@ func handle(g) -> void:
 			var title: String = list[row][0]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank"] else ""
+			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true
@@ -160,9 +164,9 @@ func draw(g) -> void:
 		var choice: Array = list[row]
 		var active := current(g)
 		for i in list.size():
-			var y := 116+46*i
+			var y := 113+41*i
 			if row == i:
-				o.draw_rect(Rect2(44,y-28,368,41),Color("#365b5e"))
+				o.draw_rect(Rect2(44,y-27,368,38),Color("#365b5e"))
 			g._label(Vector2(57,y),list[i][0],18,g.GOLD if row==i else g.IVORY)
 			var status := "DONE" if list[i][2] else ("ACTIVE" if list[i][0]==active else "OPEN")
 			g._label(Vector2(327,y),status,14,MINT if status=="DONE" else g.GOLD)
