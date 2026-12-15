@@ -4,6 +4,9 @@ enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CU
 enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
 enum Screen { TITLE, SLOTS, PLAY, PAUSE, CHARACTER }
 
+const Post = preload("res://friday_post.gd")
+var post := Post.new()
+const VillageLife = preload("res://village_life.gd")
 const Chapter = preload("res://fourth_stop.gd")
 const TitleCard = preload("res://title_card.gd")
 const PORTRAITS := preload("res://art/portraits.png")
@@ -500,7 +503,7 @@ func _game_state() -> Dictionary:
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
-		"chapter": chapter.serialise(), "orders": orders.serialise(), "felled": woods.felled,
+		"chapter": chapter.serialise(), "orders": orders.serialise(), "post": post.serialise(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at,
 		"map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
@@ -516,7 +519,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "orders":
+		if key == "post":
+			post.restore(state[key])
+		elif key == "orders":
 			orders.restore(state[key])
 		elif key == "felled":
 			woods.restore(state[key])
@@ -858,6 +863,8 @@ func _room_action() -> String:
 	if inside.distance_to(EXIT) <= 15:
 		return "Go outside"
 	if room == Room.CAFE and inside.y <= 139 and absf(inside.x - 240) < 132:
+		if orders.picnic and post.step == Post.Step.CAFE:
+			return "Give Maeve the blue letter"
 		if chapter.step == Chapter.Step.FLUE:
 			return "Bring Maeve the flue"
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
@@ -883,6 +890,8 @@ func _bake() -> void:
 
 func _inside_interaction() -> void:
 	match _room_action():
+		"Give Maeve the blue letter":
+			_start_scene("blue_letter")
 		SLEEP_ACTION:
 			_sleep()
 		"Bring Maeve the flue":
@@ -954,6 +963,12 @@ func _advance_scene(skip: bool = false) -> void:
 					sound.play("bell", 0.5, 1.5)
 		return
 	match completed:
+		"mailbag", "postmark", "blue_letter", "post_run":
+			var fee := post.complete(completed,_day())
+			coins += fee
+			if fee > 0:
+				_show_notice("Friday post restored   •   +8 coins")
+				sound.play("bell")
 		"tea":
 			orders.picnic = true
 			_show_notice("New customer   •   Finn McCool")
@@ -994,16 +1009,16 @@ func _chapter_action() -> String:
 			if player.distance_to(CAFE_DOOR) <= 30:
 				return "Watch the weather turn"
 		Chapter.Step.BROKEN:
-			if player.distance_to(GARAGE) < 33:
+			if _near_resident(3, GARAGE, 33):
 				return "Ask Bríd about the chimney"
 		Chapter.Step.OVEN:
-			if player.distance_to(Chapter.UNA) < 27:
+			if _near_resident(5, Chapter.UNA, 27):
 				return "Deliver a loaf" if loaves > 0 else "Ask Una about the bread"
 		Chapter.Step.SIGNAL:
 			if player.distance_to(BEACON_DOOR) <= 26:
 				return "Read the plate" if beacon_lit else "Light the beacon"
 		Chapter.Step.LETTER:
-			if player.distance_to(Chapter.ROSIE) <= 28:
+			if _near_resident(4, Chapter.ROSIE, 29):
 				return "Meet Rosie"
 		Chapter.Step.ROUND:
 			if player.distance_to(Chapter.POSTBOX) <= 24:
@@ -1012,10 +1027,17 @@ func _chapter_action() -> String:
 			if player.distance_to(Chapter.BELL) <= 26:
 				return "Ring the bell for tea"
 		Chapter.Step.REOPENED:
+			if orders.picnic:
+				if player.distance_to(Chapter.POSTBOX) <= 24 and (post.step == Post.Step.BOX or post.available(_day())):
+					return Post.COLLECT
+				if player.distance_to(SHOP_DOOR) < 23 and (post.step == Post.Step.SHOP or post.collected):
+					return Post.HAND_IN
+				if post.step == Post.Step.BELL and player.distance_to(Chapter.BELL) < 26:
+					return "Tell Rosie the news"
 			var order := _order_action()
 			if not order.is_empty():
 				return order
-	if chapter.unlocked() and player.distance_to(Chapter.ROSIE) <= 26:
+	if chapter.unlocked() and _near_resident(4, Chapter.ROSIE, 27):
 		return "Talk to Rosie"
 	return ""
 
@@ -1025,6 +1047,22 @@ func _chapter_interact(action: String) -> void:
 		_fill_order()
 		return
 	match action:
+		Post.COLLECT:
+			if post.step == Post.Step.BOX:
+				_start_scene("mailbag")
+			elif post.available(_day()):
+				post.collected = true
+				post.last_week = _day()
+				_show_notice("Mailbag aboard   •   Take it to Niall")
+		Post.HAND_IN:
+			if post.step == Post.Step.SHOP:
+				_start_scene("postmark")
+			elif post.collected:
+				coins += post.hand_in()
+				_talk("NIALL","That's the lot delivered. Eight coins for your trouble, skipper.")
+		"Tell Rosie the news":
+			sound.play("bell")
+			_start_scene("post_run")
 		"Share 1 loaf and 3 berries for tea":
 			loaves -= 1
 			berries -= 3
@@ -1067,6 +1105,10 @@ func _objective_berth() -> Vector2:
 		Chapter.Step.LETTER, Chapter.Step.ROUND, Chapter.Step.HOMEWARD:
 			return Chapter.BERTH
 		Chapter.Step.REOPENED:
+			if _post_active():
+				if post.step == Post.Step.CAFE:
+					return EAST_BERTH
+				return WEST_BERTH if post.step == Post.Step.SHOP or post.collected else Chapter.BERTH
 			return _order_berth()
 	return EAST_BERTH
 
@@ -1079,6 +1121,12 @@ func _chapter_goal() -> Vector2:
 		return _boarding_point()
 	match chapter.step:
 		Chapter.Step.REOPENED:
+			if _post_active():
+				if post.step == Post.Step.CAFE:
+					return CAFE_DOOR
+				if post.step == Post.Step.BELL:
+					return Chapter.BELL
+				return SHOP_DOOR if post.step == Post.Step.SHOP or post.collected else Chapter.POSTBOX
 			return _order_goal()
 		Chapter.Step.BROKEN:
 			return GARAGE
@@ -1105,7 +1153,7 @@ func _local_action() -> String:
 	if riding:
 		return "Dismount bike"
 	if driving:
-		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or player.distance_to(SALES) < 33 or player.distance_to(GARAGE) < 33:
+		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or _near_resident(2, SALES, 33) or _near_resident(3, GARAGE, 33):
 			return "Move clear to park"
 		return "Park the van"
 	if player.distance_to(CAFE_DOOR) <= 27:
@@ -1114,9 +1162,13 @@ func _local_action() -> String:
 		return "Talk to Finn" if van_owned else "Buy delivery van · 45 coins"
 	if player.distance_to(GARAGE) < 33:
 		return "Repair van · 3 coins" if mileage >= 4800 else "Talk to Bríd"
+	if player.distance_to(VillageLife.pose(2,minutes)[0]) < 22:
+		return "Talk to Finn"
+	if player.distance_to(VillageLife.pose(3,minutes)[0]) < 22:
+		return "Talk to Bríd"
 	if van_owned and player.distance_to(van) < 14 and player.distance_to(_boarding_point()) > 24:
 		return "Drive van"
-	if player.distance_to(Chapter.UNA) < 25:
+	if _near_resident(5, Chapter.UNA, 25):
 		return "Talk to Una"
 	if equipped == Kit.Tool.ROD and _by_water():
 		if cast_time >= 0.0:
@@ -1356,7 +1408,7 @@ func _draw_interior() -> void:
 	var source_y := 0 if room == Room.HOME else 627
 	draw_texture_rect_region(INTERIORS, Rect2(0, 0, 480, 188), Rect2(0, source_y, 1254, 627))
 	if room == Room.CAFE:
-		_draw_avatar(Vector2(147, 75), Vector2.DOWN, 0, self, 1)
+		_draw_resident(1)
 		draw_texture_rect_region(INTERIORS, Rect2(130, 69, 42, 32), Rect2(340, 857, 110, 107))
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
@@ -1386,7 +1438,7 @@ func _draw() -> void:
 	_draw_beacon_island()
 	_draw_pier(Chapter.PIER)
 	chapter.draw_landing(self, chapter.step == Chapter.Step.REOPENED)
-	if chapter.scene == "bell":
+	if chapter.scene in ["bell","post_run"]:
 		_scene_actor(Chapter.ROSIE, 4, Vector2(-89,-44), 0)
 	else:
 		_scene_actor(Chapter.ROSIE, 4, Vector2(-17,9), 1)
@@ -1736,7 +1788,7 @@ func _draw_bakery_landmarks() -> void:
 func _draw_motor_row() -> void:
 	draw_texture_rect_region(MOTORS, Rect2(2070, -225, 181, 134), Rect2(20, 73, 505, 405))
 	draw_texture_rect_region(MOTORS, Rect2(2300, -231, 180, 141), Rect2(529, 47, 496, 430))
-	_draw_avatar(SALES, Vector2.DOWN, 0, self, 2)
+	_draw_resident(2)
 	_scene_actor(GARAGE, 3, Vector2(-21,14), 0)
 	_scene_actor(Chapter.UNA, 5, Vector2(21,8), 0)
 	var view := _visible_area().grow(55)
@@ -2056,6 +2108,11 @@ func _draw_chart() -> void:
 		overlay.draw_circle(origin + berth*scale_factor,4,GOLD)
 	for i in range(1,sites.size()):
 		overlay.draw_circle(origin+sites[i][1]*scale_factor,2.4,INK)
+	for person in [2,3,4,5]:
+		if person == 4 and not chapter.unlocked():
+			continue
+		var feet: Vector2 = VillageLife.pose(person,minutes)[0]
+		overlay.draw_circle(origin + feet*scale_factor,3,Color("#aef8ee"))
 	if van_owned:
 		overlay.draw_circle(origin + van*scale_factor,4,Color("#de7354"))
 	var here := ferry if stage == Stage.SAILING else player
@@ -2077,7 +2134,7 @@ func _draw_chart() -> void:
 		_label(Vector2(684,y),sites[row][0],16,GOLD if row == chart_row else IVORY)
 		if row == pin:
 			overlay.draw_circle(Vector2(906,y-6),4,Color("#ff9972"))
-	_label(Vector2(32,500),"White   You       Gold   Berths       Coral   Destination",16,IVORY)
+	_label(Vector2(32,500),"White   You     Gold   Berths     Mint   People     Coral   Pin",16,IVORY)
 	if not cafe_open:
 		_label(Vector2(32,524),"Finish Maeve's flour delivery to set routes.    M / Back   Close",15,GOLD)
 		return
@@ -2134,6 +2191,8 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
+			if _post_active():
+				objective = post.objective(_day())
 			detail = "Explore freely   •   %s to pause" % ("Start" if controller else "Esc")
 			if player.distance_to(_boarding_point()) <= 24.0:
 				detail = "%s   Board ferry" % interact
@@ -2327,7 +2386,7 @@ func _draw_cutscene() -> void:
 			var at := Vector2(fposmod(i * 137 - time * 118, 960), fposmod(i * 53 + time * 320, 540))
 			overlay.draw_line(at, at + Vector2(-4,12), Color("#b2dcf675"), 1)
 	overlay.draw_rect(Rect2(0,0,960,39), Color("#101f29eb"))
-	_label(Vector2(32,26), "THE FOURTH STOP", 15, GOLD)
+	_label(Vector2(32,26), "THE FRIDAY POST" if chapter.scene in Post.SCENES else "THE FOURTH STOP", 15, GOLD)
 	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
 	var line: String = beat[1]
 	_draw_story(beat[0], line % player_name if "%s" in line else line)
@@ -2506,9 +2565,26 @@ func _water_level() -> float:
 	return 1.0
 
 
+func _draw_resident(person: int) -> void:
+	var pose := VillageLife.pose(person, minutes)
+	_draw_avatar(pose[0], pose[1], pose[2], self, person)
+
+
+func _near_resident(person: int, base: Vector2, radius: float) -> bool:
+	# Customers still accept a doorstep drop while they are out.
+	return player.distance_to(base) < radius or player.distance_to(VillageLife.pose(person,minutes)[0]) < 22
+
+
 func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> void:
-	var present := (villager == 1 and chapter.scene == "storm") or (villager == 3 and chapter.scene == "garage") or (villager == 4 and chapter.scene in ["willow","bell"]) or (villager == 5 and chapter.scene == "una")
-	if not present or chapter.beat < start:
+	var present := (villager == 1 and chapter.scene == "storm") or (villager == 3 and chapter.scene == "garage") or (villager == 4 and chapter.scene in ["willow","bell","post_run"]) or (villager == 5 and chapter.scene == "una")
+	if not present:
+		_draw_resident(villager)
+		return
+	if villager in [3,4,5] and chapter.scene not in ["bell","post_run"]:
+		var moving: Vector2 = VillageLife.pose(villager,minutes)[0]
+		if player.distance_to(moving) < 22:
+			at = moving
+	if chapter.beat < start:
 		_draw_avatar(at, Vector2.DOWN, 0, self, villager)
 		return
 	var duration := offset.length() / 55.0
@@ -2522,11 +2598,11 @@ func _day() -> int:
 
 
 func _order_target() -> int:
-	if player.distance_to(Chapter.UNA) < 27:
+	if _near_resident(5, Chapter.UNA, 27):
 		return 0
-	if player.distance_to(GARAGE) < 33 and mileage < 4800:
+	if _near_resident(3, GARAGE, 33) and mileage < 4800:
 		return 1
-	if player.distance_to(Chapter.ROSIE) < 27:
+	if _near_resident(4, Chapter.ROSIE, 27):
 		return 2
 	if player.distance_to(Chapter.BELL) < 26:
 		return 3
@@ -2606,8 +2682,10 @@ func _round_log() -> void:
 	var hint := "One loaf per customer each day. Complete a round for a surprise."
 	if orders.invitation and not orders.picnic:
 		hint = "Meet Rosie for tea. Bring 1 loaf and 3 loads of blackberries."
+	elif _post_active():
+		hint = "The Friday Post   •   " + post.objective(day)
 	elif orders.picnic:
-		hint = "Ring the shelter bell for Finn. Orders renew at midnight."
+		hint = "Friday post   •   Collect at the red box on Fridays. Deliver to Niall."
 	_label(Vector2(160,375),hint,17,GOLD)
 	_label(Vector2(160,407),"Total deliveries   %d     •     Earnings   %d coins" % [orders.sold, orders.earnings], 16)
 	_label(Vector2(160,446),"J  /  X    Close log",16,GOLD)
@@ -2782,3 +2860,7 @@ func _draw_intro() -> void:
 		_draw_story("MAEVE  /  A NOTE UNDER THE KEY", INTRO_LINES[2] % player_name)
 	else:
 		_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
+
+
+func _post_active() -> bool:
+	return orders.picnic and not post.objective(_day()).is_empty()

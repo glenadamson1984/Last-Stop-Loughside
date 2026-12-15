@@ -33,6 +33,12 @@ If a previous save already has the café open, interact at the café entrance or
 
 Press a direction to equip a tool, then interact to use it. Press the same direction again to put the tool away. The four quick tools stay available when all 20 backpack slots are full. The wheelbarrow separately carries 20 loads of berries. The flour consignment and repair parts travel as story cargo.
 
+## The Friday Post
+
+After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Bank. Trace the missing letters through Niall's shop and Maeve's café, then return to the shelter bell. This restores the weekly mail service. On subsequent Fridays, collect the post from the red box and take it to Niall for eight coins. You can finish a collection on a later day.
+
+Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accept bread along their walking routes and at their usual drop-offs. Finn at Eastshore Motors is a different character from Finn McCool.
+
 ## Island life
 
 - **Wood and warmth** — Use the axe twice near a tree, or split logs at the woodlot. Felled trees regrow after three days when the player and van are clear. Feed the stove inside your cottage. Each log lasts 90 seconds of play. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to wake rested at the next 07:00. Sleeping after midnight but before 07:00 wakes you that same morning.

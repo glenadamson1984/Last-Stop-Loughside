@@ -19,6 +19,28 @@ const TITLE := "The Fourth Stop"
 
 # A beat holds the speaker, their line, and an optional camera or artwork cue.
 const SCENES := {
+	"mailbag": [
+		["WILLOW BANK", "Rosie tips out the old postbag. Something rustles in the lining. Four stamped letters slip out through a torn seam.", "envelope"],
+		["ROSIE", "See that one for Maeve? Her wee lad wrote it on his first day at sea. He gave it to me the day they stopped collecting here.", "rosie"],
+		["ROSIE", "I turned the place upside down looking for those. All that time I was carrying them about with me.", "rosie"],
+		["ROSIE", "Would you take the bag to Niall? He's still got the date stamp in the shop.", "mail"]
+	],
+	"postmark": [
+		["NIALL", "Well, if it isn't the Friday post. Here, give us your hand with this drawer.", "shop"],
+		["THE SHOP", "Niall turns the brass wheels to today's date. He tests the stamp on the back of a receipt.", "shop"],
+		["NIALL", "That'll do rightly. I'll take the three for this side. You get that blue one over to Maeve.", "shop"]
+	],
+	"blue_letter": [
+		["MAEVE", "That's our Conor's writing. I'd know that back-to-front S anywhere.", "counter"],
+		["CONOR", "Dear Ma, I got the job. I've a bunk by a porthole. I can see our chimney when we go past. Leave a light on for me on Friday.", "counter"],
+		["MAEVE", "All those Fridays. And me thinking he was looking out for the lighthouse.", "counter"],
+		["MAEVE", "Tell Rosie I'll pay for the bags. If you'll carry them, we can have the post back. Ring the shelter bell and give her the news.", "counter"]
+	],
+	"post_run": [
+		["ROSIE", "I thought I'd never hear that bell go for the post again.", "ring"],
+		["ROSIE", "Your grandad did the run for a cup of tea. You'll get eight coins. Don't tell him I said that.", "company"],
+		["THE FERRY LOG", "Willow Bank is back on the postal route. Every Friday a new bag will be waiting in the red box for Niall.", "shelter"]
+	],
 	"tea": [
 		["ROSIE", "A wee loaf, a pot of bramble jam and the good china. Will you ring that bell for me, %s?", "rosie"],
 		["FINN McCOOL", "I heard the lid come off the jam from the far side of the lough.", "tea"],

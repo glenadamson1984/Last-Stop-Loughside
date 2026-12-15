@@ -27,6 +27,7 @@ func test() -> void:
 	story()
 	g._apply_game_state(g.new_game_state)
 	round_trip()
+	friday_post()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -36,6 +37,61 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func friday_post() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	g.chapter.step = g.Chapter.Step.REOPENED
+	g.orders.picnic = true
+	for person in [2,3,4,5]:
+		var origin = g.VillageLife.pose(person,480)[0]
+		verify(g.VillageLife.pose(person,500)[0] != origin)
+		for minute in range(480,600):
+			var point = g.VillageLife.pose(person,minute)[0]
+			if not g._can_walk(point):
+				print("Blocked route ",person,point)
+				verify(false)
+				break
+	g.minutes = 510
+	g.player = g.VillageLife.pose(5,g.minutes)[0]
+	g.loaves = 1
+	g._interact()
+	verify(g.orders.sold == 1)
+	g._interact()
+	g.player = g.Chapter.POSTBOX
+	g.docked_berth = g.Chapter.BERTH
+	g.ferry = g.docked_berth
+	var starting_coins = g.coins
+	g._interact()
+	finish_scene("mailbag")
+	verify(g._objective_berth() == g.WEST_BERTH)
+	g.player = g.SHOP_DOOR
+	g._interact()
+	finish_scene("postmark")
+	g._enter(g.Room.CAFE)
+	g.inside = Vector2(200,125)
+	g._interact()
+	reload_game()
+	finish_scene("blue_letter")
+	g.inside = g.EXIT
+	g._interact()
+	g.player = g.Chapter.BELL
+	g._interact()
+	finish_scene("post_run")
+	verify(g.coins == starting_coins + 8 and not g.post.available(0))
+	g.minutes = 7 * 1440 + 500
+	g.player = g.Chapter.POSTBOX
+	g._interact()
+	reload_game()
+	verify(g.post.collected and g._objective_berth() == g.WEST_BERTH)
+	g.player = g.SHOP_DOOR
+	g._interact()
+	verify(g.coins == starting_coins + 16 and not g.post.available(7))
+	verify(g.post.hand_in() == 0 and g.post.available(14))
+	print("PASS moving customers, postal route and weekly pay")
 
 
 func bedtime() -> void:
