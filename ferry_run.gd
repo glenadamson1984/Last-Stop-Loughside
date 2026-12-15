@@ -2,6 +2,9 @@ extends Node2D
 
 enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE, SHOP_SCENE, SHOP_MENU }
 enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
+enum Screen { SLOTS, PLAY, PAUSE }
+
+const SaveSlots = preload("res://save_slots.gd")
 
 const WORLD := Rect2(0, 90, 960, 376)
 const WEST_LAND := Rect2(23, 108, 235, 341)
@@ -40,23 +43,31 @@ const GOLD := Color("#f5bb70")
 const INK := Color("#16282f")
 
 const CAFE_LINES := [
-	"That's the flour! I'd just about given up on opening today.",
-	"Come back whenever you're passing. There'll be fresh bread waiting."
+	"Ach, there you are with the flour. I thought I'd have to shut up shop.",
+	"Call in when you're passing. I'll have a wee loaf set by for you."
 ]
 
 const INTRO_LINES := [
 	"Your grandad ran the Loughside ferry. After he died, the route fell quiet.",
 	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
-	"The baker's flour is at West Pier. Could you make one last run? — Maeve"
+	"There's flour down at West Pier. Any chance of one last run? — Maeve"
 ]
 const BEACON_LINES := [
 	"Grandad's log: Keep the light on. Someone always comes home late."
 ]
 
 const SHOP_LINES := [
-	"That rusty bike was your grandad's. I'll hold onto it if you're staying.",
-	"He used to fish by the old landing. Strange he never marked it on the ferry chart."
+	"See that old bike? It was your grandad's. I'll keep it by for you.",
+	"He used to fish down the old landing. Funny it was never on his chart."
 ]
+
+var saves := SaveSlots.new()
+var screen := Screen.SLOTS
+var menu_row := 0
+var active_slot := -1
+var menu_message := ""
+var slot_labels: Array[String] = []
+var new_game_state: Dictionary
 
 var coins := 8
 var flour_bags := 0
@@ -108,7 +119,9 @@ func _ready() -> void:
 	_register_axis("move_down", JOY_AXIS_LEFT_Y, 1.0)
 	_register_action("interact", [KEY_E, KEY_SPACE], [JOY_BUTTON_A])
 	_register_action("brake", [KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER])
-	_register_action("restart", [KEY_R], [JOY_BUTTON_START])
+	_register_action("pause_game", [KEY_ESCAPE], [JOY_BUTTON_START])
+	new_game_state = _game_state()
+	_refresh_slots()
 
 
 func _register_action(action: StringName, keys: Array, buttons: Array) -> void:
@@ -140,6 +153,22 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed("pause_game") and screen != Screen.SLOTS:
+		_toggle_pause()
+		queue_redraw()
+		return
+	if screen != Screen.PLAY:
+		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 3
+		if Input.is_action_just_pressed("move_up"):
+			menu_row = wrapi(menu_row - 1, 0, row_count)
+			menu_message = ""
+		elif Input.is_action_just_pressed("move_down"):
+			menu_row = wrapi(menu_row + 1, 0, row_count)
+			menu_message = ""
+		if Input.is_action_just_pressed("interact"):
+			_confirm_menu()
+		queue_redraw()
+		return
 	time += delta
 	if not _dialogue_open():
 		burn_time = maxf(0.0, burn_time - delta)
@@ -157,32 +186,78 @@ func _physics_process(delta: float) -> void:
 		_walk(direction, delta)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
-	if cafe_open and not _dialogue_open() and Input.is_action_just_pressed("restart"):
-		stage = Stage.INTRO
-		cafe_open = false
-		wood = 0
-		wood_remaining = 4
-		burn_time = 0.0
-		coins = 8
-		flour_bags = 0
-		yeast = 0
-		seeds = 0
-		wheat = 0
-		loaves = 0
-		crop = Crop.EMPTY
-		growth_time = 0.0
-		met_niall = false
-		notice_time = 0.0
-		beacon_lit = false
-		docked_berth = WEST_BERTH
-		dialogue_line = 0
-		player = START
-		ferry = WEST_BERTH
-		velocity = Vector2.ZERO
-		heading = Vector2.RIGHT
-		walk_direction = Vector2.DOWN
-		walk_phase = 0.0
 	queue_redraw()
+
+
+func _toggle_pause() -> void:
+	screen = Screen.PAUSE if screen == Screen.PLAY else Screen.PLAY
+	menu_row = 0
+	menu_message = ""
+
+
+func _game_state() -> Dictionary:
+	return {
+		"stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
+		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
+		"return_stage": return_stage, "shop_selection": shop_selection, "met_niall": met_niall,
+		"coins": coins, "flour_bags": flour_bags, "yeast": yeast, "seeds": seeds,
+		"wheat": wheat, "loaves": loaves, "crop": crop, "growth_time": growth_time,
+		"wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time
+	}
+
+
+func _apply_game_state(state: Dictionary) -> void:
+	for key in new_game_state:
+		set(key, state[key])
+	time = 0.0
+	walk_phase = 0.0
+	notice_time = 0.0
+
+
+func _refresh_slots() -> void:
+	slot_labels.clear()
+	for slot in SaveSlots.SLOT_COUNT:
+		var state := saves.read_slot(slot, new_game_state)
+		if not state.is_empty():
+			slot_labels.append("Continue   /   %d coins" % state["coins"])
+		elif saves.has_slot(slot):
+			slot_labels.append("Save unavailable")
+		else:
+			slot_labels.append("New game")
+
+
+func _confirm_menu() -> void:
+	if screen == Screen.SLOTS:
+		var state := new_game_state
+		if saves.has_slot(menu_row):
+			state = saves.read_slot(menu_row, new_game_state)
+			if state.is_empty():
+				menu_message = "This save could not be read."
+				return
+		elif saves.write_slot(menu_row, state) != OK:
+			menu_message = "Could not create a save. Check the game's storage."
+			return
+		active_slot = menu_row
+		_apply_game_state(state)
+		screen = Screen.PLAY
+		menu_message = ""
+		return
+
+	if menu_row == 0:
+		_toggle_pause()
+		return
+	if saves.write_slot(active_slot, _game_state()) != OK:
+		menu_message = "Could not save. You can resume and try again."
+		return
+	if menu_row == 1:
+		menu_message = "Saved to Slot %d." % (active_slot + 1)
+	else:
+		menu_row = active_slot
+		active_slot = -1
+		_refresh_slots()
+		screen = Screen.SLOTS
+		menu_message = ""
 
 
 func _walk(direction: Vector2, delta: float) -> void:
@@ -434,6 +509,9 @@ func _draw() -> void:
 		_draw_person(player)
 	_draw_goal()
 	_draw_hud()
+	if screen != Screen.PLAY:
+		_draw_game_menu()
+		return
 	match stage:
 		Stage.INTRO:
 			_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
@@ -732,7 +810,7 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = "Explore the lough"
-			detail = "The ferry is yours   •   %s to replay the delivery" % ("Start" if controller else "R")
+			detail = "Explore freely   •   %s to pause" % ("Start" if controller else "Esc")
 			if player.distance_to(_boarding_point()) <= 24.0:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
@@ -754,6 +832,30 @@ func _draw_hud() -> void:
 	draw_string(font, Vector2(258, 31), "Coins %d  •  Flour %d  •  Yeast %d  •  Seeds %d  •  Wheat %d  •  Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 	if stage == Stage.SAILING:
 		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+
+
+func _draw_game_menu() -> void:
+	var font := ThemeDB.fallback_font
+	var slot_screen := screen == Screen.SLOTS
+	var box := Rect2(234, 102, 492, 336)
+	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.68))
+	draw_rect(box, Color("#1c3038"))
+	draw_rect(box, GOLD, false, 2)
+	var title := "LAST STOP, LOUGHSIDE" if slot_screen else "PAUSED  /  SLOT %d" % (active_slot + 1)
+	draw_string(font, Vector2(256, 140), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots"]
+	if slot_screen:
+		rows = slot_labels
+	for i in rows.size():
+		var y := 183 + i * 47
+		if i == menu_row:
+			draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
+		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
+		draw_string(font, Vector2(267, y + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
+	if not menu_message.is_empty():
+		draw_string(font, Vector2(256, 384), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	var control := "D-pad and A" if input_hint.begins_with("Stick") else "Up / Down and E or Space"
+	draw_string(font, Vector2(256, 411), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
 func _draw_story(title: String, line: String) -> void:

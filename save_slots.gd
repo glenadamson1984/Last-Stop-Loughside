@@ -1,0 +1,52 @@
+extends RefCounted
+
+const SLOT_COUNT := 4
+const FORMAT_VERSION := 1
+
+var directory := "user://saves"
+
+
+func has_slot(slot: int) -> bool:
+	return FileAccess.file_exists(_slot_path(slot))
+
+
+func read_slot(slot: int, defaults: Dictionary) -> Dictionary:
+	var config := ConfigFile.new()
+	if config.load(_slot_path(slot)) != OK:
+		return {}
+	if config.get_value("save", "version", 0) != FORMAT_VERSION:
+		return {}
+	var state: Variant = config.get_value("save", "state", {})
+	if not state is Dictionary:
+		return {}
+
+	var loaded := defaults.duplicate()
+	for key in defaults:
+		var value: Variant = state.get(key, defaults[key])
+		if typeof(value) != typeof(defaults[key]):
+			return {}
+		loaded[key] = value
+	return loaded
+
+
+func write_slot(slot: int, state: Dictionary) -> Error:
+	if slot < 0 or slot >= SLOT_COUNT:
+		return ERR_INVALID_PARAMETER
+	var folder := ProjectSettings.globalize_path(directory)
+	var result := DirAccess.make_dir_recursive_absolute(folder)
+	if result != OK:
+		return result
+
+	var path := ProjectSettings.globalize_path(_slot_path(slot))
+	var pending := path + ".pending"
+	var config := ConfigFile.new()
+	config.set_value("save", "version", FORMAT_VERSION)
+	config.set_value("save", "state", state)
+	result = config.save(pending)
+	if result != OK:
+		return result
+	return DirAccess.rename_absolute(pending, path)
+
+
+func _slot_path(slot: int) -> String:
+	return directory.path_join("slot_%d.cfg" % (slot + 1))
