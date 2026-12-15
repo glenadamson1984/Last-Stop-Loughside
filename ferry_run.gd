@@ -19,7 +19,15 @@ const TOP_COLORS := [Color("#c77c53"), Color("#83975c"), Color("#537997")]
 const TROUSER_COLORS := [Color("#34454b"), Color("#536e8c"), Color("#a98a67")]
 
 const VIEW_SIZE := Vector2(960, 540)
-const CAMERA_ZOOM := 1.6
+const CAMERA_ZOOM := 2.0
+const HARBOUR := preload("res://art/harbour.png")
+const TERRAIN := preload("res://art/terrain.png")
+const COTTAGE_ART := Rect2(16, 42, 493, 492)
+const SHOP_ART := Rect2(533, 66, 486, 467)
+const TREE_ART := Rect2(1041, 26, 490, 514)
+const BOAT_ART := Rect2(9, 606, 541, 332)
+const OVEN_ART := Rect2(574, 614, 275, 336)
+const PIER_ART := Rect2(884, 646, 644, 305)
 const WORLD := Rect2(0, 90, 1432, 376)
 const WEST_LAND := Rect2(23, 108, 235, 341)
 const EAST_LAND := Rect2(724, 90, 708, 376)
@@ -128,6 +136,7 @@ var input_hint := "WASD / arrows  •  E / Space to interact"
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	camera.zoom = Vector2.ONE * CAMERA_ZOOM
 	add_child(camera)
 	camera.make_current()
@@ -256,9 +265,10 @@ func _redraw() -> void:
 func _update_camera(delta: float, snap: bool = false) -> void:
 	var subject := ferry if stage == Stage.SAILING else player
 	var half_width := VIEW_SIZE.x / (2.0 * CAMERA_ZOOM)
+	var look_ahead := 0.0 if stage == Stage.SAILING else 30.0
 	var target := Vector2(
 		clampf(subject.x, WORLD.position.x + half_width, WORLD.end.x - half_width),
-		clampf(subject.y, WORLD.position.y + 180.0 / CAMERA_ZOOM, WORLD.end.y - 196.0 / CAMERA_ZOOM)
+		clampf(subject.y - look_ahead, WORLD.position.y + 180.0 / CAMERA_ZOOM, WORLD.end.y - 196.0 / CAMERA_ZOOM)
 	)
 	camera.position = target if snap else camera.position.lerp(target, 1.0 - exp(-10.0 * delta))
 
@@ -413,6 +423,7 @@ func _maeve_line() -> String:
 
 
 func _walk(direction: Vector2, delta: float) -> void:
+	var previous := player
 	var step := direction * 135.0 * delta
 	var next_x := player + Vector2(step.x, 0)
 	if _can_walk(next_x):
@@ -420,7 +431,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 	var next_y := player + Vector2(0, step.y)
 	if _can_walk(next_y):
 		player.y = next_y.y
-	walk_phase = walk_phase + delta * 18.0 if direction.length() > 0.05 else 0.0
+	walk_phase = walk_phase + previous.distance_to(player) if previous != player else 0.0
 	if direction.length() > 0.05:
 		walk_direction = direction
 
@@ -646,7 +657,7 @@ func _grow_wheat(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(WORLD.grow(300), INK)
-	draw_rect(WORLD, Color("#315461"))
+	_terrain(WORLD, Vector2(0, 627), Color("#b6d5db"))
 	_draw_water()
 	_draw_land(WEST_LAND, true)
 	_draw_land(EAST_LAND, false)
@@ -699,10 +710,10 @@ func _draw_water() -> void:
 		if not WORLD.has_point(point):
 			continue
 		var width := 5.0 + float(i % 7) * 3.0
-		var glint := Color("#547983") if i % 3 == 0 else Color("#3b6271")
+		var glint := Color("#bcf8ff60") if i % 3 == 0 else Color("#90e7f038")
 		draw_rect(Rect2(point, Vector2(width, 2)), glint)
 		if i % 5 == 0:
-			draw_rect(Rect2(point + Vector2(4, 4), Vector2(width * 0.6, 2)), Color("#3c6572"))
+			draw_rect(Rect2(point + Vector2(4, 4), Vector2(width * 0.6, 2)), Color("#90e7f038"))
 			draw_rect(Rect2(point + Vector2(width + 3, 0), Vector2(4, 2)), glint)
 	if velocity.length() > 15.0:
 		for i in range(1, 6):
@@ -710,17 +721,28 @@ func _draw_water() -> void:
 			draw_circle(point, float(6 - i), Color(0.76, 0.89, 0.85, 0.26))
 
 
+# Sample the same world-aligned tiles across overlapping paths and shoreline strips.
+func _terrain(area: Rect2, tile: Vector2, tint: Color = Color.WHITE) -> void:
+	const SIZE := 136
+	for x in range(floori(area.position.x / SIZE) * SIZE, ceili(area.end.x), SIZE):
+		for y in range(floori(area.position.y / SIZE) * SIZE, ceili(area.end.y), SIZE):
+			var origin := Vector2(x, y)
+			var part := area.intersection(Rect2(origin, Vector2(SIZE, SIZE)))
+			var source := Rect2(tile + Vector2(4, 4) + (part.position - origin) * 4.5, part.size * 4.5)
+			draw_texture_rect_region(TERRAIN, part, source, tint)
+
+
 func _draw_land(area: Rect2, west: bool) -> void:
 	if west:
 		for y in range(int(area.position.y), int(area.end.y), 3):
 			var shore := _home_shore(y)
-			draw_rect(Rect2(shore.x - 9, y, shore.y - shore.x + 18, 3), Color("#436c75"))
-			draw_rect(Rect2(shore.x - 4, y, shore.y - shore.x + 8, 3), Color("#9b9878"))
-			draw_rect(Rect2(shore.x, y, shore.y - shore.x, 3), Color("#62794d"))
+			draw_rect(Rect2(shore.x - 9, y, shore.y - shore.x + 18, 3), Color("#53c7bc90"))
+			draw_rect(Rect2(shore.x - 4, y, shore.y - shore.x + 8, 3), Color("#89724d"))
+			_terrain(Rect2(shore.x, y, shore.y - shore.x, 3), Vector2.ZERO, Color("#d9e4d5"))
 	else:
 		draw_rect(area.grow_individual(10, 0, 0, 0), Color("#507578"))
 		draw_rect(area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
-		draw_rect(area, Color("#68784d"))
+		_terrain(area, Vector2.ZERO, Color("#d9e4d5"))
 
 	for i in plants.size():
 		var point := plants[i].round()
@@ -728,7 +750,7 @@ func _draw_land(area: Rect2, west: bool) -> void:
 			var tuft := Color("#789153") if i % 3 == 0 else Color("#536d47")
 			draw_rect(Rect2(point, Vector2(4 + i % 3, 2)), tuft)
 			draw_rect(Rect2(point + Vector2(2, -2), Vector2(2, 3)), tuft)
-	var main_path := Rect2(46, 271, 212, 26) if west else Rect2(724, 204, 120, 27)
+	var main_path := Rect2(78, 271, 180, 26) if west else Rect2(724, 204, 120, 27)
 	var branch := Rect2(104, 290, 35, 70) if west else Rect2(825, 226, 48, 51)
 	_draw_path(main_path)
 	_draw_path(branch)
@@ -768,13 +790,16 @@ func _on_home_island(point: Vector2) -> bool:
 
 
 func _draw_path(area: Rect2) -> void:
-	draw_rect(area.grow(3), Color("#778050"))
-	draw_rect(area, Color("#9f8d64"))
-	for x in range(int(area.position.x) + 4, int(area.end.x) - 3, 8):
-		for y in range(int(area.position.y) + 3, int(area.end.y) - 2, 7):
-			var fleck := (x * 7 + y * 3) % 13
-			var color := Color("#b6a279") if fleck > 6 else Color("#867b57")
-			draw_rect(Rect2(x + fleck % 3, y, 2 + fleck % 3, 2), color)
+	var dirt := Vector2(627, 0)
+	_terrain(area, dirt)
+	for x in range(int(area.position.x), int(area.end.x), 4):
+		var depth := 1 + (x * 17) % 5
+		_terrain(Rect2(x, area.position.y - depth, 4, depth), dirt)
+		_terrain(Rect2(x, area.end.y, 4, 4 - depth + 1), dirt)
+	for y in range(int(area.position.y), int(area.end.y), 4):
+		var depth := 1 + (y * 7) % 5
+		_terrain(Rect2(area.position.x - depth, y, depth, 4), dirt)
+		_terrain(Rect2(area.end.x, y, depth, 4), dirt)
 
 
 func _draw_shore_details() -> void:
@@ -792,6 +817,10 @@ func _draw_shore_details() -> void:
 
 
 func _draw_pier(area: Rect2) -> void:
+	if area != BEACON_PIER:
+		draw_rect(Rect2(area.position + Vector2(0, 6), area.size), Color("#133c536e"))
+		draw_texture_rect_region(HARBOUR, area.grow(3), PIER_ART)
+		return
 	draw_rect(Rect2(area.position + Vector2(0, 5), area.size), Color("#263d40"))
 	draw_rect(area, Color("#a67b58"))
 	draw_rect(Rect2(area.position, Vector2(area.size.x, 3)), Color("#cc9b6d"))
@@ -802,12 +831,13 @@ func _draw_pier(area: Rect2) -> void:
 
 
 func _draw_beacon_island() -> void:
-	draw_rect(BEACON_ISLAND.grow(7), Color("#507578"))
-	draw_rect(BEACON_ISLAND.grow(3), Color("#b9ac84"))
-	draw_rect(BEACON_ISLAND, Color("#68784d"))
-	draw_rect(Rect2(468, 151, 24, 39), Color("#9d906a"))
-	draw_rect(Rect2(411, 168, 27, 9), Color("#899185"))
-	draw_rect(Rect2(527, 148, 22, 8), Color("#899185"))
+	draw_rect(BEACON_ISLAND.grow(5), Color("#53c7bc90"))
+	draw_rect(BEACON_ISLAND.grow(2), Color("#89724d"))
+	_terrain(BEACON_ISLAND, Vector2.ZERO, Color("#d9e4d5"))
+	_terrain(Rect2(399, 166, 34, 20), Vector2(627, 627))
+	_draw_tree(Vector2(420, 164))
+	_draw_tree(Vector2(543, 148))
+	_draw_path(Rect2(468, 151, 24, 39))
 	_draw_pier(BEACON_PIER)
 	draw_rect(Rect2(463, 115, 33, 40), Color("#d5c7a7"))
 	draw_rect(Rect2(460, 117, 39, 10), Color("#78484a"))
@@ -850,48 +880,26 @@ func _draw_village() -> void:
 
 
 func _draw_trees() -> void:
-	for point: Vector2 in [Vector2(62, 160), Vector2(90, 180), Vector2(121, 154), Vector2(57, 402), Vector2(187, 409), Vector2(223, 427), Vector2(760, 345), Vector2(801, 392), Vector2(925, 389), Vector2(908, 323), Vector2(966, 183), Vector2(998, 395), Vector2(1037, 413), Vector2(1092, 384), Vector2(1159, 325), Vector2(1193, 406), Vector2(1234, 397), Vector2(1304, 148), Vector2(1348, 177), Vector2(1400, 391)]:
+	for point: Vector2 in [Vector2(50, 169), Vector2(90, 151), Vector2(121, 154), Vector2(44, 370), Vector2(206, 434), Vector2(223, 427), Vector2(760, 345), Vector2(801, 392), Vector2(925, 389), Vector2(908, 323), Vector2(966, 183), Vector2(998, 395), Vector2(1037, 413), Vector2(1092, 384), Vector2(1159, 325), Vector2(1193, 406), Vector2(1234, 397), Vector2(1304, 148), Vector2(1348, 177), Vector2(1400, 391)]:
 		_draw_tree(point)
 
 
 func _draw_tree(point: Vector2) -> void:
-	draw_rect(Rect2(point + Vector2(-13, 9), Vector2(32, 7)), Color("#4c6344"))
-	draw_rect(Rect2(point + Vector2(-4, -2), Vector2(8, 16)), Color("#514737"))
-	draw_rect(Rect2(point + Vector2(-3, 2), Vector2(2, 11)), Color("#8f7052"))
-	var canopy := [
-		"....####....",
-		"...##oo##...",
-		"..##oooo##..",
-		".##oo++oo##.",
-		"###o++++oo##",
-		"##o++oo+++##",
-		"#oo+oooooo##",
-		"##ooooo###..",
-		"..######....",
-	]
-	for y in canopy.size():
-		for x in canopy[y].length():
-			var pixel: String = canopy[y][x]
-			if pixel == ".":
-				continue
-			var color := Color("#2f5141")
-			if pixel == "o":
-				color = Color("#4f754d")
-			elif pixel == "+":
-				color = Color("#6e9156")
-			draw_rect(Rect2(point + Vector2(x * 3 - 18, y * 3 - 23), Vector2(3, 3)), color)
+	var size := 46 + int(point.x) % 16
+	var base := point + Vector2(0, 11)
+	draw_texture_rect_region(HARBOUR, Rect2(base - Vector2(size * 0.5, size), Vector2(size, size)), TREE_ART)
 
 
 func _draw_home_island() -> void:
-	_draw_small_building(COTTAGE, Color("#806052"), "COTTAGE")
-	_draw_small_building(SHOP, Color("#596c65"), "ISLAND SHOP")
-	draw_rect(Rect2(111, 188, 10, 15), Color("#5d5150"))
+	for bed: Rect2 in [Rect2(40, 235, 33, 15), Rect2(108, 237, 25, 14), Rect2(206, 240, 35, 23), Rect2(154, 302, 27, 20)]:
+		_terrain(bed, Vector2(627, 627))
+	draw_texture_rect_region(HARBOUR, Rect2(35, 145, 109, 100), COTTAGE_ART)
+	draw_texture_rect_region(HARBOUR, Rect2(140, 109, 109, 92), SHOP_ART)
 	if burn_time > 0.0:
-		draw_rect(Rect2(117, 220, 11, 10), GOLD)
 		for i in range(4):
 			var rise := fposmod(time * 12.0 + i * 8.0, 32.0)
 			var drift := sin(time + i) * 3.0 + rise * 0.3
-			draw_circle(Vector2(116.0 + drift, 186.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
+			draw_circle(Vector2(126.0 + drift, 151.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
 	draw_rect(Rect2(193, 368, 16, 11), Color("#705440"))
 	for i in range(wood_remaining):
 		draw_rect(Rect2(191 + i * 5, 364 - (i % 2) * 4, 10, 6), Color("#c19362"))
@@ -901,11 +909,7 @@ func _draw_home_island() -> void:
 
 func _draw_bakery_landmarks() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(126, 214, 31, 22), Color("#74675b"))
-	draw_rect(Rect2(130, 211, 23, 4), Color("#a0816e"))
-	draw_rect(Rect2(133, 219, 16, 11), Color("#37363a"))
-	draw_rect(Rect2(136, 225, 10, 3), Color("#d79c60"))
-	draw_string(font, Vector2(123, 252), "OVEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
+	draw_texture_rect_region(HARBOUR, Rect2(129, 201, 32, 36), OVEN_ART)
 	draw_rect(Rect2(49, 389, 57, 18), Color("#725344"))
 	for row in range(2):
 		draw_rect(Rect2(51, 391 + row * 8, 53, 2), Color("#997358"))
@@ -977,47 +981,106 @@ func _draw_small_building(bounds: Rect2, roof: Color, label: String) -> void:
 
 
 func _draw_ferry() -> void:
-	var position := ferry.round()
-	draw_set_transform(position, heading.angle(), Vector2.ONE)
-	draw_colored_polygon(PackedVector2Array([Vector2(-23, -11), Vector2(16, -11), Vector2(27, 0), Vector2(16, 11), Vector2(-23, 11)]), Color("#263b42"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-21, -8), Vector2(15, -8), Vector2(23, 0), Vector2(15, 8), Vector2(-21, 8)]), Color("#bf785b"))
-	draw_rect(Rect2(-17, -6, 18, 12), Color("#dfbc87"))
-	draw_rect(Rect2(-15, -5, 8, 10), Color("#526d72"))
+	var bob := roundf(sin(time * 2.0))
+	var mirror := -1.0 if heading.x < 0.0 else 1.0
+	draw_set_transform(ferry.round() + Vector2(0, bob), 0, Vector2(mirror, 1))
+	draw_texture_rect_region(HARBOUR, Rect2(-27, -19, 54, 32), BOAT_ART)
 	if stage == Stage.SAILING and not cafe_open:
-		draw_rect(Rect2(7, -4, 8, 8), GOLD)
+		_draw_crate(Vector2(7, -3))
 	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_person(at: Vector2) -> void:
-	_draw_avatar(at.round(), walk_direction, roundf(sin(walk_phase) * 3.0))
+	_draw_avatar(at.round(), walk_direction, walk_phase)
 	if stage == Stage.WALK_TO_CAFE:
 		_draw_crate(at.round() + Vector2(8, -3))
 
 
-func _draw_avatar(point: Vector2, facing: Vector2, stride: float, target: Node2D = self) -> void:
-	var hair := Color("#654139") if hair_color == 0 else Color("#e0b96a")
-	var shoes := Color("#f4f1e5") if footwear == 0 else Color("#5e493d")
+func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node2D = self) -> void:
+	var hair := Color("#784434") if hair_color == 0 else Color("#efbd5f")
+	var shoes := Color("#fff6de") if footwear == 0 else Color("#784535")
+	var top: Color = TOP_COLORS[top_color]
 	var trousers: Color = TROUSER_COLORS[trouser_color]
-	target.draw_rect(Rect2(point + Vector2(-7, 4), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
-	target.draw_rect(Rect2(point + Vector2(-5, stride - 1), Vector2(4, 7)), trousers)
-	target.draw_rect(Rect2(point + Vector2(1, -stride - 1), Vector2(4, 7)), trousers)
-	target.draw_rect(Rect2(point + Vector2(-5, stride + 4), Vector2(4, 3)), shoes)
-	target.draw_rect(Rect2(point + Vector2(1, -stride + 4), Vector2(4, 3)), shoes)
-	target.draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 10)), TOP_COLORS[top_color])
-	if character_style == 0:
-		target.draw_rect(Rect2(point + Vector2(-6, -16), Vector2(12, 11)), hair)
-	target.draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
-	target.draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), hair)
-	if facing.y < -0.6:
-		target.draw_rect(Rect2(point + Vector2(-4, -14), Vector2(8, 5)), hair)
+	var palette := {
+		"#": Color("#332739"), "h": hair, "H": hair.lightened(0.28), "d": hair.darkened(0.34),
+		"s": Color("#ffca94"), "r": Color("#cc795f"), "t": top, "T": top.lightened(0.27),
+		"b": top.darkened(0.32), "p": trousers, "P": trousers.lightened(0.24), "w": shoes
+	}
+	var side := absf(facing.x) > absf(facing.y)
+	var back := not side and facing.y < 0
+	var mirror := side and facing.x < 0
+	var step: int = [0, 1, 0, -1][int(distance / 9.0) % 4]
+	var bounce := absi(step)
+	var head := [
+		"....######....", "..##HHHhhh##..", ".#HHhhHhhhh#..", ".#Hhhhhhhhhd#.",
+		".#hhddhddhhd#.", ".#hddsssshhd#.", ".#hdsssssshd#.", ".#dss#ss#ssd#.",
+		"..#ss#ss#ss#..", "..#rrssssrr#..", "...#ssrrss#...", "....##rr##...."
+	]
+	if back:
+		head = [
+			"....######....", "..##HHHhhh##..", ".#HHhhHhhhh#..", ".#Hhhhhhhhhd#.",
+			".#hhhhhhhhhd#.", ".#hhhhhhhhdh#.", ".#dhhhhhhhdd#.", ".#ddhhhdhhdd#.",
+			"..#dhhdhhdd#..", "..#dddddddd#..", "...#dddddd#...", "....######...."
+		]
+	elif side:
+		head = [
+			"....######....", "...#HHHhhh##..", "..#HHhhhhhhh#.", ".#hhhhhhhhhd#.",
+			".#hhhhhhddd##.", ".#dhhhhhdss#..", ".#ddhhhdsss#..", ".#ddhsdsss##..",
+			"..#ddsrsss#s#.", "..#dddrssrr#..", "...##rsssss#..", ".....##rr##..."
+		]
+	var anchor := point - Vector2(7, 23 + bounce)
+	_sprite_pixels(target, point + Vector2(-8, 3), ["...##########...", ".##############.", "...##########..."], {"#": Color("#30243b55")}, false)
+	var leg := ["#Ppp#", "#Ppp#", "#ppp#", "#ppp#", "#www#", "#www#", ".###."]
+	for sign_x in [-1, 1]:
+		var offset := Vector2(4 + sign_x * 2, 20 + sign_x * step * 2)
+		if side:
+			offset = Vector2(4 + sign_x * (1 + step * 3) * (-1 if mirror else 1), 20 - int(sign_x * step < 0))
+		_sprite_pixels(target, anchor + offset, leg, palette, mirror)
+	var coat := ["...#bbbbbb#...", "..#TTtttttt#..", "..#Tttttttb#..", "..#Tttttttb#..", "..#tttttttb#..", "..#tttttttb#..", "..#bbbbbbbb#..", "...########..."]
+	_sprite_pixels(target, anchor + Vector2(0, 12), coat, palette, mirror)
+	var sleeve := ["#Tt#", "#tt#", "#tb#", "#bb#", "#ss#", ".##."]
+	if side:
+		_sprite_pixels(target, anchor + Vector2(5 - step * 2 * (-1 if mirror else 1), 13), sleeve, palette, mirror)
 	else:
-		target.draw_rect(Rect2(point + Vector2(1 if facing.x >= 0 else -3, -12), Vector2(2, 2)), INK)
+		_sprite_pixels(target, anchor + Vector2(0, 13 - step), sleeve, palette, false)
+		_sprite_pixels(target, anchor + Vector2(10, 13 + step), sleeve, palette, false)
+	_sprite_pixels(target, anchor, head, palette, mirror)
+	if character_style == 0:
+		var locks := ["#hd#", "#hd#", "#dd#", ".#d#", "..##"]
+		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
+		if not side:
+			_sprite_pixels(target, anchor + Vector2(9, 9), locks, palette, false)
+
+
+func _sprite_pixels(target: Node2D, origin: Vector2, rows: Array, palette: Dictionary, mirror: bool) -> void:
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var pixel := row[x]
+			if pixel != ".":
+				var column := row.length() - x - 1 if mirror else x
+				target.draw_rect(Rect2(origin + Vector2(column, y), Vector2.ONE), palette[pixel])
 
 
 func _draw_crate(at: Vector2) -> void:
-	draw_rect(Rect2(at - Vector2(8, 6), Vector2(16, 12)), Color("#694b37"))
-	draw_rect(Rect2(at - Vector2(6, 4), Vector2(12, 8)), Color("#dfb079"))
-	draw_rect(Rect2(at - Vector2(2, 4), Vector2(3, 8)), Color("#f2cc94"))
+	var sack := [
+		"....#haah#....",
+		".....#dd#.....",
+		"....#haah#....",
+		"...#hahhah#...",
+		"..#haaaaadh#..",
+		".#haaaaaaadh#.",
+		".#haaadadadh#.",
+		".#haadadaadh#.",
+		".#haaadaaadh#.",
+		".#hhaaadaadh#.",
+		".#dhhhaahhdd#.",
+		"..#dddddddd#..",
+		"...########..."
+	]
+	_sprite_pixels(self, at - Vector2(7, 7), sack, {
+		"#": Color("#502f27"), "a": Color("#fff0bd"), "h": Color("#e1b879"), "d": Color("#aa7244")
+	}, false)
 
 
 func _goal_position() -> Vector2:
