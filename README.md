@@ -31,6 +31,7 @@ If a previous save already has the café open, interact at the café entrance or
 | Brake the ferry | Hold Shift | Hold LB |
 | Skip the opening or a chapter scene | X | Y |
 | Pause and save | Esc | Start |
+| Controls guide while paused | F1 | Y |
 | Choose in menus and on the chart | Arrow keys or WASD | D-pad or left stick |
 
 Press a direction to equip a tool, then interact to use it. Press the same direction again to put the tool away. The four quick tools stay available when all 20 backpack slots are full. The wheelbarrow separately carries 20 loads of berries. The flour consignment and repair parts travel as story cargo.

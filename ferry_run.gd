@@ -209,6 +209,7 @@ var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
 var coast_trip = preload("res://north_coast.gd").new()
+const PauseBoard = preload("res://pause_board.gd")
 var name_pad = preload("res://name_pad.gd").new()
 var memory = preload("res://crossing.gd").new()
 var legacy = preload("res://inheritance.gd").new()
@@ -271,6 +272,7 @@ func _ready() -> void:
 	_register_axis("pan_right", JOY_AXIS_RIGHT_X, 1.0)
 	_register_axis("pan_up", JOY_AXIS_RIGHT_Y, -1.0)
 	_register_axis("pan_down", JOY_AXIS_RIGHT_Y, 1.0)
+	_register_action("controls_help",[KEY_F1],[JOY_BUTTON_Y])
 	_register_action("zoom_in",[KEY_EQUAL, KEY_KP_ADD],[JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("zoom_out",[KEY_MINUS, KEY_KP_SUBTRACT],[JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
@@ -348,7 +350,7 @@ func _input(event: InputEvent) -> void:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			chart.zoom(self,1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 			_redraw()
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>0.24):
 		input_hint = "Stick  •  A to interact"
 	elif event is InputEventKey:
 		input_hint = "WASD  •  E / Space to interact"
@@ -379,6 +381,15 @@ func _physics_process(delta: float) -> void:
 			_redraw()
 		return
 	if screen == Screen.PAUSE:
+		if book.page=="Controls":
+			if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("controls_help"):
+				book.page = ""
+			_redraw()
+			return
+		if book.page=="" and Input.is_action_just_pressed("controls_help"):
+			book.page = "Controls"
+			_redraw()
+			return
 		if book.page == "Bakery":
 			bakery.handle(self)
 			return
@@ -449,7 +460,7 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if screen != Screen.PLAY:
-		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 9
+		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else PauseBoard.ROWS.size()
 		if Input.is_action_just_pressed("move_up"):
 			menu_row = wrapi(menu_row - 1, 0, row_count)
 			menu_message = ""
@@ -693,7 +704,8 @@ func _refresh_slots() -> void:
 	for slot in SaveSlots.SLOT_COUNT:
 		var state := saves.read_slot(slot, new_game_state)
 		if not state.is_empty():
-			slot_labels.append("%s   /   %d coins" % [state["player_name"], state["coins"]])
+			var day := floori(state["minutes"]/1440.0)
+			slot_labels.append("%s     /     Day %d     /     Lv %d     /     %d coins" % [state["player_name"],day+1,state.get("bakery_state",{}).get("level",1),state["coins"]])
 		elif saves.has_slot(slot):
 			slot_labels.append("Save unavailable")
 		else:
@@ -1707,6 +1719,9 @@ func _draw_overlay() -> void:
 	if legacy.reading:
 		legacy.draw_note(self)
 		return
+	if screen==Screen.PAUSE and book.page=="Controls":
+		PauseBoard.controls(self)
+		return
 	if screen == Screen.PAUSE and book.page == "Bakery":
 		bakery.draw(self)
 		return
@@ -2601,29 +2616,20 @@ func _draw_title() -> void:
 
 
 func _draw_game_menu() -> void:
-	var font := ThemeDB.fallback_font
-	var slot_screen := screen == Screen.SLOTS
-	var box := Rect2(234, 102, 492, 336) if slot_screen else Rect2(234,35,492,468)
-	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.68))
-	overlay.draw_rect(box, Color("#1c3038"))
-	overlay.draw_rect(box, GOLD, false, 2)
-	var title := "LAST STOP, LOUGHSIDE" if slot_screen else "PAUSED  /  SLOT %d" % (active_slot + 1)
-	overlay.draw_string(font, Vector2(256, box.position.y+38), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
-	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots",
-		"Music     ‹   %d%%   ›" % (sound.music * 20), "Water & effects     ‹   %d%%   ›" % (sound.effects * 20),
-		"Map     /     Landmarks", "Quests", "Friends     /     Hearts", "Bakery     /     Level %d" % bakery.level]
-	if slot_screen:
-		rows = slot_labels
-	for i in rows.size():
-		var y := int(box.position.y)+77 + i * (41 if slot_screen else 37)
-		if i == menu_row:
-			overlay.draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
-		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
-		overlay.draw_string(font, Vector2(267, y + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
-	if not menu_message.is_empty():
-		overlay.draw_string(font, Vector2(256, box.end.y-54), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-	var control := "D-pad and A" if input_hint.begins_with("Stick") else "Up / Down and E or Space"
-	overlay.draw_string(font, Vector2(256, box.end.y-27), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	if screen==Screen.PAUSE:
+		PauseBoard.draw(self)
+		return
+	overlay.draw_rect(Rect2(0,0,960,540),Color("#0c1b22bc"))
+	overlay.draw_rect(Rect2(120,76,720,388),INK)
+	overlay.draw_rect(Rect2(120,76,720,388),GOLD,false,2)
+	_label(Vector2(155,126),"LAST STOP, LOUGHSIDE    /    SAVE SLOTS",22,GOLD)
+	for i in slot_labels.size():
+		var y := 184+i*56
+		overlay.draw_rect(Rect2(152,y-30,656,46),PauseBoard.SELECTED if i==menu_row else PauseBoard.PANEL)
+		_label(Vector2(166,y),"Slot %d" % (i+1),18,GOLD)
+		PauseBoard.fit(self,Vector2(238,y),slot_labels[i],553,18,IVORY)
+	var guide := "D-pad   Choose    •    A   Open    •    B   Back" if input_hint.begins_with("Stick") else "Arrows   Choose    •    E   Open    •    Esc   Back"
+	_label(Vector2(156,428),menu_message if menu_message else guide,17,GOLD)
 
 
 func _draw_character_setup() -> void:
