@@ -112,7 +112,7 @@ func bakery_progression() -> void:
 	b.purchase(g)
 	verify(not b.confirm and b.level==1)
 	g.coins = 2000
-	g.pin = g._destinations().size()-2
+	g.pin = g._destinations().map(func(site): return site[0]).find("Giant's Steps")
 	for level in range(1,6):
 		verify(g._destinations()[g.pin][0]=="Giant's Steps")
 		verify(b.level == level)
@@ -598,7 +598,7 @@ func menus() -> void:
 	g.chapter.step = g.Chapter.Step.LETTER
 	await key(KEY_M)
 	verify(g.map_open)
-	for n in 7:
+	for n in g._destinations().size()-13:
 		await key(KEY_UP)
 	await key(KEY_E)
 	verify(not g.map_open and g.pin == 13)
@@ -619,7 +619,7 @@ func menus() -> void:
 	g._interact()
 	verify(g.stage == g.Stage.EXPLORE)
 	await key(KEY_M)
-	for n in 7:
+	for n in g._destinations().size()-13:
 		await key(KEY_DOWN)
 	await key(KEY_E)
 	verify(g.pin == 0 and not g.map_open)
@@ -630,6 +630,27 @@ func menus() -> void:
 	click.position = g.PauseBoard.tab_rect(3).get_center()
 	g._input(click)
 	verify(g.book.page=="Friends")
+	for person in g.book.PEOPLE.size():
+		g.book.row = person
+		verify(g.book.visit_index(g)>0)
+	g.book.row = 0
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page=="Postcards")
+	await pad(JOY_BUTTON_BACK)
+	verify(g.book.page=="Map" and g.zoom_level==2 and g._chart_focus()==g.VillageLife.pose(5,g.minutes)[0])
+	await pad(JOY_BUTTON_B)
+	verify(g.book.page=="Postcards" and g.book.row==1 and g.pin==0)
+	await key(KEY_M)
+	await key(KEY_E)
+	verify(g.screen==g.Screen.PLAY and g._destinations()[g.pin][0]=="Una")
+	var visit = g._game_state()
+	g._apply_game_state(visit)
+	g.minutes = 510
+	verify(g._destinations()[g.pin][1]==g.VillageLife.pose(5,510)[0])
+	g.pin = 0
+	await pad(JOY_BUTTON_START)
+	g._input(click)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="Bakery")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)

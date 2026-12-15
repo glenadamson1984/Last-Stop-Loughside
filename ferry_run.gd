@@ -2352,6 +2352,12 @@ func _destinations() -> Array:
 		places.append(["Rowan Bank",Lost.SCHOOL,Lost.BERTH])
 	places.append_array([["Mourne tent",mournes.TENT,EAST_BERTH],["Summit cairn",mournes.CAIRN,EAST_BERTH],["Dessie's shore",mournes.PIER,EAST_BERTH]])
 	places.append_array([["Red payphone",coast_trip.PHONE,BEACON_BERTH],["Giant's Steps",coast_trip.STEPS,BEACON_BERTH],["Ballybracken",coast_trip.DISTILLERY,BEACON_BERTH]])
+	# These positions follow the same clock as the walkers and their interactions.
+	for actor in [5,3,2,4]:
+		if actor==4 and not chapter.unlocked():
+			continue
+		var neighbour: String = {5:"Una",3:"Bríd",2:"Finn",4:"Rosie"}[actor]
+		places.append([neighbour,VillageLife.pose(actor,minutes)[0],Chapter.BERTH if actor==4 else EAST_BERTH])
 	# Append unlocks so buying the bakehouse cannot shift a live north coast pin.
 	if bakery.level>=3:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
@@ -2472,7 +2478,12 @@ func _draw_chart() -> void:
 	var goal := focus
 	if zoom_level > 0:
 		var marker := origin+focus*scale_factor
+		var walker := -1
+		if chart_row>0:
+			walker = book.PEOPLE.find(sites[chart_row][0])
 		var occupied := [Rect2(marker-Vector2(82,77),Vector2(164,35))]
+		if walker>=0:
+			occupied.append(Rect2(marker-Vector2(24,56),Vector2(48,50)))
 		for k in range(1,sites.size()):
 			var feet: Vector2 = origin+sites[k][1]*scale_factor
 			occupied.append(Rect2(feet-Vector2(16,31),Vector2(32,37)))
@@ -2496,6 +2507,11 @@ func _draw_chart() -> void:
 		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
 		if chart.WINDOW.has_point(marker):
 			var label_at := Vector2(clampf(marker.x-w/2,8,638-w),marker.y-74 if marker.y>138 else marker.y+17)
+			if walker>=0 and marker.y>151 and marker.x>32 and marker.x<615:
+				label_at.y = marker.y-89
+				var portrait_at := marker-Vector2(22,58)
+				overlay.draw_rect(Rect2(portrait_at,Vector2(44,44)),INK)
+				book.portrait(self,walker,Rect2(portrait_at+Vector2(2,2),Vector2(40,40)))
 			overlay.draw_rect(Rect2(label_at,Vector2(w,29)),INK)
 			_label(label_at+Vector2(12,21),text,17,GOLD)
 	if goal.is_finite():

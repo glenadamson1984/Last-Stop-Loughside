@@ -2,6 +2,8 @@ extends RefCounted
 
 const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie","Malachy"]
 const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore","Distillery"]
+# A moving neighbour has a live marker. Everyone else is met at a landmark.
+const VISITS := ["Maeve's café","Una","Niall's shop","Rosie","Bríd","Finn","Shelter bell","Mourne tent","Dessie's shore","Ballybracken"]
 const PORTRAITS := preload("res://art/neighbours.png")
 const NOTES := [
 	"I found two names scratched under the counter. Your grandad and mine. They built it on a wet Sunday with the door off the old phone box. That's why it still sticks.",
@@ -74,7 +76,7 @@ func card(g) -> void:
 	g._paragraph(Vector2(314,181),NOTES[row] if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
 	g._paragraph(Vector2(314,378),PERKS[row],556,18)
-	g._label(Vector2(44,507),"Up / Down   Change neighbour",16,MINT)
+	g._label(Vector2(44,507),"Up / Down   Change neighbour     •     "+visit_hint(g),16,MINT)
 
 
 func quests(g) -> Array:
@@ -156,9 +158,29 @@ func cancel_preview(g) -> void:
 	g.mournes.tracking = prior[1]
 	g.tracked = prior[2]
 	row = prior[3]
-	page = "Quests"
+	page = prior[4]
 	g.preview_quest = false
 	prior.clear()
+
+
+func visit_index(g) -> int:
+	if not g.cafe_open or g.legacy.pending():
+		return -1
+	var sites: Array = g._destinations()
+	for i in sites.size():
+		if sites[i][0]==VISITS[row]:
+			return i
+	return -1
+
+
+func visit_hint(g) -> String:
+	if not g.cafe_open:
+		return "Finish the first crossing"
+	if g.legacy.pending():
+		return "Read Grandad's note first"
+	if visit_index(g)<0:
+		return "Reach Willow Bank first"
+	return "View   Find on map" if g.input_hint.begins_with("Stick") else "M   Find on map"
 
 
 func handle(g) -> void:
@@ -170,7 +192,14 @@ func handle(g) -> void:
 	elif page == "Map":
 		g._chart_input()
 	elif Input.is_action_just_pressed("chart"):
-		open_page(g,"Map")
+		var site := visit_index(g) if page in ["Friends","Postcards"] else -1
+		if site>=0:
+			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
+			open_page(g,"Map")
+			g.chart_row = site
+			g.zoom_level = 2
+		elif page not in ["Friends","Postcards"]:
+			open_page(g,"Map")
 	elif page in ["Friends","Postcards"]:
 		if Input.is_action_just_pressed("move_up"):
 			row = wrapi(row-1,0,PEOPLE.size())
@@ -186,7 +215,7 @@ func handle(g) -> void:
 			row = wrapi(row+1,0,list.size())
 		elif Input.is_action_just_pressed("interact") and not list[row][2]:
 			var title: String = list[row][0]
-			prior = [g.pin,g.mournes.tracking,g.tracked,row]
+			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
 			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE] else ""
@@ -230,7 +259,7 @@ func draw(g) -> void:
 			g._label(Vector2(791,y),"%d / 10" % n,16)
 			if last.get(person,-1) == g._day():
 				g._label(Vector2(857,y),"Today",15,MINT)
-		g._label(Vector2(44,507),"Up / Down    Choose     •     E / A    Postcard and bonus     •     One heart per day",16,MINT)
+		g._label(Vector2(44,507),"Up / Down   Choose     •     E / A   Postcard     •     "+visit_hint(g),16,MINT)
 	else:
 		var list := quests(g)
 		var choice: Array = list[row]
