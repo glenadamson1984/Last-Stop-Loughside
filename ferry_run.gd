@@ -1,6 +1,6 @@
 extends Node2D
 
-enum Stage { WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE }
+enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE }
 
 const WORLD := Rect2(0, 90, 960, 376)
 const WEST_LAND := Rect2(0, 90, 258, 376)
@@ -9,6 +9,12 @@ const WEST_PIER := Rect2(242, 266, 90, 38)
 const EAST_PIER := Rect2(644, 202, 94, 38)
 const WEST_BERTH := Vector2(324, 327)
 const EAST_BERTH := Vector2(654, 264)
+const BEACON_ISLAND := Rect2(390, 112, 180, 78)
+const BEACON_PIER := Rect2(461, 183, 37, 35)
+const BEACON_BERTH := Vector2(479, 243)
+const BEACON_BOARDING := Vector2(479, 207)
+const BEACON_DOOR := Vector2(480, 157)
+const BERTHS := [WEST_BERTH, EAST_BERTH, BEACON_BERTH]
 const FLOUR := Vector2(281, 281)
 const CAFE_DOOR := Vector2(850, 266)
 const CAFE_WALLS := Rect2(784, 152, 132, 99)
@@ -22,10 +28,20 @@ const CAFE_LINES := [
 	"Come back whenever you're passing. There'll be fresh bread waiting."
 ]
 
+const INTRO_LINES := [
+	"Your grandad ran the Loughside ferry. After he died, the route fell quiet.",
+	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
+	"The baker's flour is at West Pier. Could you make one last run? — Maeve"
+]
+const BEACON_LINES := [
+	"Grandad's log: Keep the light on. Someone always comes home late."
+]
+
 var cafe_open := false
-var sailing_east := true
+var beacon_lit := false
+var docked_berth := WEST_BERTH
 var dialogue_line := 0
-var stage := Stage.WALK_TO_PIER
+var stage := Stage.INTRO
 var player := START
 var ferry := WEST_BERTH
 var velocity := Vector2.ZERO
@@ -91,14 +107,16 @@ func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if stage == Stage.SAILING:
 		_sail(direction, delta)
-	elif stage != Stage.CAFE_CUTSCENE:
+	elif not _dialogue_open():
 		_walk(direction, delta)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
-	if cafe_open and stage != Stage.CAFE_CUTSCENE and Input.is_action_just_pressed("restart"):
-		stage = Stage.WALK_TO_PIER
+	if cafe_open and not _dialogue_open() and Input.is_action_just_pressed("restart"):
+		stage = Stage.INTRO
 		cafe_open = false
-		sailing_east = true
+		beacon_lit = false
+		docked_berth = WEST_BERTH
+		dialogue_line = 0
 		player = START
 		ferry = WEST_BERTH
 		velocity = Vector2.ZERO
@@ -124,7 +142,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 func _can_walk(point: Vector2) -> bool:
 	if not WORLD.grow(-9).has_point(point) or CAFE_WALLS.grow(5).has_point(point):
 		return false
-	return WEST_LAND.has_point(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point)
+	return WEST_LAND.has_point(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_ISLAND.has_point(point) or BEACON_PIER.has_point(point)
 
 
 func _sail(direction: Vector2, delta: float) -> void:
@@ -146,15 +164,28 @@ func _sail(direction: Vector2, delta: float) -> void:
 
 
 func _can_sail(point: Vector2) -> bool:
-	return Rect2(278, 113, 426, 333).has_point(point) and not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point)
+	return Rect2(278, 113, 426, 333).has_point(point) and not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point) and not BEACON_ISLAND.grow(18).has_point(point) and not BEACON_PIER.grow(15).has_point(point)
+
+
+func _dialogue_open() -> bool:
+	return stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE
 
 
 func _destination() -> Vector2:
-	return EAST_BERTH if sailing_east else WEST_BERTH
+	var closest := EAST_BERTH
+	if cafe_open:
+		var distance := INF
+		for berth: Vector2 in BERTHS:
+			if berth != docked_berth and ferry.distance_squared_to(berth) < distance:
+				closest = berth
+				distance = ferry.distance_squared_to(berth)
+	return closest
 
 
 func _boarding_point() -> Vector2:
-	return Vector2(672, 221) if ferry == EAST_BERTH else Vector2(316, 289)
+	if docked_berth == BEACON_BERTH:
+		return BEACON_BOARDING
+	return Vector2(672, 221) if docked_berth == EAST_BERTH else Vector2(316, 289)
 
 
 func _dock_ready() -> bool:
@@ -163,6 +194,10 @@ func _dock_ready() -> bool:
 
 func _interact() -> void:
 	match stage:
+		Stage.INTRO:
+			dialogue_line += 1
+			if dialogue_line == INTRO_LINES.size():
+				stage = Stage.WALK_TO_PIER
 		Stage.WALK_TO_PIER:
 			if player.distance_to(FLOUR) <= 28.0:
 				stage = Stage.READY_TO_BOARD
@@ -171,11 +206,10 @@ func _interact() -> void:
 				stage = Stage.SAILING
 		Stage.SAILING:
 			if _dock_ready():
-				ferry = _destination()
-				heading = Vector2.LEFT if sailing_east else Vector2.RIGHT
+				docked_berth = _destination()
+				ferry = docked_berth
 				velocity = Vector2.ZERO
 				player = _boarding_point()
-				sailing_east = not sailing_east
 				stage = Stage.EXPLORE if cafe_open else Stage.WALK_TO_CAFE
 		Stage.WALK_TO_CAFE:
 			if player.distance_to(CAFE_DOOR) <= 29.0:
@@ -187,8 +221,13 @@ func _interact() -> void:
 			if dialogue_line == CAFE_LINES.size():
 				stage = Stage.EXPLORE
 		Stage.EXPLORE:
-			if player.distance_to(_boarding_point()) <= 28.0:
+			if player.distance_to(_boarding_point()) <= 24.0:
 				stage = Stage.SAILING
+			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
+				beacon_lit = true
+				stage = Stage.BEACON_SCENE
+		Stage.BEACON_SCENE:
+			stage = Stage.EXPLORE
 
 
 func _draw() -> void:
@@ -199,6 +238,7 @@ func _draw() -> void:
 	_draw_land(EAST_LAND, false)
 	_draw_pier(WEST_PIER)
 	_draw_pier(EAST_PIER)
+	_draw_beacon_island()
 	_draw_cafe()
 	_draw_trees()
 	_draw_ferry()
@@ -208,8 +248,13 @@ func _draw() -> void:
 		_draw_person(player)
 	_draw_goal()
 	_draw_hud()
-	if stage == Stage.CAFE_CUTSCENE:
-		_draw_cutscene()
+	match stage:
+		Stage.INTRO:
+			_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
+		Stage.CAFE_CUTSCENE:
+			_draw_story("MAEVE  /  LOUGHSIDE CAFÉ", CAFE_LINES[dialogue_line])
+		Stage.BEACON_SCENE:
+			_draw_story("THE FERRY LOG  /  BEACON ISLAND", BEACON_LINES[0])
 
 
 func _draw_water() -> void:
@@ -245,6 +290,23 @@ func _draw_pier(area: Rect2) -> void:
 		draw_rect(Rect2(area.position + Vector2(offset, 0), Vector2(2, area.size.y)), Color("#745640"))
 	for corner in [area.position + Vector2(5, 1), area.position + Vector2(area.size.x - 10, 1), area.position + Vector2(5, area.size.y - 8), area.end - Vector2(10, 8)]:
 		draw_rect(Rect2(corner, Vector2(6, 9)), Color("#4e3b32"))
+
+
+func _draw_beacon_island() -> void:
+	draw_rect(BEACON_ISLAND.grow(7), Color("#507578"))
+	draw_rect(BEACON_ISLAND.grow(3), Color("#b9ac84"))
+	draw_rect(BEACON_ISLAND, Color("#68784d"))
+	draw_rect(Rect2(468, 151, 24, 39), Color("#9d906a"))
+	draw_rect(Rect2(411, 168, 27, 9), Color("#899185"))
+	draw_rect(Rect2(527, 148, 22, 8), Color("#899185"))
+	_draw_pier(BEACON_PIER)
+	draw_rect(Rect2(463, 115, 33, 40), Color("#d5c7a7"))
+	draw_rect(Rect2(460, 117, 39, 10), Color("#78484a"))
+	draw_rect(Rect2(469, 128, 21, 9), GOLD if beacon_lit else Color("#465861"))
+	draw_rect(Rect2(475, 143, 10, 12), Color("#55463b"))
+	if beacon_lit:
+		draw_circle(Vector2(480, 132), 28, Color(1.0, 0.74, 0.38, 0.15))
+	draw_string(ThemeDB.fallback_font, Vector2(405, 107), "BEACON ISLAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, IVORY)
 
 
 func _draw_cafe() -> void:
@@ -316,11 +378,19 @@ func _draw_goal() -> void:
 			at = Vector2(316, 289)
 		Stage.SAILING:
 			var berth_color := IVORY if _dock_ready() else GOLD
+			if cafe_open:
+				for berth: Vector2 in BERTHS:
+					if berth != docked_berth and berth != _destination():
+						draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
 			draw_arc(_destination(), 29.0, 0, TAU, 26, berth_color, 2.0, true)
 			at = _destination()
 		Stage.WALK_TO_CAFE:
 			at = CAFE_DOOR
-		Stage.CAFE_CUTSCENE, Stage.EXPLORE:
+		Stage.EXPLORE:
+			if docked_berth != BEACON_BERTH or beacon_lit:
+				return
+			at = BEACON_DOOR
+		_:
 			return
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
@@ -341,7 +411,7 @@ func _draw_hud() -> void:
 			if player.distance_to(Vector2(316, 289)) <= 28.0:
 				detail = "%s   Board ferry" % interact
 		Stage.SAILING:
-			objective = "Sail east to the marked berth" if sailing_east else "Sail west to the marked berth"
+			objective = "Choose a shore or visit Beacon Island" if cafe_open else "Sail east to the café berth"
 			detail = "Hold %s to brake" % ("LB" if controller else "Shift")
 			if _dock_ready():
 				detail = "%s   Dock ferry" % interact
@@ -351,13 +421,19 @@ func _draw_hud() -> void:
 			objective = "Deliver the flour to the café"
 			if player.distance_to(CAFE_DOOR) <= 29.0:
 				detail = "%s   Deliver flour" % interact
+		Stage.INTRO:
+			objective = "Coming home"
+		Stage.BEACON_SCENE:
+			objective = "The beacon is lit"
 		Stage.CAFE_CUTSCENE:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = "Explore the lough"
 			detail = "The ferry is yours   •   %s to replay the delivery" % ("Start" if controller else "R")
-			if player.distance_to(_boarding_point()) <= 28.0:
+			if player.distance_to(_boarding_point()) <= 24.0:
 				detail = "%s   Board ferry" % interact
+			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
+				detail = "%s   Light the beacon" % interact
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
 	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
@@ -366,13 +442,13 @@ func _draw_hud() -> void:
 		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 
 
-func _draw_cutscene() -> void:
+func _draw_story(title: String, line: String) -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(WORLD, Color(0.04, 0.08, 0.10, 0.24))
 	draw_rect(Rect2(28, 393, 904, 123), Color("#1c3038"))
 	draw_rect(Rect2(28, 393, 904, 123), GOLD, false, 2)
-	draw_string(font, Vector2(49, 422), "MAEVE  /  LOUGHSIDE CAFÉ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-	draw_string(font, Vector2(49, 457), CAFE_LINES[dialogue_line], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
+	draw_string(font, Vector2(49, 422), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	draw_string(font, Vector2(49, 457), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
 	var control := "A" if input_hint.begins_with("Stick") else "E / Space"
-	var action := " to continue" if dialogue_line == 0 else " to return to the lough"
+	var action := " to continue"
 	draw_string(font, Vector2(49, 490), control + action, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)

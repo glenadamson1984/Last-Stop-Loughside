@@ -12,3 +12,5 @@ Import `project.godot` in the standard Godot 4.8 editor and press F5. No add-ons
 - Press R or the controller Start button to return to the beginning after delivery.
 
 Follow the objective across the top and the interaction prompts at the bottom. The ferry must be close to the marked berth and moving slowly to dock. Advance Maeve's dialogue with the interact button. Then explore both shores and use the ferry to cross again.
+
+Advance the opening with the interact button. After the flour delivery, sail to either of the other marked berths. Dock at Beacon Island, walk up the pier and interact at the tower to relight its lantern.
