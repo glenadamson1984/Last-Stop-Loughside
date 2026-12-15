@@ -18,9 +18,12 @@ const CHARACTER_OPTIONS := [
 const TOP_COLORS := [Color("#c77c53"), Color("#83975c"), Color("#537997")]
 const TROUSER_COLORS := [Color("#34454b"), Color("#536e8c"), Color("#a98a67")]
 
-const WORLD := Rect2(0, 90, 960, 376)
+const VIEW_SIZE := Vector2(960, 540)
+const CAMERA_ZOOM := 1.6
+const WORLD := Rect2(0, 90, 1432, 376)
 const WEST_LAND := Rect2(23, 108, 235, 341)
-const EAST_LAND := Rect2(724, 90, 236, 376)
+const EAST_LAND := Rect2(724, 90, 708, 376)
+const VILLAGE_HOUSES := [Rect2(1013, 145, 91, 54), Rect2(1155, 163, 91, 54), Rect2(1288, 277, 91, 54)]
 const WEST_PIER := Rect2(242, 266, 90, 38)
 const EAST_PIER := Rect2(644, 202, 94, 38)
 const WEST_BERTH := Vector2(324, 327)
@@ -81,6 +84,8 @@ var menu_message := ""
 var slot_labels: Array[String] = []
 var new_game_state: Dictionary
 var name_field: LineEdit
+var camera := Camera2D.new()
+var overlay := Node2D.new()
 var pending_slot := -1
 var player_name := DEFAULT_NAME
 var character_style := 1
@@ -123,12 +128,20 @@ var input_hint := "WASD / arrows  •  E / Space to interact"
 
 
 func _ready() -> void:
+	camera.zoom = Vector2.ONE * CAMERA_ZOOM
+	add_child(camera)
+	camera.make_current()
+	_update_camera(0.0, true)
+	var hud_layer := CanvasLayer.new()
+	add_child(hud_layer)
+	hud_layer.add_child(overlay)
+	overlay.draw.connect(_draw_overlay)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5701
 	for i in range(215):
 		waves.append(Vector2(rng.randf_range(0, 960), rng.randf_range(92, 464)))
-	for i in range(170):
-		plants.append(Vector2(rng.randf_range(4, 956), rng.randf_range(96, 461)))
+	for i in range(420):
+		plants.append(Vector2(rng.randf_range(4, WORLD.end.x - 4), rng.randf_range(96, 461)))
 	_register_action("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
 	_register_action("move_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
 	_register_action("move_up", [KEY_W, KEY_UP], [JOY_BUTTON_DPAD_UP])
@@ -147,7 +160,7 @@ func _ready() -> void:
 	name_field.placeholder_text = DEFAULT_NAME
 	name_field.accessibility_name = "Character name"
 	name_field.text_submitted.connect(_finish_name_edit)
-	add_child(name_field)
+	overlay.add_child(name_field)
 	name_field.hide()
 	new_game_state = _game_state()
 	_refresh_slots()
@@ -188,19 +201,19 @@ func _physics_process(delta: float) -> void:
 			screen = Screen.SLOTS
 			menu_row = 0
 			menu_message = ""
-		queue_redraw()
+		_redraw()
 		return
 	if screen == Screen.SLOTS and Input.is_action_just_pressed("pause_game"):
 		screen = Screen.TITLE
-		queue_redraw()
+		_redraw()
 		return
 	if screen == Screen.CHARACTER:
 		_character_input()
-		queue_redraw()
+		_redraw()
 		return
 	if Input.is_action_just_pressed("pause_game") and screen != Screen.SLOTS:
 		_toggle_pause()
-		queue_redraw()
+		_redraw()
 		return
 	if screen != Screen.PLAY:
 		var row_count := SaveSlots.SLOT_COUNT if screen == Screen.SLOTS else 3
@@ -212,7 +225,7 @@ func _physics_process(delta: float) -> void:
 			menu_message = ""
 		if Input.is_action_just_pressed("interact"):
 			_confirm_menu()
-		queue_redraw()
+		_redraw()
 		return
 	time += delta
 	if not _dialogue_open():
@@ -231,7 +244,23 @@ func _physics_process(delta: float) -> void:
 		_walk(direction, delta)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
+	_update_camera(delta)
+	_redraw()
+
+
+func _redraw() -> void:
 	queue_redraw()
+	overlay.queue_redraw()
+
+
+func _update_camera(delta: float, snap: bool = false) -> void:
+	var subject := ferry if stage == Stage.SAILING else player
+	var half_width := VIEW_SIZE.x / (2.0 * CAMERA_ZOOM)
+	var target := Vector2(
+		clampf(subject.x, WORLD.position.x + half_width, WORLD.end.x - half_width),
+		clampf(subject.y, WORLD.position.y + 180.0 / CAMERA_ZOOM, WORLD.end.y - 196.0 / CAMERA_ZOOM)
+	)
+	camera.position = target if snap else camera.position.lerp(target, 1.0 - exp(-10.0 * delta))
 
 
 func _toggle_pause() -> void:
@@ -260,6 +289,7 @@ func _apply_game_state(state: Dictionary) -> void:
 	time = 0.0
 	walk_phase = 0.0
 	notice_time = 0.0
+	_update_camera(0.0, true)
 
 
 func _refresh_slots() -> void:
@@ -400,7 +430,10 @@ func _can_walk(point: Vector2) -> bool:
 		return false
 	if CAFE_WALLS.grow(5).has_point(point) or COTTAGE.grow(5).has_point(point) or SHOP.grow(5).has_point(point):
 		return false
-	return WEST_LAND.has_point(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_ISLAND.has_point(point) or BEACON_PIER.has_point(point)
+	for house: Rect2 in VILLAGE_HOUSES:
+		if house.grow(5).has_point(point):
+			return false
+	return _on_home_island(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_ISLAND.has_point(point) or BEACON_PIER.has_point(point)
 
 
 func _sail(direction: Vector2, delta: float) -> void:
@@ -612,7 +645,7 @@ func _grow_wheat(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), INK)
+	draw_rect(WORLD.grow(300), INK)
 	draw_rect(WORLD, Color("#315461"))
 	_draw_water()
 	_draw_land(WEST_LAND, true)
@@ -621,6 +654,7 @@ func _draw() -> void:
 	_draw_pier(EAST_PIER)
 	_draw_beacon_island()
 	_draw_cafe()
+	_draw_village()
 	_draw_trees()
 	_draw_home_island()
 	_draw_bakery_landmarks()
@@ -630,10 +664,15 @@ func _draw() -> void:
 	if stage != Stage.SAILING:
 		_draw_person(player)
 	_draw_goal()
+
+
+func _draw_overlay() -> void:
 	if screen == Screen.TITLE:
 		_draw_title()
 		return
 	_draw_hud()
+	if screen == Screen.PLAY and not _dialogue_open():
+		_draw_offscreen_goal()
 	if screen == Screen.CHARACTER:
 		_draw_character_setup()
 		return
@@ -660,7 +699,11 @@ func _draw_water() -> void:
 		if not WORLD.has_point(point):
 			continue
 		var width := 5.0 + float(i % 7) * 3.0
-		draw_rect(Rect2(point, Vector2(width, 2)), Color("#466c74") if i % 3 == 0 else Color("#385e69"))
+		var glint := Color("#547983") if i % 3 == 0 else Color("#3b6271")
+		draw_rect(Rect2(point, Vector2(width, 2)), glint)
+		if i % 5 == 0:
+			draw_rect(Rect2(point + Vector2(4, 4), Vector2(width * 0.6, 2)), Color("#3c6572"))
+			draw_rect(Rect2(point + Vector2(width + 3, 0), Vector2(4, 2)), glint)
 	if velocity.length() > 15.0:
 		for i in range(1, 6):
 			var point := (ferry - heading * float(20 + i * 5)).round()
@@ -668,47 +711,90 @@ func _draw_water() -> void:
 
 
 func _draw_land(area: Rect2, west: bool) -> void:
-	draw_rect(area.grow(8) if west else area.grow_individual(10, 0, 0, 0), Color("#507578"))
-	draw_rect(area.grow(3) if west else area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
-	draw_rect(area, Color("#68784d"))
 	if west:
-		_draw_rocky_shore(area)
-	var path := Rect2(42, 264, 216, 43) if west else Rect2(724, 201, 132, 43)
-	draw_rect(path, Color("#9d906a"))
-	var branch := Rect2(96, 294, 50, 103) if west else Rect2(821, 234, 52, 54)
-	draw_rect(branch, Color("#9d906a"))
-	if west:
-		draw_rect(Rect2(76, 237, 25, 38), Color("#9d906a"))
-		draw_rect(Rect2(180, 196, 23, 74), Color("#9d906a"))
-		draw_rect(Rect2(191, 298, 20, 66), Color("#9d906a"))
+		for y in range(int(area.position.y), int(area.end.y), 3):
+			var shore := _home_shore(y)
+			draw_rect(Rect2(shore.x - 9, y, shore.y - shore.x + 18, 3), Color("#436c75"))
+			draw_rect(Rect2(shore.x - 4, y, shore.y - shore.x + 8, 3), Color("#9b9878"))
+			draw_rect(Rect2(shore.x, y, shore.y - shore.x, 3), Color("#62794d"))
+	else:
+		draw_rect(area.grow_individual(10, 0, 0, 0), Color("#507578"))
+		draw_rect(area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
+		draw_rect(area, Color("#68784d"))
+
 	for i in plants.size():
 		var point := plants[i].round()
-		if area.has_point(point) and not path.has_point(point) and not branch.has_point(point):
-			draw_rect(Rect2(point, Vector2(5 + i % 4, 3)), Color("#78885a") if i % 2 == 0 else Color("#536743"))
+		if (_on_home_island(point) if west else area.has_point(point)):
+			var tuft := Color("#789153") if i % 3 == 0 else Color("#536d47")
+			draw_rect(Rect2(point, Vector2(4 + i % 3, 2)), tuft)
+			draw_rect(Rect2(point + Vector2(2, -2), Vector2(2, 3)), tuft)
+	var main_path := Rect2(46, 271, 212, 26) if west else Rect2(724, 204, 120, 27)
+	var branch := Rect2(104, 290, 35, 70) if west else Rect2(825, 226, 48, 51)
+	_draw_path(main_path)
+	_draw_path(branch)
+	if west:
+		_draw_path(Rect2(79, 238, 22, 45))
+		_draw_path(Rect2(179, 197, 24, 85))
+		_draw_path(Rect2(190, 291, 22, 81))
+		_draw_path(Rect2(70, 352, 121, 20))
+		_draw_path(Rect2(70, 364, 20, 27))
+		_draw_path(Rect2(149, 365, 20, 30))
+		_draw_shore_details()
+	else:
+		_draw_path(Rect2(828, 248, 526, 28))
+		_draw_path(Rect2(1046, 196, 22, 58))
+		_draw_path(Rect2(1188, 213, 22, 45))
+		_draw_path(Rect2(1321, 269, 22, 82))
+		_draw_path(Rect2(1161, 349, 180, 20))
 
 
-func _draw_rocky_shore(area: Rect2) -> void:
-	for x in range(int(area.position.x) + 6, int(area.end.x) - 8, 9):
-		var height := 3 + (x * 3) % 7
-		draw_rect(Rect2(x, area.position.y + 1, 7, height), Color("#9c987f"))
-		draw_rect(Rect2(x + 2, area.end.y - height, 6, height), Color("#858a70"))
-	for y in range(int(area.position.y) + 14, int(area.end.y) - 10, 10):
-		var width := 4 + y % 7
-		draw_rect(Rect2(area.position.x, y, width, 7), Color("#b1a386"))
-		draw_rect(Rect2(area.position.x + width - 2, y + 6, 4, 2), Color("#566747"))
-		if y < 252 or y > 322:
-			draw_rect(Rect2(area.end.x - width, y, width, 7), Color("#8e9479"))
-	for y in range(314, 356, 7):
-		var x := 198 + (y * 11) % 13
-		draw_rect(Rect2(x, y, 4, 2), Color("#c5b181"))
-	for point: Vector2 in [Vector2(37, 236), Vector2(39, 263), Vector2(141, 178), Vector2(224, 220), Vector2(156, 341), Vector2(224, 355), Vector2(167, 386), Vector2(114, 413)]:
-		draw_rect(Rect2(point, Vector2(2, 7)), Color("#45583f"))
-		draw_rect(Rect2(point - Vector2(1, 2), Vector2(4, 3)), Color("#d7a785"))
+func _home_shore(y: float) -> Vector2:
+	var edge := minf(y - WEST_LAND.position.y, WEST_LAND.end.y - y)
+	var corner := maxf(0.0, 39.0 - edge)
+	var step := floorf(y / 6.0)
+	var inlet := 4.0 * sin(step * 0.53) + 3.0 * sin(step * 0.22)
+	var left := WEST_LAND.position.x + corner + roundf(inlet)
+	var right := WEST_LAND.end.x - corner - roundf(inlet) * 0.6
+	if y >= 257 and y <= 310:
+		right = WEST_LAND.end.x
+	return Vector2(left, right)
+
+
+func _on_home_island(point: Vector2) -> bool:
+	if point.y < WEST_LAND.position.y or point.y >= WEST_LAND.end.y:
+		return false
+	var edges := _home_shore(point.y)
+	return point.x >= edges.x and point.x < edges.y
+
+
+func _draw_path(area: Rect2) -> void:
+	draw_rect(area.grow(3), Color("#778050"))
+	draw_rect(area, Color("#9f8d64"))
+	for x in range(int(area.position.x) + 4, int(area.end.x) - 3, 8):
+		for y in range(int(area.position.y) + 3, int(area.end.y) - 2, 7):
+			var fleck := (x * 7 + y * 3) % 13
+			var color := Color("#b6a279") if fleck > 6 else Color("#867b57")
+			draw_rect(Rect2(x + fleck % 3, y, 2 + fleck % 3, 2), color)
+
+
+func _draw_shore_details() -> void:
+	for y in range(124, 434, 11):
+		var edge := _home_shore(y)
+		for x: float in [edge.x - 2.0, edge.y - 5.0]:
+			if x > 230 and y >= 257 and y <= 310:
+				continue
+			draw_rect(Rect2(x, y, 7, 5), Color("#666d62"))
+			draw_rect(Rect2(x + 1, y - 2, 4, 4), Color("#a3a28e"))
+	for point: Vector2 in [Vector2(38, 236), Vector2(47, 258), Vector2(139, 175), Vector2(224, 221), Vector2(155, 338), Vector2(224, 356), Vector2(117, 416)]:
+		for offset in range(0, 11, 5):
+			draw_rect(Rect2(point + Vector2(offset, 0), Vector2(2, 6)), Color("#405b43"))
+			draw_rect(Rect2(point + Vector2(offset - 1, -2), Vector2(4, 3)), Color("#d4b77a") if offset != 5 else Color("#c88770"))
 
 
 func _draw_pier(area: Rect2) -> void:
 	draw_rect(Rect2(area.position + Vector2(0, 5), area.size), Color("#263d40"))
 	draw_rect(area, Color("#a67b58"))
+	draw_rect(Rect2(area.position, Vector2(area.size.x, 3)), Color("#cc9b6d"))
 	for offset in range(2, int(area.size.x), 8):
 		draw_rect(Rect2(area.position + Vector2(offset, 0), Vector2(2, area.size.y)), Color("#745640"))
 	for corner in [area.position + Vector2(5, 1), area.position + Vector2(area.size.x - 10, 1), area.position + Vector2(5, area.size.y - 8), area.end - Vector2(10, 8)]:
@@ -751,12 +837,49 @@ func _draw_cafe() -> void:
 		draw_rect(Rect2(841, 223, 17, 27), GOLD)
 
 
+func _draw_village() -> void:
+	var roofs := [Color("#6b737b"), Color("#966b50"), Color("#727653")]
+	for i in VILLAGE_HOUSES.size():
+		_draw_small_building(VILLAGE_HOUSES[i], roofs[i], "")
+	for x in range(1044, 1265, 12):
+		var pole := Color("#806749")
+		draw_rect(Rect2(x, 304, 3, 13), pole)
+		draw_rect(Rect2(x, 308, 12, 3), Color("#9a815d"))
+	draw_rect(Rect2(982, 235, 3, 15), Color("#6f533e"))
+	draw_string(ThemeDB.fallback_font, Vector2(988, 243), "EASTSHORE VILLAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
+
+
 func _draw_trees() -> void:
-	for point: Vector2 in [Vector2(48, 154), Vector2(92, 185), Vector2(51, 409), Vector2(183, 408), Vector2(224, 434), Vector2(771, 348), Vector2(812, 402), Vector2(930, 391), Vector2(907, 323)]:
-		draw_rect(Rect2(point + Vector2(-3, 6), Vector2(6, 15)), Color("#504337"))
-		draw_rect(Rect2(point + Vector2(-16, -8), Vector2(34, 19)), Color("#364e3c"))
-		draw_rect(Rect2(point + Vector2(-11, -17), Vector2(25, 22)), Color("#496044"))
-		draw_rect(Rect2(point + Vector2(-5, -20), Vector2(13, 8)), Color("#61764f"))
+	for point: Vector2 in [Vector2(62, 160), Vector2(90, 180), Vector2(121, 154), Vector2(57, 402), Vector2(187, 409), Vector2(223, 427), Vector2(760, 345), Vector2(801, 392), Vector2(925, 389), Vector2(908, 323), Vector2(966, 183), Vector2(998, 395), Vector2(1037, 413), Vector2(1092, 384), Vector2(1159, 325), Vector2(1193, 406), Vector2(1234, 397), Vector2(1304, 148), Vector2(1348, 177), Vector2(1400, 391)]:
+		_draw_tree(point)
+
+
+func _draw_tree(point: Vector2) -> void:
+	draw_rect(Rect2(point + Vector2(-13, 9), Vector2(32, 7)), Color("#4c6344"))
+	draw_rect(Rect2(point + Vector2(-4, -2), Vector2(8, 16)), Color("#514737"))
+	draw_rect(Rect2(point + Vector2(-3, 2), Vector2(2, 11)), Color("#8f7052"))
+	var canopy := [
+		"....####....",
+		"...##oo##...",
+		"..##oooo##..",
+		".##oo++oo##.",
+		"###o++++oo##",
+		"##o++oo+++##",
+		"#oo+oooooo##",
+		"##ooooo###..",
+		"..######....",
+	]
+	for y in canopy.size():
+		for x in canopy[y].length():
+			var pixel: String = canopy[y][x]
+			if pixel == ".":
+				continue
+			var color := Color("#2f5141")
+			if pixel == "o":
+				color = Color("#4f754d")
+			elif pixel == "+":
+				color = Color("#6e9156")
+			draw_rect(Rect2(point + Vector2(x * 3 - 18, y * 3 - 23), Vector2(3, 3)), color)
 
 
 func _draw_home_island() -> void:
@@ -807,10 +930,10 @@ func _draw_bakery_landmarks() -> void:
 
 func _draw_shop_menu() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(263, 111, 434, 301), Color("#1c3038"))
-	draw_rect(Rect2(263, 111, 434, 301), GOLD, false, 2)
-	draw_string(font, Vector2(284, 144), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
-	draw_string(font, Vector2(284, 170), "Coins %d    •    Basket bike savings %d / %d" % [coins, coins, BIKE_PRICE], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
+	overlay.draw_rect(Rect2(263, 111, 434, 301), Color("#1c3038"))
+	overlay.draw_rect(Rect2(263, 111, 434, 301), GOLD, false, 2)
+	overlay.draw_string(font, Vector2(284, 144), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
+	overlay.draw_string(font, Vector2(284, 170), "Coins %d    •    Basket bike savings %d / %d" % [coins, coins, BIKE_PRICE], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
 	var items := [
 		"Buy flour  ·  %d coins" % FLOUR_PRICE,
 		"Buy yeast  ·  %d coin" % YEAST_PRICE,
@@ -821,17 +944,22 @@ func _draw_shop_menu() -> void:
 	for i in items.size():
 		var y := 204 + i * 31
 		if i == shop_selection:
-			draw_rect(Rect2(278, y - 18, 404, 25), Color("#3d5757"))
-		draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
+			overlay.draw_rect(Rect2(278, y - 18, 404, 25), Color("#3d5757"))
+		overlay.draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
 	var guide := "Up / Down to choose   •   Interact to confirm"
 	if notice_time > 0.0:
 		guide = notice
-	draw_string(font, Vector2(284, 385), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	overlay.draw_string(font, Vector2(284, 385), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 
 
 func _draw_small_building(bounds: Rect2, roof: Color, label: String) -> void:
 	draw_rect(bounds.grow(3), Color("#485743"))
 	draw_rect(bounds, Color("#c6b38c"))
+	draw_rect(Rect2(bounds.position.x, bounds.end.y - 8, bounds.size.x, 8), Color("#8d846b"))
+	for row in range(3):
+		var y := bounds.end.y - 6 - row * 5
+		for x in range(int(bounds.position.x) + 3 + row % 2 * 3, int(bounds.end.x) - 6, 11):
+			draw_rect(Rect2(x, y, 7, 2), Color("#aa987b"))
 	draw_rect(Rect2(bounds.position - Vector2(3, 1), Vector2(bounds.size.x + 6, 24)), roof.darkened(0.23))
 	for row in range(4):
 		var inset := (3 - row) * 4
@@ -841,7 +969,10 @@ func _draw_small_building(bounds: Rect2, roof: Color, label: String) -> void:
 			draw_rect(Rect2(x, y + 4, 6, 2), roof.darkened(0.17))
 	draw_rect(Rect2(bounds.position.x - 3, bounds.position.y + 17, bounds.size.x + 6, 5), roof.darkened(0.29))
 	draw_rect(Rect2(bounds.get_center().x - 7, bounds.end.y - 18, 14, 18), Color("#624538"))
-	draw_rect(Rect2(bounds.end.x - 17, bounds.end.y - 22, 11, 10), Color("#536970"))
+	draw_rect(Rect2(bounds.end.x - 18, bounds.end.y - 23, 13, 13), Color("#5e5044"))
+	draw_rect(Rect2(bounds.end.x - 16, bounds.end.y - 21, 9, 9), Color("#628389"))
+	draw_rect(Rect2(bounds.end.x - 13, bounds.end.y - 21, 2, 9), Color("#c2a881"))
+	draw_rect(Rect2(bounds.end.x - 16, bounds.end.y - 17, 9, 2), Color("#c2a881"))
 	draw_string(ThemeDB.fallback_font, bounds.position + Vector2(6, 36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
 
 
@@ -863,24 +994,24 @@ func _draw_person(at: Vector2) -> void:
 		_draw_crate(at.round() + Vector2(8, -3))
 
 
-func _draw_avatar(point: Vector2, facing: Vector2, stride: float) -> void:
+func _draw_avatar(point: Vector2, facing: Vector2, stride: float, target: Node2D = self) -> void:
 	var hair := Color("#654139") if hair_color == 0 else Color("#e0b96a")
 	var shoes := Color("#f4f1e5") if footwear == 0 else Color("#5e493d")
 	var trousers: Color = TROUSER_COLORS[trouser_color]
-	draw_rect(Rect2(point + Vector2(-7, 4), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
-	draw_rect(Rect2(point + Vector2(-5, stride - 1), Vector2(4, 7)), trousers)
-	draw_rect(Rect2(point + Vector2(1, -stride - 1), Vector2(4, 7)), trousers)
-	draw_rect(Rect2(point + Vector2(-5, stride + 4), Vector2(4, 3)), shoes)
-	draw_rect(Rect2(point + Vector2(1, -stride + 4), Vector2(4, 3)), shoes)
-	draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 10)), TOP_COLORS[top_color])
+	target.draw_rect(Rect2(point + Vector2(-7, 4), Vector2(14, 5)), Color(0.12, 0.17, 0.13, 0.32))
+	target.draw_rect(Rect2(point + Vector2(-5, stride - 1), Vector2(4, 7)), trousers)
+	target.draw_rect(Rect2(point + Vector2(1, -stride - 1), Vector2(4, 7)), trousers)
+	target.draw_rect(Rect2(point + Vector2(-5, stride + 4), Vector2(4, 3)), shoes)
+	target.draw_rect(Rect2(point + Vector2(1, -stride + 4), Vector2(4, 3)), shoes)
+	target.draw_rect(Rect2(point + Vector2(-6, -9), Vector2(12, 10)), TOP_COLORS[top_color])
 	if character_style == 0:
-		draw_rect(Rect2(point + Vector2(-6, -16), Vector2(12, 11)), hair)
-	draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
-	draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), hair)
+		target.draw_rect(Rect2(point + Vector2(-6, -16), Vector2(12, 11)), hair)
+	target.draw_rect(Rect2(point + Vector2(-4, -16), Vector2(8, 8)), Color("#e7b78b"))
+	target.draw_rect(Rect2(point + Vector2(-5, -18), Vector2(10, 5)), hair)
 	if facing.y < -0.6:
-		draw_rect(Rect2(point + Vector2(-4, -14), Vector2(8, 5)), hair)
+		target.draw_rect(Rect2(point + Vector2(-4, -14), Vector2(8, 5)), hair)
 	else:
-		draw_rect(Rect2(point + Vector2(1 if facing.x >= 0 else -3, -12), Vector2(2, 2)), INK)
+		target.draw_rect(Rect2(point + Vector2(1 if facing.x >= 0 else -3, -12), Vector2(2, 2)), INK)
 
 
 func _draw_crate(at: Vector2) -> void:
@@ -889,34 +1020,58 @@ func _draw_crate(at: Vector2) -> void:
 	draw_rect(Rect2(at - Vector2(2, 4), Vector2(3, 8)), Color("#f2cc94"))
 
 
-func _draw_goal() -> void:
-	var at := Vector2.ZERO
+func _goal_position() -> Vector2:
 	match stage:
 		Stage.WALK_TO_PIER:
-			at = FLOUR
+			return FLOUR
 		Stage.READY_TO_BOARD:
-			at = Vector2(316, 289)
+			return Vector2(316, 289)
 		Stage.SAILING:
-			var berth_color := IVORY if _dock_ready() else GOLD
-			if cafe_open:
-				for berth: Vector2 in BERTHS:
-					if berth != docked_berth and berth != _destination():
-						draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
-			draw_arc(_destination(), 29.0, 0, TAU, 26, berth_color, 2.0, true)
-			at = _destination()
+			return _destination()
 		Stage.WALK_TO_CAFE:
-			at = CAFE_DOOR
+			return CAFE_DOOR
 		Stage.EXPLORE:
-			if docked_berth != BEACON_BERTH or beacon_lit:
-				return
-			at = BEACON_DOOR
-		_:
-			return
+			if docked_berth == BEACON_BERTH and not beacon_lit:
+				return BEACON_DOOR
+	return Vector2.INF
+
+
+func _draw_goal() -> void:
+	var at := _goal_position()
+	if not at.is_finite():
+		return
+	if stage == Stage.SAILING:
+		if cafe_open:
+			for berth: Vector2 in BERTHS:
+				if berth != docked_berth and berth != at:
+					draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
+		draw_arc(at, 29.0, 0, TAU, 26, IVORY if _dock_ready() else GOLD, 2.0, true)
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
 
 
+func _draw_offscreen_goal() -> void:
+	var goal := _goal_position()
+	if not goal.is_finite():
+		return
+	var point := (goal - camera.position) * CAMERA_ZOOM + VIEW_SIZE * 0.5
+	var edge := Rect2(28, 115, 904, 325)
+	if edge.has_point(point):
+		return
+	var marker := point.clamp(edge.position, edge.end)
+	var forward := marker.direction_to(point)
+	var side := forward.orthogonal()
+	overlay.draw_circle(marker, 13.0, INK)
+	overlay.draw_colored_polygon(PackedVector2Array([
+		marker + forward * 8.0,
+		marker - forward * 5.0 + side * 5.0,
+		marker - forward * 5.0 - side * 5.0
+	]), GOLD)
+
+
 func _draw_hud() -> void:
+	overlay.draw_rect(Rect2(0, 0, 960, 90), INK)
+	overlay.draw_rect(Rect2(0, 466, 960, 74), INK)
 	var objective := ""
 	var detail := input_hint
 	var controller := input_hint.begins_with("Stick")
@@ -955,7 +1110,7 @@ func _draw_hud() -> void:
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				detail = "%s   Light the beacon" % interact
 	if notice_time > 0.0:
-		draw_string(ThemeDB.fallback_font, Vector2(531, 509), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
+		overlay.draw_string(ThemeDB.fallback_font, Vector2(531, 509), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
 	var home_action := _home_action()
 	if not home_action.is_empty():
 		if home_action.begins_with("No ") or home_action.begins_with("The burner") or home_action.begins_with("Oven") or home_action.begins_with("Mill") or home_action.begins_with("Wheat") or home_action.begins_with("Get "):
@@ -964,71 +1119,71 @@ func _draw_hud() -> void:
 			detail = "%s   %s" % [interact, home_action]
 	var font := ThemeDB.fallback_font
 	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
-	draw_string(font, Vector2(680, 32), "WOOD %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
-	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
-	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
-	draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
-	draw_string(font, Vector2(258, 31), "Coins %d  •  Flour %d  •  Yeast %d  •  Seeds %d  •  Wheat %d  •  Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
+	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	overlay.draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
+	overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
+	overlay.draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
+	overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 	if stage == Stage.SAILING:
-		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+		overlay.draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 
 
 func _draw_title() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.54))
-	draw_rect(Rect2(178, 137, 604, 269), Color("#1b3038"))
-	draw_rect(Rect2(178, 137, 604, 269), Color("#c59160"), false, 2)
-	draw_string(font, Vector2(178, 208), "Last Stop,", HORIZONTAL_ALIGNMENT_CENTER, 604, 41, IVORY)
-	draw_string(font, Vector2(178, 270), "Loughside", HORIZONTAL_ALIGNMENT_CENTER, 604, 57, IVORY)
-	draw_line(Vector2(396, 298), Vector2(564, 298), GOLD, 2)
+	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.54))
+	overlay.draw_rect(Rect2(178, 137, 604, 269), Color("#1b3038"))
+	overlay.draw_rect(Rect2(178, 137, 604, 269), Color("#c59160"), false, 2)
+	overlay.draw_string(font, Vector2(178, 208), "Last Stop,", HORIZONTAL_ALIGNMENT_CENTER, 604, 41, IVORY)
+	overlay.draw_string(font, Vector2(178, 270), "Loughside", HORIZONTAL_ALIGNMENT_CENTER, 604, 57, IVORY)
+	overlay.draw_line(Vector2(396, 298), Vector2(564, 298), GOLD, 2)
 	var button := "A" if input_hint.begins_with("Stick") else "E / Space"
-	draw_string(font, Vector2(178, 347), "Press %s to begin" % button, HORIZONTAL_ALIGNMENT_CENTER, 604, 20, GOLD)
-	draw_string(font, Vector2(0, 503), "Developed by Modern Software", HORIZONTAL_ALIGNMENT_CENTER, 960, 18, IVORY)
+	overlay.draw_string(font, Vector2(178, 347), "Press %s to begin" % button, HORIZONTAL_ALIGNMENT_CENTER, 604, 20, GOLD)
+	overlay.draw_string(font, Vector2(0, 503), "Developed by Modern Software", HORIZONTAL_ALIGNMENT_CENTER, 960, 18, IVORY)
 
 
 func _draw_game_menu() -> void:
 	var font := ThemeDB.fallback_font
 	var slot_screen := screen == Screen.SLOTS
 	var box := Rect2(234, 102, 492, 336)
-	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.68))
-	draw_rect(box, Color("#1c3038"))
-	draw_rect(box, GOLD, false, 2)
+	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.68))
+	overlay.draw_rect(box, Color("#1c3038"))
+	overlay.draw_rect(box, GOLD, false, 2)
 	var title := "LAST STOP, LOUGHSIDE" if slot_screen else "PAUSED  /  SLOT %d" % (active_slot + 1)
-	draw_string(font, Vector2(256, 140), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	overlay.draw_string(font, Vector2(256, 140), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
 	var rows: Array[String] = ["Resume", "Save game", "Save & return to slots"]
 	if slot_screen:
 		rows = slot_labels
 	for i in rows.size():
 		var y := 183 + i * 47
 		if i == menu_row:
-			draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
+			overlay.draw_rect(Rect2(251, y - 20, 458, 34), Color("#3d5757"))
 		var label := "Slot %d   /   %s" % [i + 1, rows[i]] if slot_screen else rows[i]
-		draw_string(font, Vector2(267, y + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
+		overlay.draw_string(font, Vector2(267, y + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
 	if not menu_message.is_empty():
-		draw_string(font, Vector2(256, 384), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		overlay.draw_string(font, Vector2(256, 384), menu_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var control := "D-pad and A" if input_hint.begins_with("Stick") else "Up / Down and E or Space"
-	draw_string(font, Vector2(256, 411), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	overlay.draw_string(font, Vector2(256, 411), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
 func _draw_character_setup() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.72))
-	draw_rect(Rect2(202, 79, 556, 388), Color("#1c3038"))
-	draw_rect(Rect2(202, 79, 556, 388), GOLD, false, 2)
-	draw_string(font, Vector2(223, 121), "CREATE YOUR CHARACTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	overlay.draw_rect(Rect2(0, 0, 960, 540), Color(0.04, 0.08, 0.10, 0.72))
+	overlay.draw_rect(Rect2(202, 79, 556, 388), Color("#1c3038"))
+	overlay.draw_rect(Rect2(202, 79, 556, 388), GOLD, false, 2)
+	overlay.draw_string(font, Vector2(223, 121), "CREATE YOUR CHARACTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
 	var selections := [character_style, hair_color, top_color, trouser_color, footwear]
 	for i in CHARACTER_FIELDS.size():
 		var y := 169 + i * 36
 		if i == menu_row:
-			draw_rect(Rect2(216, y - 23, 333, 32), Color("#3d5757"))
-		draw_string(font, Vector2(225, y), CHARACTER_FIELDS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
+			overlay.draw_rect(Rect2(216, y - 23, 333, 32), Color("#3d5757"))
+		overlay.draw_string(font, Vector2(225, y), CHARACTER_FIELDS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
 		if i > 0 and i <= selections.size():
 			var choice: String = CHARACTER_OPTIONS[i - 1][selections[i - 1]]
-			draw_string(font, Vector2(351, y), choice, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
-	draw_rect(Rect2(556, 145, 185, 233), Color("#2a4148"))
-	draw_set_transform(Vector2(647, 300), 0.0, Vector2(6, 6))
-	_draw_avatar(Vector2.ZERO, Vector2.DOWN, 0.0)
-	draw_set_transform(Vector2.ZERO)
+			overlay.draw_string(font, Vector2(351, y), choice, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+	overlay.draw_rect(Rect2(556, 145, 185, 233), Color("#2a4148"))
+	overlay.draw_set_transform(Vector2(647, 300), 0.0, Vector2(6, 6))
+	_draw_avatar(Vector2.ZERO, Vector2.DOWN, 0.0, overlay)
+	overlay.draw_set_transform(Vector2.ZERO)
 	var hint := "↑ / ↓ Choose a row   •   ← / → Change   •   E Confirm   •   Esc Back"
 	if input_hint.begins_with("Stick"):
 		hint = "D-pad to choose and change   •   A Confirm   •   Start Back"
@@ -1036,16 +1191,16 @@ func _draw_character_setup() -> void:
 		hint = "Type your name, then press Enter"
 	if not menu_message.is_empty():
 		hint = menu_message
-	draw_string(font, Vector2(222, 440), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	overlay.draw_string(font, Vector2(222, 440), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 
 
 func _draw_story(title: String, line: String) -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(WORLD, Color(0.04, 0.08, 0.10, 0.24))
-	draw_rect(Rect2(28, 393, 904, 123), Color("#1c3038"))
-	draw_rect(Rect2(28, 393, 904, 123), GOLD, false, 2)
-	draw_string(font, Vector2(49, 422), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-	draw_string(font, Vector2(49, 457), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
+	overlay.draw_rect(WORLD, Color(0.04, 0.08, 0.10, 0.24))
+	overlay.draw_rect(Rect2(28, 393, 904, 123), Color("#1c3038"))
+	overlay.draw_rect(Rect2(28, 393, 904, 123), GOLD, false, 2)
+	overlay.draw_string(font, Vector2(49, 422), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	overlay.draw_string(font, Vector2(49, 457), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
 	var control := "A" if input_hint.begins_with("Stick") else "E / Space"
 	var action := " to continue"
-	draw_string(font, Vector2(49, 490), control + action, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
+	overlay.draw_string(font, Vector2(49, 490), control + action, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)

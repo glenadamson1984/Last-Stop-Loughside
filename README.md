@@ -23,3 +23,5 @@ Buy flour and yeast from Niall, use the cottage oven, then sell a loaf back at t
 Press E or Space on the title screen, then choose one of four local slots. Press Esc (controller Start) to pause at any time, including on the ferry. Use Save game to save in place or Save & return to slots to switch games. The game only records progress when you save from the menu. Each slot keeps its own progress, location, inventory and timers.
 
 New games open the character creator. Choose a name (Glenn by default), Girl or Boy, Brunette or Blond hair, any of three top and trouser colours, and white trainers or boots. Select the Name row and press E to type, then Enter to finish. Existing slots keep their progress and use Glenn with the default appearance until a new character is created in an empty slot.
+
+The camera follows you across the lough on foot or by ferry. Follow the road east past Maeve's café to explore Eastshore Village.
