@@ -16,3 +16,5 @@ Follow the objective across the top and the interaction prompts at the bottom. T
 Advance the opening with the interact button. After the flour delivery, sail to either of the other marked berths. Dock at Beacon Island, walk up the pier and interact at the tower to relight its lantern.
 
 On Home Island, interact at the woodlot to split nearby logs, then at the cottage door to feed the wood burner. Each log adds 90 seconds of warmth. Talk to Niall at the island shop for a clue about the old landing.
+
+Buy flour and yeast from Niall, use the cottage oven, then sell a loaf back at the shop. Ingredients cost 4 coins and a loaf sells for 7. For home-grown flour, buy seed, sow it in the wheat plot, water twice as prompted, harvest, then grind the wheat at the mill. Water is included in the garden and baking interactions. The shop tracks savings toward the 24-coin basket bike.

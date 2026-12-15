@@ -1,6 +1,7 @@
 extends Node2D
 
-enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE, SHOP_SCENE }
+enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE, SHOP_SCENE, SHOP_MENU }
+enum Crop { EMPTY, NEEDS_WATER, SPROUTING, NEEDS_SECOND_WATER, RIPENING, RIPE }
 
 const WORLD := Rect2(0, 90, 960, 376)
 const WEST_LAND := Rect2(23, 108, 235, 341)
@@ -19,6 +20,15 @@ const COTTAGE := Rect2(47, 194, 87, 48)
 const COTTAGE_DOOR := Vector2(89, 252)
 const SHOP := Rect2(151, 143, 90, 54)
 const SHOP_DOOR := Vector2(190, 207)
+const OVEN := Vector2(146, 231)
+const WHEAT_PLOT := Vector2(78, 411)
+const QUERN := Vector2(159, 415)
+const FLOUR_PRICE := 3
+const YEAST_PRICE := 1
+const SEED_PRICE := 2
+const LOAF_PRICE := 7
+const BIKE_PRICE := 24
+const GROW_SECONDS := 10.0
 const WOODPILE := Vector2(201, 373)
 const BURN_DURATION := 90.0
 const FLOUR := Vector2(281, 281)
@@ -48,6 +58,18 @@ const SHOP_LINES := [
 	"He used to fish by the old landing. Strange he never marked it on the ferry chart."
 ]
 
+var coins := 8
+var flour_bags := 0
+var yeast := 0
+var seeds := 0
+var wheat := 0
+var loaves := 0
+var crop := Crop.EMPTY
+var growth_time := 0.0
+var shop_selection := 0
+var met_niall := false
+var notice := ""
+var notice_time := 0.0
 var wood := 0
 var wood_remaining := 4
 var burn_time := 0.0
@@ -121,6 +143,13 @@ func _physics_process(delta: float) -> void:
 	time += delta
 	if not _dialogue_open():
 		burn_time = maxf(0.0, burn_time - delta)
+		_grow_wheat(delta)
+	notice_time = maxf(0.0, notice_time - delta)
+	if stage == Stage.SHOP_MENU:
+		if Input.is_action_just_pressed("move_up"):
+			shop_selection = wrapi(shop_selection - 1, 0, 5)
+		if Input.is_action_just_pressed("move_down"):
+			shop_selection = wrapi(shop_selection + 1, 0, 5)
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if stage == Stage.SAILING:
 		_sail(direction, delta)
@@ -134,6 +163,16 @@ func _physics_process(delta: float) -> void:
 		wood = 0
 		wood_remaining = 4
 		burn_time = 0.0
+		coins = 8
+		flour_bags = 0
+		yeast = 0
+		seeds = 0
+		wheat = 0
+		loaves = 0
+		crop = Crop.EMPTY
+		growth_time = 0.0
+		met_niall = false
+		notice_time = 0.0
 		beacon_lit = false
 		docked_berth = WEST_BERTH
 		dialogue_line = 0
@@ -190,7 +229,7 @@ func _can_sail(point: Vector2) -> bool:
 
 
 func _dialogue_open() -> bool:
-	return stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE
+	return stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE or stage == Stage.SHOP_MENU
 
 
 func _destination() -> Vector2:
@@ -217,18 +256,45 @@ func _dock_ready() -> bool:
 func _home_action() -> String:
 	if stage != Stage.WALK_TO_PIER and stage != Stage.READY_TO_BOARD and stage != Stage.EXPLORE:
 		return ""
+	if player.distance_to(OVEN) <= 19.0:
+		return "Bake one loaf" if flour_bags > 0 and yeast > 0 else "Oven recipe: 1 flour + 1 yeast"
+	if player.distance_to(QUERN) <= 19.0:
+		return "Grind wheat into flour" if wheat > 0 else "Mill: bring harvested wheat"
+	if player.distance_to(WHEAT_PLOT) <= 22.0:
+		match crop:
+			Crop.EMPTY:
+				return "Sow wheat" if seeds > 0 else "Get wheat seed at the shop"
+			Crop.NEEDS_WATER, Crop.NEEDS_SECOND_WATER:
+				return "Water the wheat"
+			Crop.RIPE:
+				return "Harvest wheat"
+			_:
+				return "Wheat growing (%ds)" % ceili(growth_time)
 	if player.distance_to(WOODPILE) <= 23.0:
 		return "Split a log" if wood_remaining > 0 else "No logs left in the woodlot"
 	if player.distance_to(COTTAGE_DOOR) <= 23.0:
 		return "Feed the wood burner" if wood > 0 else "The burner needs split wood"
 	if player.distance_to(SHOP_DOOR) <= 23.0:
-		return "Talk to the shopkeeper"
+		return "Trade with Niall"
 	return ""
 
 
 func _interact() -> void:
 	if not _home_action().is_empty():
-		if player.distance_to(WOODPILE) <= 23.0 and wood_remaining > 0:
+		if player.distance_to(OVEN) <= 19.0:
+			if flour_bags > 0 and yeast > 0:
+				flour_bags -= 1
+				yeast -= 1
+				loaves += 1
+				_show_notice("Baked one loaf")
+		elif player.distance_to(QUERN) <= 19.0:
+			if wheat > 0:
+				wheat -= 1
+				flour_bags += 1
+				_show_notice("Ground one bag of flour")
+		elif player.distance_to(WHEAT_PLOT) <= 22.0:
+			_tend_wheat()
+		elif player.distance_to(WOODPILE) <= 23.0 and wood_remaining > 0:
 			wood_remaining -= 1
 			wood += 1
 		elif player.distance_to(COTTAGE_DOOR) <= 23.0 and wood > 0:
@@ -236,7 +302,9 @@ func _interact() -> void:
 			burn_time += BURN_DURATION
 		elif player.distance_to(SHOP_DOOR) <= 23.0:
 			return_stage = stage
-			stage = Stage.SHOP_SCENE
+			shop_selection = 0
+			notice_time = 0.0
+			stage = Stage.SHOP_MENU if met_niall else Stage.SHOP_SCENE
 			dialogue_line = 0
 		return
 	match stage:
@@ -277,7 +345,73 @@ func _interact() -> void:
 		Stage.SHOP_SCENE:
 			dialogue_line += 1
 			if dialogue_line == SHOP_LINES.size():
-				stage = return_stage
+				met_niall = true
+				stage = Stage.SHOP_MENU
+		Stage.SHOP_MENU:
+			_trade()
+
+
+func _show_notice(message: String) -> void:
+	notice = message
+	notice_time = 3.0
+
+
+func _trade() -> void:
+	match shop_selection:
+		0:
+			if _pay(FLOUR_PRICE):
+				flour_bags += 1
+		1:
+			if _pay(YEAST_PRICE):
+				yeast += 1
+		2:
+			if _pay(SEED_PRICE):
+				seeds += 1
+		3:
+			if loaves > 0:
+				loaves -= 1
+				coins += LOAF_PRICE
+				_show_notice("Loaf sold for %d coins" % LOAF_PRICE)
+			else:
+				_show_notice("Bring a baked loaf to sell")
+		4:
+			notice_time = 0.0
+			stage = return_stage
+
+
+func _pay(price: int) -> bool:
+	if coins < price:
+		_show_notice("You need %d more coins" % (price - coins))
+		return false
+	coins -= price
+	_show_notice("Bought for %d coins" % price)
+	return true
+
+
+func _tend_wheat() -> void:
+	match crop:
+		Crop.EMPTY:
+			if seeds > 0:
+				seeds -= 1
+				crop = Crop.NEEDS_WATER
+		Crop.NEEDS_WATER:
+			crop = Crop.SPROUTING
+			growth_time = GROW_SECONDS
+		Crop.NEEDS_SECOND_WATER:
+			crop = Crop.RIPENING
+			growth_time = GROW_SECONDS
+		Crop.RIPE:
+			crop = Crop.EMPTY
+			wheat += 1
+			_show_notice("Harvested wheat for one bag of flour")
+
+
+func _grow_wheat(delta: float) -> void:
+	if crop != Crop.SPROUTING and crop != Crop.RIPENING:
+		return
+	growth_time = maxf(0.0, growth_time - delta)
+	if growth_time == 0.0:
+		crop = Crop.NEEDS_SECOND_WATER if crop == Crop.SPROUTING else Crop.RIPE
 
 
 func _draw() -> void:
@@ -292,6 +426,7 @@ func _draw() -> void:
 	_draw_cafe()
 	_draw_trees()
 	_draw_home_island()
+	_draw_bakery_landmarks()
 	_draw_ferry()
 	if stage == Stage.WALK_TO_PIER:
 		_draw_crate(FLOUR)
@@ -308,6 +443,8 @@ func _draw() -> void:
 			_draw_story("THE FERRY LOG  /  BEACON ISLAND", BEACON_LINES[0])
 		Stage.SHOP_SCENE:
 			_draw_story("NIALL  /  ISLAND SHOP", SHOP_LINES[dialogue_line])
+		Stage.SHOP_MENU:
+			_draw_shop_menu()
 
 
 func _draw_water() -> void:
@@ -433,6 +570,59 @@ func _draw_home_island() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(38, 127), "HOME ISLAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, IVORY)
 
 
+func _draw_bakery_landmarks() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(126, 214, 31, 22), Color("#74675b"))
+	draw_rect(Rect2(130, 211, 23, 4), Color("#a0816e"))
+	draw_rect(Rect2(133, 219, 16, 11), Color("#37363a"))
+	draw_rect(Rect2(136, 225, 10, 3), Color("#d79c60"))
+	draw_string(font, Vector2(123, 252), "OVEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
+	draw_rect(Rect2(49, 389, 57, 18), Color("#725344"))
+	for row in range(2):
+		draw_rect(Rect2(51, 391 + row * 8, 53, 2), Color("#997358"))
+		if crop != Crop.EMPTY:
+			for x in range(54, 103, 9):
+				var stalk := 3 if crop <= Crop.SPROUTING else 6
+				var stalk_color := GOLD if crop == Crop.RIPE else Color("#97a65b")
+				draw_rect(Rect2(x, 396 + row * 8 - stalk, 2, stalk), stalk_color)
+				draw_rect(Rect2(x - 2, 396 + row * 8 - stalk, 5, 2), stalk_color)
+	draw_string(font, Vector2(47, 435), "WHEAT PLOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
+	draw_rect(Rect2(147, 401, 23, 12), Color("#685747"))
+	draw_circle(Vector2(158, 401), 10, Color("#9e9a8a"))
+	draw_circle(Vector2(158, 401), 7, Color("#c6c0a9"))
+	draw_rect(Rect2(157, 393, 3, 9), Color("#785942"))
+	draw_string(font, Vector2(142, 438), "MILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
+	var bike := Color("#463b39")
+	draw_arc(Vector2(222, 207), 5.0, 0, TAU, 12, bike, 2)
+	draw_arc(Vector2(240, 207), 5.0, 0, TAU, 12, bike, 2)
+	draw_polyline(PackedVector2Array([Vector2(222, 207), Vector2(230, 197), Vector2(235, 207), Vector2(222, 207), Vector2(240, 207), Vector2(237, 195)]), Color("#ac7956"), 2)
+	draw_rect(Rect2(235, 195, 8, 4), Color("#d3a574"))
+
+
+func _draw_shop_menu() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(Rect2(263, 111, 434, 301), Color("#1c3038"))
+	draw_rect(Rect2(263, 111, 434, 301), GOLD, false, 2)
+	draw_string(font, Vector2(284, 144), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
+	draw_string(font, Vector2(284, 170), "Coins %d    •    Basket bike savings %d / %d" % [coins, coins, BIKE_PRICE], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
+	var items := [
+		"Buy flour  ·  %d coins" % FLOUR_PRICE,
+		"Buy yeast  ·  %d coin" % YEAST_PRICE,
+		"Buy wheat seed  ·  %d coins" % SEED_PRICE,
+		"Sell a loaf  ·  +%d coins" % LOAF_PRICE,
+		"Leave shop"
+	]
+	for i in items.size():
+		var y := 204 + i * 31
+		if i == shop_selection:
+			draw_rect(Rect2(278, y - 18, 404, 25), Color("#3d5757"))
+		draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
+	var guide := "Up / Down to choose   •   Interact to confirm"
+	if notice_time > 0.0:
+		guide = notice
+	draw_string(font, Vector2(284, 385), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+
+
 func _draw_small_building(bounds: Rect2, roof: Color, label: String) -> void:
 	draw_rect(bounds.grow(3), Color("#485743"))
 	draw_rect(bounds, Color("#c6b38c"))
@@ -547,9 +737,11 @@ func _draw_hud() -> void:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				detail = "%s   Light the beacon" % interact
+	if notice_time > 0.0:
+		draw_string(ThemeDB.fallback_font, Vector2(531, 509), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
 	var home_action := _home_action()
 	if not home_action.is_empty():
-		if home_action.begins_with("No ") or home_action.begins_with("The burner"):
+		if home_action.begins_with("No ") or home_action.begins_with("The burner") or home_action.begins_with("Oven") or home_action.begins_with("Mill") or home_action.begins_with("Wheat") or home_action.begins_with("Get "):
 			detail = home_action
 		else:
 			detail = "%s   %s" % [interact, home_action]
@@ -559,6 +751,7 @@ func _draw_hud() -> void:
 	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
 	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
 	draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
+	draw_string(font, Vector2(258, 31), "Coins %d  •  Flour %d  •  Yeast %d  •  Seeds %d  •  Wheat %d  •  Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 	if stage == Stage.SAILING:
 		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 
