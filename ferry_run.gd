@@ -1,6 +1,6 @@
 extends Node2D
 
-enum Stage { WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, COMPLETE }
+enum Stage { WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE }
 
 const WORLD := Rect2(0, 90, 960, 376)
 const WEST_LAND := Rect2(0, 90, 258, 376)
@@ -17,6 +17,14 @@ const IVORY := Color("#fff0cd")
 const GOLD := Color("#f5bb70")
 const INK := Color("#16282f")
 
+const CAFE_LINES := [
+	"That's the flour! I'd just about given up on opening today.",
+	"Come back whenever you're passing. There'll be fresh bread waiting."
+]
+
+var cafe_open := false
+var sailing_east := true
+var dialogue_line := 0
 var stage := Stage.WALK_TO_PIER
 var player := START
 var ferry := WEST_BERTH
@@ -83,12 +91,14 @@ func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if stage == Stage.SAILING:
 		_sail(direction, delta)
-	elif stage != Stage.COMPLETE:
+	elif stage != Stage.CAFE_CUTSCENE:
 		_walk(direction, delta)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
-	if stage == Stage.COMPLETE and Input.is_action_just_pressed("restart"):
+	if cafe_open and stage != Stage.CAFE_CUTSCENE and Input.is_action_just_pressed("restart"):
 		stage = Stage.WALK_TO_PIER
+		cafe_open = false
+		sailing_east = true
 		player = START
 		ferry = WEST_BERTH
 		velocity = Vector2.ZERO
@@ -139,8 +149,16 @@ func _can_sail(point: Vector2) -> bool:
 	return Rect2(278, 113, 426, 333).has_point(point) and not WEST_PIER.grow(15).has_point(point) and not EAST_PIER.grow(15).has_point(point)
 
 
+func _destination() -> Vector2:
+	return EAST_BERTH if sailing_east else WEST_BERTH
+
+
+func _boarding_point() -> Vector2:
+	return Vector2(672, 221) if ferry == EAST_BERTH else Vector2(316, 289)
+
+
 func _dock_ready() -> bool:
-	return ferry.distance_to(EAST_BERTH) <= 31.0 and velocity.length() <= 42.0
+	return ferry.distance_to(_destination()) <= 31.0 and velocity.length() <= 42.0
 
 
 func _interact() -> void:
@@ -153,14 +171,24 @@ func _interact() -> void:
 				stage = Stage.SAILING
 		Stage.SAILING:
 			if _dock_ready():
-				ferry = EAST_BERTH
-				heading = Vector2.LEFT
+				ferry = _destination()
+				heading = Vector2.LEFT if sailing_east else Vector2.RIGHT
 				velocity = Vector2.ZERO
-				player = Vector2(672, 221)
-				stage = Stage.WALK_TO_CAFE
+				player = _boarding_point()
+				sailing_east = not sailing_east
+				stage = Stage.EXPLORE if cafe_open else Stage.WALK_TO_CAFE
 		Stage.WALK_TO_CAFE:
 			if player.distance_to(CAFE_DOOR) <= 29.0:
-				stage = Stage.COMPLETE
+				cafe_open = true
+				dialogue_line = 0
+				stage = Stage.CAFE_CUTSCENE
+		Stage.CAFE_CUTSCENE:
+			dialogue_line += 1
+			if dialogue_line == CAFE_LINES.size():
+				stage = Stage.EXPLORE
+		Stage.EXPLORE:
+			if player.distance_to(_boarding_point()) <= 28.0:
+				stage = Stage.SAILING
 
 
 func _draw() -> void:
@@ -180,6 +208,8 @@ func _draw() -> void:
 		_draw_person(player)
 	_draw_goal()
 	_draw_hud()
+	if stage == Stage.CAFE_CUTSCENE:
+		_draw_cutscene()
 
 
 func _draw_water() -> void:
@@ -225,13 +255,13 @@ func _draw_cafe() -> void:
 		draw_rect(Rect2(778, offset, 144, 2), Color("#8d5150"))
 	draw_rect(Rect2(782, 195, 136, 8), Color("#55343a"))
 	draw_rect(Rect2(835, 220, 29, 31), Color("#624538"))
-	var lamp := GOLD if stage == Stage.COMPLETE else Color("#344952")
+	var lamp := GOLD if cafe_open else Color("#344952")
 	for x in [802, 875]:
 		draw_rect(Rect2(x - 3, 213, 27, 25), Color("#624538"))
 		draw_rect(Rect2(x, 216, 21, 19), lamp)
 		draw_rect(Rect2(x + 9, 216, 3, 19), Color("#624538"))
 		draw_rect(Rect2(x, 224, 21, 2), Color("#624538"))
-	if stage == Stage.COMPLETE:
+	if cafe_open:
 		draw_circle(Vector2(850, 258), 22, Color(0.98, 0.72, 0.39, 0.16))
 		draw_rect(Rect2(841, 223, 17, 27), GOLD)
 
@@ -251,7 +281,7 @@ func _draw_ferry() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(-21, -8), Vector2(15, -8), Vector2(23, 0), Vector2(15, 8), Vector2(-21, 8)]), Color("#bf785b"))
 	draw_rect(Rect2(-17, -6, 18, 12), Color("#dfbc87"))
 	draw_rect(Rect2(-15, -5, 8, 10), Color("#526d72"))
-	if stage == Stage.SAILING:
+	if stage == Stage.SAILING and not cafe_open:
 		draw_rect(Rect2(7, -4, 8, 8), GOLD)
 	draw_set_transform(Vector2.ZERO)
 
@@ -286,11 +316,11 @@ func _draw_goal() -> void:
 			at = Vector2(316, 289)
 		Stage.SAILING:
 			var berth_color := IVORY if _dock_ready() else GOLD
-			draw_arc(EAST_BERTH, 29.0, 0, TAU, 26, berth_color, 2.0, true)
-			at = EAST_BERTH
+			draw_arc(_destination(), 29.0, 0, TAU, 26, berth_color, 2.0, true)
+			at = _destination()
 		Stage.WALK_TO_CAFE:
 			at = CAFE_DOOR
-		Stage.COMPLETE:
+		Stage.CAFE_CUTSCENE, Stage.EXPLORE:
 			return
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
@@ -311,22 +341,38 @@ func _draw_hud() -> void:
 			if player.distance_to(Vector2(316, 289)) <= 28.0:
 				detail = "%s   Board ferry" % interact
 		Stage.SAILING:
-			objective = "Sail east to the marked berth"
+			objective = "Sail east to the marked berth" if sailing_east else "Sail west to the marked berth"
 			detail = "Hold %s to brake" % ("LB" if controller else "Shift")
 			if _dock_ready():
 				detail = "%s   Dock ferry" % interact
-			elif ferry.distance_to(EAST_BERTH) <= 42.0:
+			elif ferry.distance_to(_destination()) <= 42.0:
 				detail = "Slow down to dock   •   " + detail
 		Stage.WALK_TO_CAFE:
 			objective = "Deliver the flour to the café"
 			if player.distance_to(CAFE_DOOR) <= 29.0:
 				detail = "%s   Deliver flour" % interact
-		Stage.COMPLETE:
+		Stage.CAFE_CUTSCENE:
 			objective = "The café is open"
-			detail = "Flour delivered   •   %s to replay" % ("Start" if controller else "R")
+		Stage.EXPLORE:
+			objective = "Explore the lough"
+			detail = "The ferry is yours   •   %s to replay the delivery" % ("Start" if controller else "R")
+			if player.distance_to(_boarding_point()) <= 28.0:
+				detail = "%s   Board ferry" % interact
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
 	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
 	draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
 	if stage == Stage.SAILING:
 		draw_string(font, Vector2(808, 510), "%03d speed" % roundi(velocity.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+
+
+func _draw_cutscene() -> void:
+	var font := ThemeDB.fallback_font
+	draw_rect(WORLD, Color(0.04, 0.08, 0.10, 0.24))
+	draw_rect(Rect2(28, 393, 904, 123), Color("#1c3038"))
+	draw_rect(Rect2(28, 393, 904, 123), GOLD, false, 2)
+	draw_string(font, Vector2(49, 422), "MAEVE  /  LOUGHSIDE CAFÉ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	draw_string(font, Vector2(49, 457), CAFE_LINES[dialogue_line], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, IVORY)
+	var control := "A" if input_hint.begins_with("Stick") else "E / Space"
+	var action := " to continue" if dialogue_line == 0 else " to return to the lough"
+	draw_string(font, Vector2(49, 490), control + action, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)

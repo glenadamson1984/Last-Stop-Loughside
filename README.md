@@ -11,4 +11,4 @@ Import `project.godot` in the standard Godot 4.8 editor and press F5. No add-ons
 - Hold Shift or the controller left shoulder to brake while sailing.
 - Press R or the controller Start button to return to the beginning after delivery.
 
-Follow the objective across the top and the interaction prompts at the bottom. The ferry must be close to the marked berth and moving slowly to dock. The prototype ends when the café opens.
+Follow the objective across the top and the interaction prompts at the bottom. The ferry must be close to the marked berth and moving slowly to dock. Advance Maeve's dialogue with the interact button. Then explore both shores and use the ferry to cross again.
