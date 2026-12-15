@@ -28,6 +28,7 @@ func test() -> void:
 	g._apply_game_state(g.new_game_state)
 	round_trip()
 	climate()
+	bedtime()
 	if failures > 0:
 		quit(1)
 		return
@@ -35,6 +36,35 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func bedtime() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.minutes = 21 * 60 + 59
+	g._physics_process(0.25)
+	verify(not g.tired)
+	g._physics_process(0.25)
+	verify(g.tired and g.notice.contains("tired"))
+	g._walk(Vector2.RIGHT, 0.1)
+	verify(g.player.x - g.START.x < 13.5)
+	g.minutes = 1440 + 90
+	reload_game()
+	verify(g.tired)
+	g._enter(g.Room.HOME)
+	walk(Vector2(70, 170))
+	verify(g._room_action() == g.SLEEP_ACTION)
+	g._interact()
+	verify(not g.tired and g.minutes == 1440 + 420)
+	reload_game()
+	verify(not g.tired)
+	g.minutes = 1440 + 1320
+	g._physics_process(0.1)
+	verify(g.tired)
+	g._interact()
+	verify(not g.tired and g.minutes == 2 * 1440 + 420)
+	print("PASS bedtime, morning and overnight saves")
 
 
 func climate() -> void:

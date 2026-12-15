@@ -186,7 +186,12 @@ var chart_row := 0
 var map_version := 2
 var room := Room.OUTSIDE
 var inside := EXIT
+const BEDTIME := 22 * 60
+const WAKE_TIME := 7 * 60
+const SLEEP_ACTION := "Sleep until 07:00"
 var minutes := 480.0
+var tired := false
+var wake_fade := 0.0
 var berries := 0
 var picked := {}
 var bushes: Array[Vector2] = []
@@ -403,8 +408,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _dialogue_open():
 		minutes += delta * 2.0
+		wake_fade = maxf(0.0, wake_fade - delta)
 		burn_time = maxf(0.0, burn_time - delta)
 		_warmth(delta)
+		if not tired and fposmod(minutes, 1440.0) >= BEDTIME:
+			tired = true
+			_show_notice("Getting tired. Sleep in the bed at your cottage.")
+			notice_time = 6.0
 		_grow_wheat(delta)
 		woods.tick(delta, minutes, player, van)
 		if pin > 0 and stage == Stage.EXPLORE and room == Room.OUTSIDE and player.distance_to(_destinations()[pin][1]) < 22:
@@ -486,7 +496,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"pin": pin, "room": room, "inside": inside, "minutes": minutes, "picked": picked,
+		"pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
@@ -514,6 +524,10 @@ func _apply_game_state(state: Dictionary) -> void:
 			chapter.restore(state[key])
 		else:
 			set(key, state[key])
+	wake_fade = 0.0
+	# Old saves have no fatigue flag. A player awake at night still needs sleep.
+	var clock_minutes := fposmod(minutes, 1440.0)
+	tired = tired or clock_minutes >= BEDTIME or clock_minutes < WAKE_TIME
 	pin = clampi(pin,0,_destinations().size()-1)
 	wake.clear()
 	bag_open = false
@@ -694,7 +708,7 @@ func _maeve_line() -> String:
 func _walk(direction: Vector2, delta: float) -> void:
 	if room != Room.OUTSIDE:
 		var before := inside
-		var movement := direction * 92.0 * delta
+		var movement := direction * 92.0 * delta * (0.85 if tired else 1.0)
 		for offset in [Vector2(movement.x, 0), Vector2(0, movement.y)]:
 			var candidate: Vector2 = inside + offset
 			var floor_y := 119 if room == Room.CAFE else 102
@@ -708,7 +722,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 		return
 	var previous := player
 	var speed := 215.0 if riding else 135.0
-	if health < 25 and not riding:
+	if (tired or health < 25) and not riding:
 		speed *= 0.85
 	if driving:
 		speed = 48.0 if mileage >= 4800 else 290.0
@@ -848,8 +862,8 @@ func _room_action() -> String:
 			return "Bring Maeve the flue"
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
 	if room == Room.HOME:
-		if inside.x < 85 and inside.y >= 162:
-			return "Sleep until tomorrow at 07:00"
+		if inside.x < 96 and inside.y >= 138:
+			return SLEEP_ACTION
 		if inside.distance_to(Vector2(200, 128)) < 27:
 			return "Feed the burner"
 		if inside.distance_to(Vector2(450, 134)) < 26:
@@ -869,7 +883,7 @@ func _bake() -> void:
 
 func _inside_interaction() -> void:
 	match _room_action():
-		"Sleep until tomorrow at 07:00":
+		SLEEP_ACTION:
 			_sleep()
 		"Bring Maeve the flue":
 			_start_scene("return")
@@ -1346,6 +1360,12 @@ func _draw_interior() -> void:
 		draw_texture_rect_region(INTERIORS, Rect2(130, 69, 42, 32), Rect2(340, 857, 110, 107))
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
+	if room == Room.HOME and tired:
+		for i in 3:
+			var drift := roundf(sin(time * 2 + i) * 1.5)
+			var pos := Vector2(32 + 8*i, 91 - 7*i + drift)
+			draw_string(ThemeDB.fallback_font, pos + Vector2(1,1), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 9 + i, INK)
+			draw_string(ThemeDB.fallback_font, pos, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 9 + i, IVORY)
 	_draw_person(inside)
 
 
@@ -1422,6 +1442,8 @@ func _draw_overlay() -> void:
 	if chapter.playing() and screen == Screen.PLAY:
 		_draw_cutscene()
 		return
+	if wake_fade > 0.0 and screen == Screen.PLAY:
+		overlay.draw_rect(Rect2(0,0,960,540), Color(0.03,0.06,0.12,wake_fade))
 	_draw_hud()
 	if screen == Screen.PLAY and room == Room.OUTSIDE and not _dialogue_open():
 		_draw_offscreen_goal()
@@ -2072,6 +2094,8 @@ func _draw_hud() -> void:
 		clock += "   Back Map" if controller else "    M Map"
 	clock += "   X Log" if controller else "   J Log"
 	_label(Vector2(739,64), clock, 16, GOLD)
+	if tired:
+		_label(Vector2(518,64), "Tired", 17, GOLD)
 	var health_label := "Cold   HP" if _losing_heat() else "Health"
 	_label(Vector2(595,64), "%s %d" % [health_label, ceili(health)],16,Color("#ffa887") if _losing_heat() else Color("#a7dfca"))
 	var objective := ""
@@ -2136,6 +2160,8 @@ func _draw_hud() -> void:
 		objective = "Home  /  Cottage" if room == Room.HOME else "Maeve's café"
 		home_action = _room_action()
 		detail = "Walk to the red mat to leave"
+		if tired and room == Room.HOME:
+			detail = "Walk left to the bed to sleep"
 		if room == Room.CAFE and not cafe_open:
 			detail = "Walk up to the counter"
 
@@ -2588,7 +2614,11 @@ func _round_log() -> void:
 
 
 func _sleep() -> void:
-	var morning := (_day() + 1) * 1440.0 + 420.0
+	var morning := _day() * 1440.0 + WAKE_TIME
+	if morning <= minutes:
+		morning += 1440.0
+	tired = false
+	wake_fade = 1.0
 	var skipped := (morning - minutes) / 2.0
 	if burn_time > 0 or not _cold():
 		health = 100.0
