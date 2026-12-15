@@ -71,7 +71,7 @@ func friendships() -> void:
 	verify(g.berries==20)
 	g.cast_time=0
 	g.bite_at=2
-	g._advance_fishing(4.5,Vector2.ZERO)
+	g._advance_fishing(11.5,Vector2.ZERO)
 	verify(g.cast_time>4)
 	g._advance_fishing(1,Vector2.ZERO)
 	verify(g.cast_time<0)
@@ -261,8 +261,11 @@ func lost_island() -> void:
 	cross(g.BEACON_BERTH)
 	g.equipped = g.Kit.Tool.ROD
 	g._interact()
-	g._advance_fishing(g.bite_at+0.1,Vector2.ZERO)
-	g._interact()
+	g._advance_fishing(g.bite_at,Vector2.ZERO)
+	for i in 3:
+		g._advance_fishing(0.35 if i else 0,Vector2.ZERO)
+		g._advance_fishing(0.8,Vector2.ZERO)
+		g._interact()
 	finish_scene("rowan_catch")
 	g.equipped = g.Kit.Tool.NONE
 	g._rest_until(56*1440+420)
@@ -543,20 +546,19 @@ func menus() -> void:
 	verify(g.book.page=="Controls" and g.minutes==start_time)
 	await key(KEY_ESCAPE)
 	verify(g.screen==g.Screen.PAUSE and g.book.page=="")
-	await pad(JOY_BUTTON_DPAD_UP)
-	await pad(JOY_BUTTON_A)
+	await key(KEY_R)
+	verify(g.book.page=="Map")
+	await key(KEY_Q)
+	verify(g.book.page=="")
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(g.book.page == "Bakery")
-	await pad(JOY_BUTTON_B)
-	await pad(JOY_BUTTON_DPAD_UP)
-	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(g.book.page == "Friends")
-	await pad(JOY_BUTTON_B)
-	await pad(JOY_BUTTON_DPAD_UP)
-	await pad(JOY_BUTTON_A)
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(g.book.page == "Quests")
 	await pad(JOY_BUTTON_A)
 	verify(g.book.page == "Map" and g.zoom_level==1)
-	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
 	verify(g.zoom_level==2)
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	verify(g.zoom_level==1 and g.minutes == start_time)
@@ -566,7 +568,6 @@ func menus() -> void:
 	await pad(JOY_BUTTON_B)
 	verify(g.book.page=="Quests")
 	await pad(JOY_BUTTON_B)
-	await key(KEY_UP)
 	await key(KEY_UP)
 	verify(g.menu_row == 4)
 	var volume = g.sound.effects
@@ -615,7 +616,33 @@ func menus() -> void:
 		await key(KEY_DOWN)
 	await key(KEY_E)
 	verify(g.pin == 0 and not g.map_open)
-	print("PASS title, slot isolation, pause, volume and map")
+	await pad(JOY_BUTTON_START)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = g.PauseBoard.tab_rect(3).get_center()
+	g._input(click)
+	verify(g.book.page=="Friends")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(g.book.page=="Bakery")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(g.book.page=="")
+	await pad(JOY_BUTTON_B)
+	print("PASS title, slot isolation, pause tabs, volume and map")
+	g.player = Vector2(303,285)
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	await pad(JOY_BUTTON_A)
+	verify(g.cast_time>=0)
+	for i in 3:
+		g.reel_pause = 0
+		g.cast_time = g.bite_at+0.74
+		if i==1:
+			await key(KEY_E)
+		else:
+			await pad(JOY_BUTTON_A)
+		verify(g.reel_hits==i+1)
+	verify(g.fish==1 and g.cast_time<0)
+	print("PASS fishing with controller and keyboard")
 
 
 func fieldwork() -> void:
@@ -687,9 +714,25 @@ func fieldwork() -> void:
 	g.equipped = 2
 	g._interact()
 	verify(g.cast_time == 0.0)
-	g._advance_fishing(g.bite_at+0.1, Vector2.ZERO)
+	verify(g._cast_offset().length()>100 and g._can_sail(g.player+g._cast_offset()))
+	g._advance_fishing(0.1,Vector2.LEFT)
+	verify(g.cast_time<0)
 	g._interact()
-	verify(g.fish == 1)
+	g._advance_fishing(g.bite_at+0.8,Vector2.ZERO)
+	g._interact()
+	g._interact()
+	verify(g.reel_hits==1 and g.fish==0)
+	g._advance_fishing(0.4,Vector2.ZERO)
+	g._interact()
+	verify(g.reel_hits==0 and g.fish==0)
+	for i in 3:
+		g._advance_fishing(0.4,Vector2.ZERO)
+		g._advance_fishing(0.8,Vector2.ZERO)
+		g._interact()
+		if i<2:
+			verify(g.fish==0 and g.reel_hits==i+1)
+	verify(g.fish == 1 and g.cast_time<0)
+	print("PASS long cast, cancelled cast, missed strike and three green hits")
 	g.shop_selection = 4
 	g._trade()
 	verify(g.coins == 15 and g.fish == 0)

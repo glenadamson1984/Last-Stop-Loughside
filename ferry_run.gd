@@ -31,6 +31,11 @@ var bag_open := false
 var fish := 0
 var cast_time := -1.0
 var bite_at := 0.0
+var reel_hits := 0
+var reel_pause := 0.0
+var stopped_at := 0.0
+const GREEN_EDGE := 0.36
+const SWEEP := 1.6
 var pick_at := Vector2.ZERO
 var pick_time := 0.0
 var swing_time := 0.0
@@ -273,6 +278,8 @@ func _ready() -> void:
 	_register_axis("pan_up", JOY_AXIS_RIGHT_Y, -1.0)
 	_register_axis("pan_down", JOY_AXIS_RIGHT_Y, 1.0)
 	_register_action("controls_help",[KEY_F1],[JOY_BUTTON_Y])
+	_register_action("prev_tab",[KEY_Q],[JOY_BUTTON_LEFT_SHOULDER])
+	_register_action("next_tab",[KEY_R],[JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("zoom_in",[KEY_EQUAL, KEY_KP_ADD],[JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("zoom_out",[KEY_MINUS, KEY_KP_SUBTRACT],[JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
@@ -340,7 +347,24 @@ func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
 	InputMap.action_add_event(action, event)
 
 
+func _pause_tab(index: int) -> void:
+	if book.page=="Controls" or (book.page=="Bakery" and bakery.confirm):
+		return
+	book.cancel_preview(self)
+	menu_row = 0
+	menu_message = ""
+	if index==4:
+		bakery.reset_menu()
+	book.open_page(self,"" if index==0 else PauseBoard.TABS[index])
+	_redraw()
+
+
 func _input(event: InputEvent) -> void:
+	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		for i in PauseBoard.TABS.size():
+			if PauseBoard.tab_rect(i).has_point(event.position) and i!=PauseBoard.active(self):
+				_pause_tab(i)
+				return
 	if bag_open and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
 		legacy.clicked = true
 	if event is InputEventMouseMotion and (map_open or book.page=="Map") and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -385,6 +409,10 @@ func _physics_process(delta: float) -> void:
 			if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("controls_help"):
 				book.page = ""
 			_redraw()
+			return
+		if Input.is_action_just_pressed("prev_tab") or Input.is_action_just_pressed("next_tab"):
+			var step := 1 if Input.is_action_just_pressed("next_tab") else -1
+			_pause_tab(wrapi(PauseBoard.active(self)+step,0,PauseBoard.TABS.size()))
 			return
 		if book.page=="" and Input.is_action_just_pressed("controls_help"):
 			book.page = "Controls"
@@ -593,7 +621,7 @@ func _game_state() -> Dictionary:
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
-		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at,
+		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
 		"map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
@@ -632,6 +660,8 @@ func _apply_game_state(state: Dictionary) -> void:
 			chapter.restore(state[key])
 		else:
 			set(key, state[key])
+	reel_pause = 0.0
+	reel_hits = clampi(reel_hits,0,2) if cast_time>=bite_at else 0
 	memory.elapsed = 0.0
 	memory.shot = 0.0
 	wake_fade = 0.0
@@ -729,13 +759,6 @@ func _confirm_menu() -> void:
 		menu_message = ""
 		return
 
-	if menu_row == 8:
-		bakery.reset_menu()
-		book.page = "Bakery"
-		return
-	if menu_row >= 5:
-		book.open_page(self,["Map","Quests","Friends"][menu_row-5])
-		return
 	if menu_row >= 3:
 		_change_volume(1)
 		return
@@ -1224,8 +1247,7 @@ func _chapter_action() -> String:
 func _chapter_interact(action: String) -> void:
 	if action == "Manage bakery":
 		_toggle_pause()
-		menu_row = 8
-		_confirm_menu()
+		_pause_tab(4)
 		return
 	if action == "Deliver wholesale crate":
 		bakery.settle(self)
@@ -1716,6 +1738,12 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	_draw_contents()
+	if screen==Screen.PAUSE and book.page!="Controls":
+		PauseBoard.tabs(self)
+
+
+func _draw_contents() -> void:
 	if legacy.reading:
 		legacy.draw_note(self)
 		return
@@ -2467,11 +2495,11 @@ func _draw_chart() -> void:
 	overlay.draw_rect(Rect2(0,0,960,57),INK)
 	overlay.draw_rect(Rect2(0,478,960,62),INK)
 	overlay.draw_rect(Rect2(648,0,312,540),INK)
-	_label(Vector2(31,37),"LOUGHSIDE    /    FERRY CHART",20,GOLD)
-	_label(Vector2(466,37),"ZOOM    %d / 4" % (zoom_level+1),17)
-	overlay.draw_rect(Rect2(656,18,280,455),INK)
-	overlay.draw_rect(Rect2(656,18,280,455),GOLD,false,1)
-	_label(Vector2(675,49),"DESTINATIONS",17,GOLD)
+	if screen==Screen.PLAY:
+		_label(Vector2(31,37),"LOUGHSIDE    /    FERRY CHART",20,GOLD)
+		_label(Vector2(466,37),"ZOOM    %d / 4" % (zoom_level+1),17)
+		_label(Vector2(675,49),"DESTINATIONS",17,GOLD)
+	overlay.draw_rect(Rect2(656,55,280,418),GOLD,false,1)
 	var first := clampi(chart_row-8,0,maxi(0,sites.size()-15))
 	for row in range(first,mini(sites.size(),first+15)):
 		var y := 79 + (row-first)*27
@@ -2480,6 +2508,7 @@ func _draw_chart() -> void:
 		_label(Vector2(684,y),("Track quest" if preview_quest and row==0 else sites[row][0]),16,GOLD if row == chart_row else IVORY)
 		if row == pin:
 			overlay.draw_circle(Vector2(906,y-6),4,Color("#ff9972"))
+	_label(Vector2(525,500),"Zoom %d / 4" % (zoom_level+1),15,PauseBoard.MINT)
 	_label(Vector2(32,500),"White   You     Gold   Berths     Mint   People     Coral   Pin",16,IVORY)
 	_label(Vector2(687,500),"%d / %d    destinations" % [chart_row+1,sites.size()],15,GOLD)
 	var hint := "A   Set route" if cafe_open else "Deliver flour to pin"
@@ -2487,6 +2516,8 @@ func _draw_chart() -> void:
 		hint = "E   Set route"
 	var pad := input_hint.begins_with("Stick")
 	var guide := "D-pad   Choose    •    LB / RB   Zoom    •    Right stick   Pan" if pad else "Up / Down   Choose    •    Left / Right   Zoom    •    Drag or Shift + arrows   Pan"
+	if pad and screen==Screen.PAUSE:
+		guide = "Up / Down   Choose    •    Left / Right   Zoom    •    Right stick   Pan"
 	_label(Vector2(32,525),guide+"    •    "+hint+("    •    B   Back" if pad else "    •    Esc   Back"),15,GOLD)
 
 
@@ -2605,10 +2636,14 @@ func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
 	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
-	_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
-	overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
+	if cast_time>=bite_at and cast_time>=0:
+		_draw_reel(controller)
+		detail = "Three green stops land the catch"
+	else:
+		_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
+		overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
+		overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 	overlay.draw_string(font, Vector2(28, 495 if notice_time > 0 else 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
-	overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 
 
 func _draw_title() -> void:
@@ -2741,12 +2776,18 @@ func _draw_cutscene() -> void:
 		var centre := Vector2(480,270)
 		if cue == "memory":
 			centre.y -= 9 * progress
-		if cue == "crash":
-			zoom += 0.22
-			centre.x -= 90
-		elif cue == "giant":
-			zoom += 0.20
-			centre.x += 80
+		if picture==Chapter.SQUALL:
+			# Frame the ferry first, then follow Finn's elbow to the chimney.
+			var top := -40.0
+			if cue=="crash":
+				zoom += 0.13
+				centre.x -= 60
+				top = -32.0
+			elif cue=="giant":
+				zoom += 0.08
+				centre.x += 36
+				top = -16.0
+			centre.y = 270*zoom+top
 		var size := Vector2(960,540) * zoom
 		overlay.draw_texture_rect(picture, Rect2((centre - size / 2).round(), size.round()), false)
 	if chapter.scene == "storm":
@@ -2762,6 +2803,14 @@ func _draw_cutscene() -> void:
 	_label(Vector2(32,26), title, 15, GOLD)
 	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
 	var line: String = beat[1]
+	if cue in ["catch","crash","giant"]:
+		overlay.draw_rect(Rect2(0,438,960,102),INK)
+		overlay.draw_rect(Rect2(0,438,960,2),GOLD)
+		_label(Vector2(32,468),beat[0],17,GOLD)
+		var hint := "A   Continue     Y   Skip" if input_hint.begins_with("Stick") else "E / Space   Continue     X   Skip"
+		_label(Vector2(693,468),hint,15,PauseBoard.MINT)
+		_paragraph(Vector2(32,497),line,892,19)
+		return
 	_draw_story(beat[0], line % player_name if "%s" in line else line)
 
 
@@ -2822,13 +2871,18 @@ func _advance_fishing(delta: float, direction: Vector2) -> void:
 	if cast_time < 0.0:
 		return
 	if direction != Vector2.ZERO:
+		reel_hits = 0
 		cast_time = -1.0
 		_show_notice("Cast cancelled")
 		return
+	if reel_pause>0:
+		reel_pause = maxf(0,reel_pause-delta)
+		return
 	if cast_time < bite_at and cast_time + delta >= bite_at:
+		sound.play("bell",0.6,1.65)
 		sound.play("splash")
 	cast_time += delta
-	if cast_time > bite_at + (3.0 if book.close_to("Dessie") else 2.0):
+	if cast_time > bite_at + (10.0 if book.close_to("Dessie") else 8.0):
 		cast_time = -1.0
 		_show_notice("The trout got away")
 
@@ -2837,18 +2891,67 @@ func _fish() -> void:
 	if cast_time < 0.0:
 		if _rowan_catch() or _space():
 			sound.play("splash", 0.42)
+			reel_hits = 0
+			reel_pause = 0
 			cast_time = 0.0
 			bite_at = randf_range(1.5, 3.5)
 			notice_time = 0
 		return
 	if cast_time < bite_at:
-		_show_notice("Too soon! Wait for the splash.")
-	elif _rowan_catch():
+		_show_notice("Wait for the splash.")
+		return
+	if reel_pause>0:
+		return
+	stopped_at = _reel_position()
+	reel_pause = 0.32
+	if stopped_at < GREEN_EDGE or stopped_at > 1.0-GREEN_EDGE:
+		reel_hits = 0
+		sound.play("splash",0.45,0.7)
+		return
+	reel_hits += 1
+	sound.play("bell",0.48,1.0+0.2*reel_hits)
+	cast_time = bite_at
+	if reel_hits<3:
+		return
+	reel_pause = 0
+	if _rowan_catch():
 		_start_scene("rowan_catch")
 	elif _space():
 		fish += 1
 		_show_notice("Caught a trout   •   %d in bag" % fish)
 	cast_time = -1.0
+
+
+func _reel_position() -> float:
+	return stopped_at if reel_pause>0 else pingpong((cast_time-bite_at)/SWEEP,1.0)
+
+
+func _cast_offset() -> Vector2:
+	# Cast diagonally off the pier, clear of the moored ferry.
+	if WEST_PIER.has_point(player):
+		return Vector2(115,-65)
+	if EAST_PIER.has_point(player):
+		return Vector2(-115,-65)
+	var outward := -1 if Chapter.PIER.has_point(player) else 1
+	return Vector2(119,49*outward)
+
+
+func _draw_reel(controller: bool) -> void:
+	var action := "A" if controller else "E"
+	var title := "BITE!" if reel_hits==0 else "REEL IN"
+	if reel_pause>0:
+		title = "Miss!" if reel_hits==0 else "Got it!"
+	_label(Vector2(28,32),title,21,GOLD)
+	_label(Vector2(132,31),action+"   Stop in green",17)
+	_label(Vector2(348,31),"%d / 3 in a row" % reel_hits,17,GOLD)
+	var bar := Rect2(28,47,444,22)
+	overlay.draw_rect(bar,Color("#ce4b48"))
+	var target := Rect2(28+444*GREEN_EDGE,47,444*(1-2*GREEN_EDGE),22)
+	overlay.draw_rect(target,Color("#35be80"))
+	overlay.draw_rect(target,IVORY,false,2)
+	var cursor := 28+roundf(444*_reel_position())
+	overlay.draw_rect(Rect2(cursor-5,40,10,36),INK)
+	overlay.draw_rect(Rect2(cursor-2,41,4,34),IVORY)
 
 
 func _pick() -> void:
@@ -2897,16 +3000,22 @@ func _draw_tool(at: Vector2) -> void:
 			Kit.icon(self, 11, Rect2(15,-19,14,14))
 		draw_set_transform(Vector2.ZERO)
 	elif equipped == Kit.Tool.ROD:
+		if cast_time>=0:
+			side = signi(int(_cast_offset().x))
+			hand = at + Vector2(side*6,-9)
 		var tip := hand + Vector2(14*side,-24)
 		draw_line(hand, tip, Color("#7b4929"), 2)
 		draw_line(hand, tip, GOLD, 1)
 		var bob := tip + Vector2(2 * side, 12)
 		if cast_time >= 0:
-			bob = at + (Vector2(36,16) if BEACON_PIER.has_point(at) or Chapter.PIER.has_point(at) else Vector2(10,34))
+			var flight := minf(1,cast_time/0.43)
+			bob = tip.lerp(at+_cast_offset()*(1.0-0.085*reel_hits),flight)
+			bob.y -= sin(flight*PI)*25
 			bob.y += sin(time * 5)
 			if cast_time >= bite_at:
 				draw_arc(bob, 5 + fposmod(time * 15, 9), 0, TAU, 18, IVORY)
-				draw_string(ThemeDB.fallback_font,bob - Vector2(3,12),"!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15,GOLD)
+				draw_circle(bob-Vector2(0,19),9,INK)
+				draw_string(ThemeDB.fallback_font,bob - Vector2(3,14),"!", HORIZONTAL_ALIGNMENT_LEFT, -1, 15,GOLD)
 		draw_line(tip,bob, Color("#dce8d7b2"))
 		draw_circle(bob,2.5,Color("#ee513c"))
 		draw_rect(Rect2(bob - Vector2(2,2),Vector2(4,2)),IVORY)

@@ -3,7 +3,8 @@ extends RefCounted
 const MINT := Color("#a3e2cb")
 const PANEL := Color("#203d45")
 const SELECTED := Color("#386060")
-const ROWS := ["Resume","Save game","Save and return to slots","Music","Water and effects","Map","Quests","Friends","Bakery"]
+const ROWS := ["Resume","Save game","Save and return to slots","Music","Water and effects"]
+const TABS := ["Game","Map","Quests","Friends","Bakery"]
 const CONTROLS := [
 	["Walk, steer or drive","Left stick","WASD"],
 	["Interact or confirm","A","E / Space"],
@@ -23,6 +24,28 @@ static func fit(g, at: Vector2, value: String, width: int, size: int, colour: Co
 	while size>13 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width:
 		size -= 1
 	g.overlay.draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,width,size,colour)
+
+
+static func tab_rect(i: int) -> Rect2:
+	return Rect2(80+161*i,4,156,38)
+
+
+static func active(g) -> int:
+	return 3 if g.book.page=="Postcards" else maxi(0,TABS.find(g.book.page))
+
+
+static func tabs(g) -> void:
+	var pad: bool = g.input_hint.begins_with("Stick")
+	g.overlay.draw_rect(Rect2(0,0,960,45),g.INK)
+	g._label(Vector2(32,30),"LB" if pad else "Q",17,MINT)
+	g._label(Vector2(904,30),"RB" if pad else "R",17,MINT)
+	for i in TABS.size():
+		var box := tab_rect(i)
+		var selected := active(g)==i
+		g.overlay.draw_rect(box,SELECTED if selected else PANEL)
+		if selected:
+			g.overlay.draw_rect(Rect2(box.position.x,39,box.size.x,3),g.GOLD)
+		g.overlay.draw_string(ThemeDB.fallback_font,box.position+Vector2(0,25),TABS[i],HORIZONTAL_ALIGNMENT_CENTER,156,18,g.GOLD if selected else g.IVORY)
 
 
 static func draw(g) -> void:
@@ -45,9 +68,10 @@ static func draw(g) -> void:
 		if i in [3,4]:
 			var amount: int = g.sound.music if i==3 else g.sound.effects
 			g._label(Vector2(320,y),"‹   %d%%   ›" % (amount*20),18,MINT)
-		if i in [5,6,8]:
-			var caption: String = ["View" if pad else "M","X" if pad else "J","","Lv %d" % g.bakery.level][i-5]
-			g._label(Vector2(365,y),caption,16,MINT)
+	o.draw_rect(Rect2(76,316,368,129),PANEL)
+	g._label(Vector2(94,347),"QUICK TOOLS",15,g.GOLD)
+	g._label(Vector2(94,382),"↑   Watering can       ↓   Axe",17)
+	g._label(Vector2(94,419),"←  Fishing rod            →  Barrow",17)
 	o.draw_rect(Rect2(471,105,411,114),PANEL)
 	o.draw_set_transform(Vector2(522,193),0,Vector2(3,3))
 	g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o)
@@ -97,5 +121,5 @@ static func controls(g) -> void:
 		g.Kit.icon(o,i,Rect2(568,y-30,44,44))
 		g._label(Vector2(635,y),g.Kit.TOOLS[i],18)
 	g._paragraph(Vector2(528,351),"Tap a direction on the D-pad to equip a tool. Press A to use it. Tap the direction again to put it away." if pad else "Tap an arrow to equip a tool. Press E to use it. Tap the arrow again to put it away.",367,17)
-	g._paragraph(Vector2(528,437),"On the map, use LB / RB to zoom and the right stick to pan." if pad else "On the map, zoom with the wheel and drag to pan.",366,17)
+	g._paragraph(Vector2(528,437),"On the map, zoom with D-pad left / right and pan with the right stick." if pad else "On the map, zoom with the wheel and drag to pan.",366,17)
 	g._label(Vector2(47,512),"B   Back to pause" if pad else "Esc   Back to pause",17,g.GOLD)

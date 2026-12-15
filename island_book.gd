@@ -19,7 +19,7 @@ const PERKS := ["A log burns for 30 seconds longer.","Wheat needs 25% less growi
 	"Niall pays one extra coin per loaf.","The Friday post pays two extra coins.",
 	"Van repairs cost one coin.","Your own van goes 25% further before a repair.",
 	"Finn restocks two woodlot logs while you sleep.","Pick two loads of berries at a time.",
-	"An extra second to reel in a trout.","The night shift pays two extra coins per loaf."]
+	"Two extra seconds per fishing strike.","The night shift pays two extra coins per loaf."]
 const MINT := Color("#a3e2cb")
 const ROSE := Color("#ff807a")
 const PAPER := Color("#203d45")
@@ -149,16 +149,22 @@ func open_page(g, title: String) -> void:
 				row = i
 
 
+func cancel_preview(g) -> void:
+	if prior.is_empty():
+		return
+	g.pin = prior[0]
+	g.mournes.tracking = prior[1]
+	g.tracked = prior[2]
+	row = prior[3]
+	page = "Quests"
+	g.preview_quest = false
+	prior.clear()
+
+
 func handle(g) -> void:
 	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag") or (page == "Map" and Input.is_action_just_pressed("chart")):
 		if page=="Map" and not prior.is_empty():
-			g.pin = prior[0]
-			g.mournes.tracking = prior[1]
-			g.tracked = prior[2]
-			row = prior[3]
-			page = "Quests"
-			g.preview_quest = false
-			prior.clear()
+			cancel_preview(g)
 		else:
 			page = "Friends" if page=="Postcards" else ""
 	elif page == "Map":
@@ -196,8 +202,8 @@ func draw(g) -> void:
 		return
 	var o = g.overlay
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
-	g._label(Vector2(44,49),"LOUGHSIDE    /    "+page.to_upper(),23,g.GOLD)
-	g._label(Vector2(749,48),"DAY %d     •     YEAR %d" % [g._day()+1,1+floori(g._day()/112.0)],15,MINT)
+	g._label(Vector2(44,62),page.to_upper(),14,g.GOLD)
+	g._label(Vector2(749,62),"DAY %d     •     YEAR %d" % [g._day()+1,1+floori(g._day()/112.0)],15,MINT)
 	o.draw_line(Vector2(44,68),Vector2(916,68),Color("#43616a"),2)
 	if page == "Postcards":
 		card(g)

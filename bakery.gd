@@ -181,10 +181,10 @@ func status(minutes: float) -> String:
 func draw(g) -> void:
 	var o = g.overlay
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
-	g._label(Vector2(39,46),"BAKERY    /    "+NAMES[level-1].to_upper(),23,g.GOLD)
-	g._label(Vector2(722,46),"Level %d     •     %d coins" % [level,g.coins],18,MINT)
+	g._label(Vector2(39,68),"BAKERY    /    "+NAMES[level-1].to_upper(),18,g.GOLD)
+	g._label(Vector2(722,68),"Level %d     •     %d coins" % [level,g.coins],18,MINT)
 	for n in 5:
-		o.draw_rect(Rect2(40+n*177,67,170,5),g.GOLD if n<level else Color("#385763"))
+		o.draw_rect(Rect2(40+n*177,77,170,5),g.GOLD if n<level else Color("#385763"))
 	g._label(Vector2(40,109),"%d per batch      •      %d / %d staff      •      %d / %d vans crewed" % [capacity(),staff,LIMIT[level-1],drivers(),FLEET[level-1]],18)
 	g._label(Vector2(620,109),status(g.minutes),16,MINT)
 	var options := ["Fully upgraded" if level==5 else "Upgrade   •   %d coins" % COST[level],
