@@ -37,7 +37,7 @@ Press a direction to equip a tool, then interact to use it. Press the same direc
 
 ## Pause and explore
 
-Press **Esc / Start** for the map, quests, friendships and bakery. Press **B** on a controller to go back. Choose an active quest with **E / A** to preview its destination and confirm again to resume. On the chart, select landmarks with up and down, then zoom with left and right, LB / RB, minus / equals or the mouse wheel. There are four zoom levels. M / View opens the map outdoors. J / X opens the ferry log.
+Press **Esc / Start** for the map, quests, friendships and bakery. Press **B** on a controller to go back. Choose an active quest with **E / A** to preview its destination and confirm again to resume. On the chart, select landmarks with up and down, then zoom with left and right, LB / RB, minus / equals or the mouse wheel. There are four zoom levels. Pan the zoomed map with the right stick, a mouse drag or Shift plus arrows. Backing out of a quest preview restores the old destination. M / View opens the map outdoors. J / X opens the ferry log.
 
 The controller name keyboard supports accented vowels. Use the D-pad and A to type, Y to change case, X to delete and RB to finish. B cancels.
 

@@ -441,6 +441,17 @@ func key(code) -> void:
 	await physics_frame
 
 
+func stick(axis, amount: float) -> void:
+	await process_frame
+	var ev = InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = amount
+	ev.device = 0
+	Input.parse_input_event(ev)
+	await physics_frame
+	await physics_frame
+
+
 func pad(button) -> void:
 	await process_frame
 	var ev = InputEventJoypadButton.new()
@@ -541,6 +552,11 @@ func menus() -> void:
 	verify(g.zoom_level==2)
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	verify(g.zoom_level==1 and g.minutes == start_time)
+	await stick(JOY_AXIS_RIGHT_X,0.9)
+	await stick(JOY_AXIS_RIGHT_X,0.0)
+	verify(g.chart.offset.x>0)
+	await pad(JOY_BUTTON_B)
+	verify(g.book.page=="Quests")
 	await pad(JOY_BUTTON_B)
 	await key(KEY_UP)
 	await key(KEY_UP)
@@ -571,6 +587,16 @@ func menus() -> void:
 	await key(KEY_E)
 	verify(not g.map_open and g.pin == 13)
 	verify(g._goal_position() == g._boarding_point())
+	await pad(JOY_BUTTON_START)
+	await pad(JOY_BUTTON_X)
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.page=="Map" and g.tracked==g.coast_trip.TITLE)
+	await pad(JOY_BUTTON_B)
+	verify(g.pin==13 and g.tracked=="" and g.book.page=="Quests")
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_B)
+	verify(g.screen==g.Screen.PLAY)
 	g.player = g._boarding_point()
 	g._interact()
 	verify(g._goal_position() == g.Chapter.BERTH)

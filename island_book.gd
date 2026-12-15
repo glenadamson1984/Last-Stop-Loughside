@@ -27,6 +27,7 @@ var hearts := {}
 var last := {}
 var page := ""
 var row := 0
+var prior := []
 
 
 func save() -> Dictionary:
@@ -37,6 +38,7 @@ func restore(state: Dictionary) -> void:
 	hearts = state.get("hearts",{}).duplicate()
 	last = state.get("last",{}).duplicate()
 	page = ""
+	prior.clear()
 	row = 0
 
 
@@ -115,10 +117,10 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.chapter.step != g.Chapter.Step.REOPENED:
-		return "The Fourth Stop"
 	if g.tracked == g.coast_trip.TITLE:
 		return g.tracked
+	if g.chapter.step != g.Chapter.Step.REOPENED:
+		return "The Fourth Stop"
 	if g.tracked == "The Friday Post" and g._post_active():
 		return g.tracked
 	if g.tracked == "Bread round" and g.orders.remaining(g._day()) > 0:
@@ -137,6 +139,7 @@ func open_page(g, title: String) -> void:
 	row = 0
 	if page == "Map":
 		g.preview_quest = false
+		g.chart.offset=Vector2.ZERO
 		g.chart_row = g.pin
 		g.zoom_level = 0
 	elif page == "Quests":
@@ -148,7 +151,16 @@ func open_page(g, title: String) -> void:
 
 func handle(g) -> void:
 	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag") or (page == "Map" and Input.is_action_just_pressed("chart")):
-		page = "Friends" if page=="Postcards" else ""
+		if page=="Map" and not prior.is_empty():
+			g.pin = prior[0]
+			g.mournes.tracking = prior[1]
+			g.tracked = prior[2]
+			row = prior[3]
+			page = "Quests"
+			g.preview_quest = false
+			prior.clear()
+		else:
+			page = "Friends" if page=="Postcards" else ""
 	elif page == "Map":
 		g._chart_input()
 	elif Input.is_action_just_pressed("chart"):
@@ -168,6 +180,7 @@ func handle(g) -> void:
 			row = wrapi(row+1,0,list.size())
 		elif Input.is_action_just_pressed("interact") and not list[row][2]:
 			var title: String = list[row][0]
+			prior = [g.pin,g.mournes.tracking,g.tracked,row]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
 			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE] else ""

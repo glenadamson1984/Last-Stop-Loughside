@@ -216,6 +216,7 @@ var bakery = preload("res://bakery.gd").new()
 var book = preload("res://island_book.gd").new()
 var mournes = preload("res://mournes.gd").new()
 var tracked := ""
+var chart = preload("res://chart_detail.gd").new()
 var zoom_level := 0
 var preview_quest := false
 var pin_site := ""
@@ -266,6 +267,10 @@ func _ready() -> void:
 	bushes.append(Vector2(13, 326))
 	groves.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
 	woods.index_trees(groves)
+	_register_axis("pan_left", JOY_AXIS_RIGHT_X, -1.0)
+	_register_axis("pan_right", JOY_AXIS_RIGHT_X, 1.0)
+	_register_axis("pan_up", JOY_AXIS_RIGHT_Y, -1.0)
+	_register_axis("pan_down", JOY_AXIS_RIGHT_Y, 1.0)
 	_register_action("zoom_in",[KEY_EQUAL, KEY_KP_ADD],[JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("zoom_out",[KEY_MINUS, KEY_KP_SUBTRACT],[JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("bicycle", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER])
@@ -325,6 +330,8 @@ func _register_action(action: StringName, keys: Array, buttons: Array) -> void:
 
 
 func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action,0.24)
 	var event := InputEventJoypadMotion.new()
 	event.axis = axis
 	event.axis_value = value
@@ -334,9 +341,12 @@ func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
 func _input(event: InputEvent) -> void:
 	if bag_open and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
 		legacy.clicked = true
+	if event is InputEventMouseMotion and (map_open or book.page=="Map") and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		chart.pan(self,-event.relative)
+		_redraw()
 	if event is InputEventMouseButton and event.pressed and (map_open or book.page == "Map"):
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			zoom_level = clampi(zoom_level+(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,3)
+			chart.zoom(self,1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 			_redraw()
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		input_hint = "Stick  •  A to interact"
@@ -410,6 +420,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("chart") or (map_open and (Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"))):
 			map_open = not map_open
 			zoom_level = 0
+			chart.offset = Vector2.ZERO
 			preview_quest = false
 			chart_row = pin
 			_redraw()
@@ -2303,21 +2314,24 @@ func _destinations() -> Array:
 
 
 func _chart_input() -> void:
+	if chart.handle(self):
+		return
 	var count := _destinations().size()
 	if Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("zoom_in"):
-		zoom_level = mini(zoom_level+1,3)
+		chart.zoom(self,1)
 	elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("zoom_out"):
-		zoom_level = maxi(zoom_level-1,0)
+		chart.zoom(self,-1)
 	elif Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down"):
+		chart.offset = Vector2.ZERO
 		chart_row = wrapi(chart_row+(-1 if Input.is_action_just_pressed("move_up") else 1),0,count)
-		preview_quest = false
 	elif Input.is_action_just_pressed("interact") and (cafe_open or chart_row == 0):
 		pin = chart_row
-		if not preview_quest:
+		if not preview_quest or chart_row>0:
 			mournes.tracking = ""
 			tracked = ""
 		preview_quest = false
 		map_open = false
+		book.prior.clear()
 		book.page = ""
 		if screen == Screen.PAUSE:
 			_toggle_pause()
@@ -2347,9 +2361,9 @@ func _pinned_goal() -> Vector2:
 
 func _draw_chart() -> void:
 	var font := ThemeDB.fallback_font
-	var scale_factor: float = [0.14,0.32,0.72,1.55][zoom_level]
+	var scale_factor: float = chart.SCALES[zoom_level]
 	var focus := _chart_focus()
-	var origin := Vector2(196,250) if zoom_level == 0 else Vector2(325,257)-focus*scale_factor
+	var origin: Vector2 = Vector2(196,250) if zoom_level == 0 else chart.CENTRE-(focus+chart.offset)*scale_factor
 	var names := ["Home Island","Eastshore","Beacon Island","Willow Bank","Rowan Bank"]
 	var islands := ISLANDS.duplicate()
 	if lost.unlocked():
@@ -2377,10 +2391,11 @@ func _draw_chart() -> void:
 		if Chapter.ISLAND.has_point(road.position) and not chapter.unlocked():
 			continue
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
+	chart.draw(self,origin,scale_factor)
 	for i in islands.size():
 		if zoom_level > 0:
 			continue
-		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-22),Vector2(0,21),Vector2(0,-29)][i]
+		var offset: Vector2 = [Vector2(0,-65),Vector2(0,66),Vector2(0,-55),Vector2(0,21),Vector2(0,-29)][i]
 		var label: Vector2 = origin + islands[i].get_center()*scale_factor + offset - Vector2(61,11)
 		var caption: String = "?" if i == 3 and not chapter.unlocked() else names[i]
 		overlay.draw_rect(Rect2(label,Vector2(122,22)),INK)
@@ -2403,14 +2418,18 @@ func _draw_chart() -> void:
 	overlay.draw_circle(current,5,Color.WHITE)
 	var goal := focus
 	if zoom_level > 0:
-		var occupied := [Rect2(248,215,155,62)]
+		var marker := origin+focus*scale_factor
+		var occupied := [Rect2(marker-Vector2(82,77),Vector2(164,35))]
+		for k in range(1,sites.size()):
+			var feet: Vector2 = origin+sites[k][1]*scale_factor
+			occupied.append(Rect2(feet-Vector2(16,31),Vector2(32,37)))
 		for i in range(1,sites.size()):
 			var at: Vector2 = origin+sites[i][1]*scale_factor
-			if not Rect2(7,70,630,395).has_point(at) or at.distance_to(Vector2(325,257))<12:
+			if not Rect2(7,70,630,395).has_point(at) or at.distance_to(marker)<12:
 				continue
 			var width := font.get_string_size(sites[i][0],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+14
-			for shift in [9,-34,33,-57]:
-				var tag := Rect2(clampf(at.x-width/2,9,636-width),at.y+shift,width,23)
+			for shift: Vector2 in [Vector2(0,9),Vector2(0,-60),Vector2(25+width/2,-13),Vector2(-25-width/2,-13),Vector2(0,35),Vector2(0,-86)]:
+				var tag := Rect2(clampf(at.x+shift.x-width/2,9,636-width),at.y+shift.y,width,23)
 				if tag.position.y<64 or tag.end.y>472 or occupied.any(func(other): return other.intersects(tag)):
 					continue
 				occupied.append(tag)
@@ -2422,8 +2441,10 @@ func _draw_chart() -> void:
 		if text == "":
 			text = "You"
 		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
-		overlay.draw_rect(Rect2(325-w/2,210,w,29),INK)
-		_label(Vector2(337-w/2,231),text,17,GOLD)
+		if chart.WINDOW.has_point(marker):
+			var label_at := Vector2(clampf(marker.x-w/2,8,638-w),marker.y-74 if marker.y>138 else marker.y+17)
+			overlay.draw_rect(Rect2(label_at,Vector2(w,29)),INK)
+			_label(label_at+Vector2(12,21),text,17,GOLD)
 	if goal.is_finite():
 		var there := origin + goal*scale_factor
 		overlay.draw_arc(there,11,0,TAU,32,INK,4)
@@ -2449,7 +2470,9 @@ func _draw_chart() -> void:
 	var hint := "A   Set route" if cafe_open else "Deliver flour to pin"
 	if not input_hint.begins_with("Stick") and cafe_open:
 		hint = "E   Set route"
-	_label(Vector2(32,525),"Up / Down   Choose     •     Left / Right or LB / RB   Zoom     •     "+hint+"     •     Esc / B   Back",16,GOLD)
+	var pad := input_hint.begins_with("Stick")
+	var guide := "D-pad   Choose    •    LB / RB   Zoom    •    Right stick   Pan" if pad else "Up / Down   Choose    •    Left / Right   Zoom    •    Drag or Shift + arrows   Pan"
+	_label(Vector2(32,525),guide+"    •    "+hint+("    •    B   Back" if pad else "    •    Esc   Back"),15,GOLD)
 
 
 func _draw_hud() -> void:
