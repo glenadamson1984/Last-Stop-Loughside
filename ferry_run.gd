@@ -1,9 +1,9 @@
 extends Node2D
 
-enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE }
+enum Stage { INTRO, WALK_TO_PIER, READY_TO_BOARD, SAILING, WALK_TO_CAFE, CAFE_CUTSCENE, EXPLORE, BEACON_SCENE, SHOP_SCENE }
 
 const WORLD := Rect2(0, 90, 960, 376)
-const WEST_LAND := Rect2(0, 90, 258, 376)
+const WEST_LAND := Rect2(23, 108, 235, 341)
 const EAST_LAND := Rect2(724, 90, 236, 376)
 const WEST_PIER := Rect2(242, 266, 90, 38)
 const EAST_PIER := Rect2(644, 202, 94, 38)
@@ -15,6 +15,12 @@ const BEACON_BERTH := Vector2(479, 243)
 const BEACON_BOARDING := Vector2(479, 207)
 const BEACON_DOOR := Vector2(480, 157)
 const BERTHS := [WEST_BERTH, EAST_BERTH, BEACON_BERTH]
+const COTTAGE := Rect2(47, 194, 87, 48)
+const COTTAGE_DOOR := Vector2(89, 252)
+const SHOP := Rect2(151, 143, 90, 54)
+const SHOP_DOOR := Vector2(190, 207)
+const WOODPILE := Vector2(201, 373)
+const BURN_DURATION := 90.0
 const FLOUR := Vector2(281, 281)
 const CAFE_DOOR := Vector2(850, 266)
 const CAFE_WALLS := Rect2(784, 152, 132, 99)
@@ -37,6 +43,15 @@ const BEACON_LINES := [
 	"Grandad's log: Keep the light on. Someone always comes home late."
 ]
 
+const SHOP_LINES := [
+	"That rusty bike was your grandad's. I'll hold onto it if you're staying.",
+	"He used to fish by the old landing. Strange he never marked it on the ferry chart."
+]
+
+var wood := 0
+var wood_remaining := 4
+var burn_time := 0.0
+var return_stage := Stage.WALK_TO_PIER
 var cafe_open := false
 var beacon_lit := false
 var docked_berth := WEST_BERTH
@@ -58,7 +73,7 @@ func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5701
 	for i in range(215):
-		waves.append(Vector2(rng.randf_range(260, 722), rng.randf_range(95, 462)))
+		waves.append(Vector2(rng.randf_range(0, 960), rng.randf_range(92, 464)))
 	for i in range(170):
 		plants.append(Vector2(rng.randf_range(4, 956), rng.randf_range(96, 461)))
 	_register_action("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
@@ -104,6 +119,8 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	time += delta
+	if not _dialogue_open():
+		burn_time = maxf(0.0, burn_time - delta)
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if stage == Stage.SAILING:
 		_sail(direction, delta)
@@ -114,6 +131,9 @@ func _physics_process(delta: float) -> void:
 	if cafe_open and not _dialogue_open() and Input.is_action_just_pressed("restart"):
 		stage = Stage.INTRO
 		cafe_open = false
+		wood = 0
+		wood_remaining = 4
+		burn_time = 0.0
 		beacon_lit = false
 		docked_berth = WEST_BERTH
 		dialogue_line = 0
@@ -140,7 +160,9 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
-	if not WORLD.grow(-9).has_point(point) or CAFE_WALLS.grow(5).has_point(point):
+	if not WORLD.grow(-9).has_point(point):
+		return false
+	if CAFE_WALLS.grow(5).has_point(point) or COTTAGE.grow(5).has_point(point) or SHOP.grow(5).has_point(point):
 		return false
 	return WEST_LAND.has_point(point) or EAST_LAND.has_point(point) or WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_ISLAND.has_point(point) or BEACON_PIER.has_point(point)
 
@@ -168,7 +190,7 @@ func _can_sail(point: Vector2) -> bool:
 
 
 func _dialogue_open() -> bool:
-	return stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE
+	return stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE
 
 
 func _destination() -> Vector2:
@@ -192,7 +214,31 @@ func _dock_ready() -> bool:
 	return ferry.distance_to(_destination()) <= 31.0 and velocity.length() <= 42.0
 
 
+func _home_action() -> String:
+	if stage != Stage.WALK_TO_PIER and stage != Stage.READY_TO_BOARD and stage != Stage.EXPLORE:
+		return ""
+	if player.distance_to(WOODPILE) <= 23.0:
+		return "Split a log" if wood_remaining > 0 else "No logs left in the woodlot"
+	if player.distance_to(COTTAGE_DOOR) <= 23.0:
+		return "Feed the wood burner" if wood > 0 else "The burner needs split wood"
+	if player.distance_to(SHOP_DOOR) <= 23.0:
+		return "Talk to the shopkeeper"
+	return ""
+
+
 func _interact() -> void:
+	if not _home_action().is_empty():
+		if player.distance_to(WOODPILE) <= 23.0 and wood_remaining > 0:
+			wood_remaining -= 1
+			wood += 1
+		elif player.distance_to(COTTAGE_DOOR) <= 23.0 and wood > 0:
+			wood -= 1
+			burn_time += BURN_DURATION
+		elif player.distance_to(SHOP_DOOR) <= 23.0:
+			return_stage = stage
+			stage = Stage.SHOP_SCENE
+			dialogue_line = 0
+		return
 	match stage:
 		Stage.INTRO:
 			dialogue_line += 1
@@ -228,6 +274,10 @@ func _interact() -> void:
 				stage = Stage.BEACON_SCENE
 		Stage.BEACON_SCENE:
 			stage = Stage.EXPLORE
+		Stage.SHOP_SCENE:
+			dialogue_line += 1
+			if dialogue_line == SHOP_LINES.size():
+				stage = return_stage
 
 
 func _draw() -> void:
@@ -241,6 +291,7 @@ func _draw() -> void:
 	_draw_beacon_island()
 	_draw_cafe()
 	_draw_trees()
+	_draw_home_island()
 	_draw_ferry()
 	if stage == Stage.WALK_TO_PIER:
 		_draw_crate(FLOUR)
@@ -255,12 +306,16 @@ func _draw() -> void:
 			_draw_story("MAEVE  /  LOUGHSIDE CAFÉ", CAFE_LINES[dialogue_line])
 		Stage.BEACON_SCENE:
 			_draw_story("THE FERRY LOG  /  BEACON ISLAND", BEACON_LINES[0])
+		Stage.SHOP_SCENE:
+			_draw_story("NIALL  /  ISLAND SHOP", SHOP_LINES[dialogue_line])
 
 
 func _draw_water() -> void:
 	for i in waves.size():
 		var drift := 5.0 * sin(time * 1.35 + float(i))
 		var point := (waves[i] + Vector2(drift, 0)).round()
+		if not WORLD.has_point(point):
+			continue
 		var width := 5.0 + float(i % 7) * 3.0
 		draw_rect(Rect2(point, Vector2(width, 2)), Color("#466c74") if i % 3 == 0 else Color("#385e69"))
 	if velocity.length() > 15.0:
@@ -270,17 +325,42 @@ func _draw_water() -> void:
 
 
 func _draw_land(area: Rect2, west: bool) -> void:
-	draw_rect(area.grow_individual(0, 0, 10, 0) if west else area.grow_individual(10, 0, 0, 0), Color("#507578"))
-	draw_rect(area.grow_individual(0, 0, 4, 0) if west else area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
+	draw_rect(area.grow(8) if west else area.grow_individual(10, 0, 0, 0), Color("#507578"))
+	draw_rect(area.grow(3) if west else area.grow_individual(4, 0, 0, 0), Color("#b9ac84"))
 	draw_rect(area, Color("#68784d"))
+	if west:
+		_draw_rocky_shore(area)
 	var path := Rect2(42, 264, 216, 43) if west else Rect2(724, 201, 132, 43)
 	draw_rect(path, Color("#9d906a"))
 	var branch := Rect2(96, 294, 50, 103) if west else Rect2(821, 234, 52, 54)
 	draw_rect(branch, Color("#9d906a"))
+	if west:
+		draw_rect(Rect2(76, 237, 25, 38), Color("#9d906a"))
+		draw_rect(Rect2(180, 196, 23, 74), Color("#9d906a"))
+		draw_rect(Rect2(191, 298, 20, 66), Color("#9d906a"))
 	for i in plants.size():
 		var point := plants[i].round()
 		if area.has_point(point) and not path.has_point(point) and not branch.has_point(point):
 			draw_rect(Rect2(point, Vector2(5 + i % 4, 3)), Color("#78885a") if i % 2 == 0 else Color("#536743"))
+
+
+func _draw_rocky_shore(area: Rect2) -> void:
+	for x in range(int(area.position.x) + 6, int(area.end.x) - 8, 9):
+		var height := 3 + (x * 3) % 7
+		draw_rect(Rect2(x, area.position.y + 1, 7, height), Color("#9c987f"))
+		draw_rect(Rect2(x + 2, area.end.y - height, 6, height), Color("#858a70"))
+	for y in range(int(area.position.y) + 14, int(area.end.y) - 10, 10):
+		var width := 4 + y % 7
+		draw_rect(Rect2(area.position.x, y, width, 7), Color("#b1a386"))
+		draw_rect(Rect2(area.position.x + width - 2, y + 6, 4, 2), Color("#566747"))
+		if y < 252 or y > 322:
+			draw_rect(Rect2(area.end.x - width, y, width, 7), Color("#8e9479"))
+	for y in range(314, 356, 7):
+		var x := 198 + (y * 11) % 13
+		draw_rect(Rect2(x, y, 4, 2), Color("#c5b181"))
+	for point: Vector2 in [Vector2(37, 236), Vector2(39, 263), Vector2(141, 178), Vector2(224, 220), Vector2(156, 341), Vector2(224, 355), Vector2(167, 386), Vector2(114, 413)]:
+		draw_rect(Rect2(point, Vector2(2, 7)), Color("#45583f"))
+		draw_rect(Rect2(point - Vector2(1, 2), Vector2(4, 3)), Color("#d7a785"))
 
 
 func _draw_pier(area: Rect2) -> void:
@@ -329,11 +409,44 @@ func _draw_cafe() -> void:
 
 
 func _draw_trees() -> void:
-	for point: Vector2 in [Vector2(48, 154), Vector2(92, 185), Vector2(175, 153), Vector2(206, 187), Vector2(51, 409), Vector2(183, 408), Vector2(224, 434), Vector2(771, 348), Vector2(812, 402), Vector2(930, 391), Vector2(907, 323)]:
+	for point: Vector2 in [Vector2(48, 154), Vector2(92, 185), Vector2(51, 409), Vector2(183, 408), Vector2(224, 434), Vector2(771, 348), Vector2(812, 402), Vector2(930, 391), Vector2(907, 323)]:
 		draw_rect(Rect2(point + Vector2(-3, 6), Vector2(6, 15)), Color("#504337"))
 		draw_rect(Rect2(point + Vector2(-16, -8), Vector2(34, 19)), Color("#364e3c"))
 		draw_rect(Rect2(point + Vector2(-11, -17), Vector2(25, 22)), Color("#496044"))
 		draw_rect(Rect2(point + Vector2(-5, -20), Vector2(13, 8)), Color("#61764f"))
+
+
+func _draw_home_island() -> void:
+	_draw_small_building(COTTAGE, Color("#806052"), "COTTAGE")
+	_draw_small_building(SHOP, Color("#596c65"), "ISLAND SHOP")
+	draw_rect(Rect2(111, 188, 10, 15), Color("#5d5150"))
+	if burn_time > 0.0:
+		draw_rect(Rect2(117, 220, 11, 10), GOLD)
+		for i in range(4):
+			var rise := fposmod(time * 12.0 + i * 8.0, 32.0)
+			var drift := sin(time + i) * 3.0 + rise * 0.3
+			draw_circle(Vector2(116.0 + drift, 186.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
+	draw_rect(Rect2(193, 368, 16, 11), Color("#705440"))
+	for i in range(wood_remaining):
+		draw_rect(Rect2(191 + i * 5, 364 - (i % 2) * 4, 10, 6), Color("#c19362"))
+	draw_string(ThemeDB.fallback_font, Vector2(171, 399), "WOODLOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, IVORY)
+	draw_string(ThemeDB.fallback_font, Vector2(38, 127), "HOME ISLAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, IVORY)
+
+
+func _draw_small_building(bounds: Rect2, roof: Color, label: String) -> void:
+	draw_rect(bounds.grow(3), Color("#485743"))
+	draw_rect(bounds, Color("#c6b38c"))
+	draw_rect(Rect2(bounds.position - Vector2(3, 1), Vector2(bounds.size.x + 6, 24)), roof.darkened(0.23))
+	for row in range(4):
+		var inset := (3 - row) * 4
+		var y := bounds.position.y - 7 + row * 6
+		draw_rect(Rect2(bounds.position.x + inset - 1, y, bounds.size.x - 2 * inset + 2, 6), roof.lightened(0.13 - row * 0.03))
+		for x in range(int(bounds.position.x) + inset + 5 + row % 2 * 5, int(bounds.end.x) - inset - 2, 10):
+			draw_rect(Rect2(x, y + 4, 6, 2), roof.darkened(0.17))
+	draw_rect(Rect2(bounds.position.x - 3, bounds.position.y + 17, bounds.size.x + 6, 5), roof.darkened(0.29))
+	draw_rect(Rect2(bounds.get_center().x - 7, bounds.end.y - 18, 14, 18), Color("#624538"))
+	draw_rect(Rect2(bounds.end.x - 17, bounds.end.y - 22, 11, 10), Color("#536970"))
+	draw_string(ThemeDB.fallback_font, bounds.position + Vector2(6, 36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, IVORY)
 
 
 func _draw_ferry() -> void:
@@ -434,7 +547,15 @@ func _draw_hud() -> void:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				detail = "%s   Light the beacon" % interact
+	var home_action := _home_action()
+	if not home_action.is_empty():
+		if home_action.begins_with("No ") or home_action.begins_with("The burner"):
+			detail = home_action
+		else:
+			detail = "%s   %s" % [interact, home_action]
 	var font := ThemeDB.fallback_font
+	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
+	draw_string(font, Vector2(680, 32), "WOOD %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 	draw_string(font, Vector2(28, 31), "LAST STOP, LOUGHSIDE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
 	draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
 	draw_string(font, Vector2(28, 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, IVORY)
