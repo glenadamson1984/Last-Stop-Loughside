@@ -278,6 +278,7 @@ func _ready() -> void:
 	_register_axis("pan_up", JOY_AXIS_RIGHT_Y, -1.0)
 	_register_axis("pan_down", JOY_AXIS_RIGHT_Y, 1.0)
 	_register_action("controls_help",[KEY_F1],[JOY_BUTTON_Y])
+	_register_action("chart_focus",[KEY_F],[JOY_BUTTON_Y])
 	_register_action("prev_tab",[KEY_Q],[JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("next_tab",[KEY_R],[JOY_BUTTON_RIGHT_SHOULDER])
 	_register_action("zoom_in",[KEY_EQUAL, KEY_KP_ADD],[JOY_BUTTON_RIGHT_SHOULDER])
@@ -2350,13 +2351,22 @@ func _destinations() -> Array:
 	if lost.unlocked():
 		places.append(["Rowan Bank",Lost.SCHOOL,Lost.BERTH])
 	places.append_array([["Mourne tent",mournes.TENT,EAST_BERTH],["Summit cairn",mournes.CAIRN,EAST_BERTH],["Dessie's shore",mournes.PIER,EAST_BERTH]])
+	places.append_array([["Red payphone",coast_trip.PHONE,BEACON_BERTH],["Giant's Steps",coast_trip.STEPS,BEACON_BERTH],["Ballybracken",coast_trip.DISTILLERY,BEACON_BERTH]])
+	# Append unlocks so buying the bakehouse cannot shift a live north coast pin.
 	if bakery.level>=3:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
-	places.append_array([["Red payphone",coast_trip.PHONE,BEACON_BERTH],["Giant's Steps",coast_trip.STEPS,BEACON_BERTH],["Ballybracken",coast_trip.DISTILLERY,BEACON_BERTH]])
 	return places
 
 
 func _chart_input() -> void:
+	if Input.is_action_just_pressed("chart_focus"):
+		var here := ferry if stage==Stage.SAILING else player
+		var to_player := here-_chart_focus()
+		var at_player: bool = zoom_level>0 and chart.offset.distance_to(to_player)<1.0
+		zoom_level = maxi(1,zoom_level)
+		chart.offset = Vector2.ZERO if at_player else to_player
+		_redraw()
+		return
 	if chart.handle(self):
 		return
 	var count := _destinations().size()
@@ -2490,8 +2500,13 @@ func _draw_chart() -> void:
 			_label(label_at+Vector2(12,21),text,17,GOLD)
 	if goal.is_finite():
 		var there := origin + goal*scale_factor
-		overlay.draw_arc(there,11,0,TAU,32,INK,4)
-		overlay.draw_arc(there,11,0,TAU,32,Color("#ff9972"),2)
+		if chart.WINDOW.grow(-10).has_point(there):
+			overlay.draw_arc(there,11,0,TAU,32,INK,4)
+			overlay.draw_arc(there,11,0,TAU,32,Color("#ff9972"),2)
+		else:
+			chart.edge_arrow(self,there,Color("#ff9972"))
+	if not chart.WINDOW.grow(-6).has_point(current):
+		chart.edge_arrow(self,current,Color.WHITE)
 	overlay.draw_rect(Rect2(0,0,960,57),INK)
 	overlay.draw_rect(Rect2(0,478,960,62),INK)
 	overlay.draw_rect(Rect2(648,0,312,540),INK)
@@ -2508,8 +2523,11 @@ func _draw_chart() -> void:
 		_label(Vector2(684,y),("Track quest" if preview_quest and row==0 else sites[row][0]),16,GOLD if row == chart_row else IVORY)
 		if row == pin:
 			overlay.draw_circle(Vector2(906,y-6),4,Color("#ff9972"))
-	_label(Vector2(525,500),"Zoom %d / 4" % (zoom_level+1),15,PauseBoard.MINT)
-	_label(Vector2(32,500),"White   You     Gold   Berths     Mint   People     Coral   Pin",16,IVORY)
+	var centred := zoom_level>0 and current.distance_to(chart.CENTRE)<2
+	var shortcut := "Y" if input_hint.begins_with("Stick") else "F"
+	_label(Vector2(430,500),shortcut+("  Find goal" if centred else "  Find me"),15,GOLD)
+	_label(Vector2(550,500),"Zoom %d / 4" % (zoom_level+1),15,PauseBoard.MINT)
+	_label(Vector2(24,500),"White  You    Gold  Berths    Mint  People    Coral  Pin",15,IVORY)
 	_label(Vector2(687,500),"%d / %d    destinations" % [chart_row+1,sites.size()],15,GOLD)
 	var hint := "A   Set route" if cafe_open else "Deliver flour to pin"
 	if not input_hint.begins_with("Stick") and cafe_open:

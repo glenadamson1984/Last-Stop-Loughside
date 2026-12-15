@@ -112,7 +112,9 @@ func bakery_progression() -> void:
 	b.purchase(g)
 	verify(not b.confirm and b.level==1)
 	g.coins = 2000
+	g.pin = g._destinations().size()-2
 	for level in range(1,6):
+		verify(g._destinations()[g.pin][0]=="Giant's Steps")
 		verify(b.level == level)
 		g.flour_bags = 6
 		g.yeast = 5
@@ -565,6 +567,11 @@ func menus() -> void:
 	await stick(JOY_AXIS_RIGHT_X,0.9)
 	await stick(JOY_AXIS_RIGHT_X,0.0)
 	verify(g.chart.offset.x>0)
+	var selected = g._chart_focus()
+	await pad(JOY_BUTTON_Y)
+	verify((g.chart.offset+selected).is_equal_approx(g.player))
+	await key(KEY_F)
+	verify(g.chart.offset==Vector2.ZERO and g._chart_focus()==selected and g.preview_quest)
 	await pad(JOY_BUTTON_B)
 	verify(g.book.page=="Quests")
 	await pad(JOY_BUTTON_B)

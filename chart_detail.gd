@@ -31,6 +31,19 @@ func handle(g) -> bool:
 	return keyboard
 
 
+func edge_arrow(g, target: Vector2, colour: Color) -> void:
+	var centre := WINDOW.get_center()
+	var ray := target-centre
+	var half := WINDOW.size*0.5-Vector2(12,12)
+	var tip := centre + ray/maxf(absf(ray.x)/half.x,absf(ray.y)/half.y)
+	var direction := ray.normalized()
+	var side := direction.orthogonal()
+	g.overlay.draw_circle(tip-direction*8,12,g.INK)
+	g.overlay.draw_colored_polygon(PackedVector2Array([
+		tip,tip-direction*14+side*7,tip-direction*11,tip-direction*14-side*7
+	]),colour)
+
+
 func draw(g, origin: Vector2, factor: float) -> void:
 	var o = g.overlay
 	var markers := [
