@@ -112,11 +112,11 @@ const INK := Color("#16282f")
 
 const CAFE_LINES := [
 	"Ach, %s, there you are. I thought I'd have to shut up shop.",
-	"Call in when you're passing. I'll have a wee loaf set by for you."
+	"Your grandad left a wee envelope for you. Made me promise I'd wait till you'd done the crossing. Here, I'll slip it into your bag."
 ]
 
 const INTRO_LINES := [
-	"Your grandad ran the Loughside ferry. After he died, the route fell quiet.",
+	"Eighteen years later, the light in the kitchen window is out. Since Grandad died, the ferry hasn't made a single crossing.",
 	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
 	"%s, there's flour down at West Pier. I'm out entirely. Any chance of one last run over to the café?"
 ]
@@ -208,6 +208,8 @@ var van_owned := false
 var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
+var memory = preload("res://crossing.gd").new()
+var legacy = preload("res://inheritance.gd").new()
 var bakery = preload("res://bakery.gd").new()
 var book = preload("res://island_book.gd").new()
 var mournes = preload("res://mournes.gd").new()
@@ -328,6 +330,8 @@ func _register_axis(action: StringName, axis: JoyAxis, value: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if bag_open and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
+		legacy.clicked = true
 	if event is InputEventMouseButton and event.pressed and (map_open or book.page == "Map"):
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom_level = clampi(zoom_level+(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1),0,3)
@@ -349,6 +353,11 @@ func _physics_process(delta: float) -> void:
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
+	if screen == Screen.PLAY and legacy.reading:
+		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
+			legacy.reading = false
+			_redraw()
+		return
 	if screen == Screen.PAUSE:
 		if book.page == "Bakery":
 			bakery.handle(self)
@@ -365,11 +374,16 @@ func _physics_process(delta: float) -> void:
 			if not bag_open and _season_input():
 				return
 			if Input.is_action_just_pressed("bag") or (bag_open and Input.is_action_just_pressed("pause_game")):
+				legacy.clicked = false
 				bag_open = not bag_open
 				_redraw()
 				return
 			if bag_open:
-				_tool_input()
+				legacy.drop = maxf(0,legacy.drop-delta)
+				if legacy.clicked or Input.is_action_just_pressed("interact"):
+					legacy.open(self)
+				else:
+					_tool_input()
 				_redraw()
 				return
 		if Input.is_action_just_pressed("journal") or (journal_open and Input.is_action_just_pressed("pause_game")):
@@ -427,6 +441,9 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	time += delta
+	if stage==Stage.INTRO:
+		memory.elapsed += delta
+		memory.shot += delta
 	if stage == Stage.INTRO and Input.is_action_just_pressed("skip_scene"):
 		stage = Stage.WALK_TO_PIER
 		dialogue_line = 0
@@ -532,7 +549,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
-		"bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
+		"inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
@@ -552,7 +569,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "bakery_state":
+		if key == "inheritance_step":
+			legacy.restore(state[key])
+		elif key == "bakery_state":
 			bakery.restore(state[key])
 		elif key == "friendships":
 			book.restore(state[key])
@@ -572,11 +591,16 @@ func _apply_game_state(state: Dictionary) -> void:
 			chapter.restore(state[key])
 		else:
 			set(key, state[key])
+	memory.elapsed = 0.0
+	memory.shot = 0.0
 	wake_fade = 0.0
 	# Old saves have no fatigue flag. A player awake at night still needs sleep.
 	var clock_minutes := fposmod(minutes, 1440.0)
 	tired = tired or clock_minutes >= BEDTIME or clock_minutes < WAKE_TIME
 	season_prompt = false
+	# Previous saves could already enter the cottage after the crossing.
+	if cafe_open and legacy.step == legacy.Step.LOCKED:
+		legacy.restore(legacy.Step.HOME)
 	orders.school = lost.step == Lost.Step.HOME
 	pin = clampi(pin,0,_destinations().size()-1)
 	if pin_site != "":
@@ -917,7 +941,9 @@ func _home_action() -> String:
 	if player.distance_to(WOODPILE) <= 23.0:
 		return "Split a log" if wood_remaining > 0 else "No logs left in the woodlot"
 	if player.distance_to(COTTAGE_DOOR) <= 23.0:
-		return "Enter cottage"
+		if legacy.step < legacy.Step.KEY:
+			return "Try locked cottage"
+		return "Unlock cottage" if legacy.step == legacy.Step.KEY else "Enter cottage"
 	if player.distance_to(SHOP_DOOR) <= 23.0:
 		return "Trade with Niall"
 	return ""
@@ -939,6 +965,8 @@ func _room_action() -> String:
 			return "Bring Maeve the flue"
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
 	if room == Room.HOME:
+		if legacy.step==legacy.Step.NOTE and inside.distance_to(legacy.DESK)<25:
+			return "Read Grandad's note"
 		if inside.x < 96 and inside.y >= 138:
 			return SLEEP_ACTION
 		if inside.distance_to(Vector2(200, 128)) < 27:
@@ -961,6 +989,10 @@ func _bake() -> void:
 
 func _inside_interaction() -> void:
 	match _room_action():
+		"Read Grandad's note":
+			legacy.step = legacy.Step.HOME
+			legacy.reading = true
+			pin = 0
 		"Give Maeve the blue letter":
 			_start_scene("blue_letter")
 		SLEEP_ACTION:
@@ -972,11 +1004,12 @@ func _inside_interaction() -> void:
 			player = CAFE_DOOR if from_cafe else COTTAGE_DOOR
 			room = Room.OUTSIDE
 			_update_camera(0.0, true)
-			if from_cafe and cafe_open and chapter.step == Chapter.Step.QUIET:
+			if from_cafe and cafe_open and not legacy.pending() and chapter.step == Chapter.Step.QUIET:
 				_start_scene("storm")
 		"Give Maeve the flour":
 			book.greet("Maeve",_day())
 			cafe_open = true
+			legacy.step = legacy.Step.LETTER
 			dialogue_line = 0
 			stage = Stage.CAFE_CUTSCENE
 		"Talk to Maeve":
@@ -1087,6 +1120,8 @@ func _chapter_action() -> String:
 		return "Manage bakery"
 	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
 		return "Deliver wholesale crate"
+	if legacy.pending():
+		return ""
 	var side: String = mournes.prompt(player)
 	if cafe_open and not side.is_empty():
 		return side
@@ -1205,6 +1240,8 @@ func _available_berths() -> Array:
 
 
 func _objective_berth() -> Vector2:
+	if legacy.pending():
+		return WEST_BERTH
 	if mournes.tracking != "":
 		return WEST_BERTH if mournes.destination(mournes.tracking) == mournes.GULL else EAST_BERTH
 	if book.current(self) == "Bread round":
@@ -1233,6 +1270,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return Vector2.INF
 	if not remote and docked_berth != berth:
 		return _boarding_point()
+	if legacy.pending():
+		return COTTAGE_DOOR
 	if mournes.tracking != "":
 		return mournes.destination(mournes.tracking)
 	if book.current(self) == "Bread round":
@@ -1370,6 +1409,12 @@ func _interact() -> void:
 				swing_time = 0.25
 				_show_notice("Split a log")
 		elif player.distance_to(COTTAGE_DOOR) <= 23.0:
+			if legacy.step < legacy.Step.KEY:
+				_talk("THE COTTAGE","Locked. Maybe Maeve knows where Grandad put the key." if legacy.step==legacy.Step.LOCKED else "That envelope Maeve gave me feels heavy. I should open my backpack with B.")
+				return
+			if legacy.step == legacy.Step.KEY:
+				legacy.step = legacy.Step.NOTE
+				sound.play("bell",0.35)
 			_enter(Room.HOME)
 		elif player.distance_to(SHOP_DOOR) <= 23.0:
 			return_stage = stage
@@ -1381,8 +1426,8 @@ func _interact() -> void:
 		return
 	match stage:
 		Stage.INTRO:
-			dialogue_line += 1
-			if dialogue_line == INTRO_LINES.size():
+			memory.advance(self)
+			if dialogue_line == INTRO_LINES.size()+memory.LINE_COUNT:
 				stage = Stage.WALK_TO_PIER
 		Stage.WALK_TO_PIER:
 			if player.distance_to(FLOUR) <= 28.0:
@@ -1533,6 +1578,8 @@ func _draw_interior() -> void:
 		draw_texture_rect_region(INTERIORS, Rect2(130, 69, 42, 32), Rect2(340, 857, 110, 107))
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
+	if room==Room.HOME and legacy.step==legacy.Step.NOTE:
+		legacy.desk(self)
 	if room == Room.HOME and tired:
 		for i in 3:
 			var drift := roundf(sin(time * 2 + i) * 1.5)
@@ -1596,6 +1643,9 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	if legacy.reading:
+		legacy.draw_note(self)
+		return
 	if screen == Screen.PAUSE and book.page == "Bakery":
 		bakery.draw(self)
 		return
@@ -1608,7 +1658,9 @@ func _draw_overlay() -> void:
 		_draw_season_prompt()
 		return
 	if bag_open:
-		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"))
+		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"),legacy.step>0)
+		if legacy.step>0:
+			legacy.draw_pocket(self,input_hint.begins_with("Stick"))
 		return
 	if journal_open:
 		_draw_journal()
@@ -2111,7 +2163,7 @@ func _draw_crate(at: Vector2) -> void:
 
 
 func _goal_position() -> Vector2:
-	if pin > 0 and cafe_open:
+	if pin > 0 and cafe_open and not legacy.pending():
 		return _pinned_goal()
 	return _story_goal()
 
@@ -2451,6 +2503,12 @@ func _draw_hud() -> void:
 			detail = home_action
 		else:
 			detail = "%s   %s" % [interact, home_action]
+	if legacy.pending() and stage==Stage.EXPLORE:
+		objective = legacy.GOALS[legacy.step]
+		if legacy.step==legacy.Step.LETTER:
+			detail = "B   Backpack     •     A   Open envelope" if controller else "B   Backpack     •     E   Open envelope"
+		elif legacy.step==legacy.Step.NOTE and room==Room.HOME and home_action.is_empty():
+			detail = "Read the note on the table by the stove"
 	var font := ThemeDB.fallback_font
 	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
 	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
@@ -2562,6 +2620,12 @@ func _draw_journal() -> void:
 	overlay.draw_rect(Rect2(120,62,720,416), INK)
 	overlay.draw_rect(Rect2(120,62,720,416), GOLD, false, 2)
 	_label(Vector2(160,110), "FERRY LOG     /     " + player_name, 16, GOLD)
+	if legacy.pending():
+		_label(Vector2(160,161),legacy.NAME,36)
+		_label(Vector2(160,226),legacy.GOALS[legacy.step],24,GOLD)
+		_paragraph(Vector2(160,278),legacy.HINTS[legacy.step],620)
+		_label(Vector2(160,437),"J / X    Close log",16,GOLD)
+		return
 	if chapter.step == Chapter.Step.REOPENED:
 		_round_log()
 		return
@@ -2617,7 +2681,7 @@ func _draw_cutscene() -> void:
 func _draw_story(title: String, line: String) -> void:
 	var portraits := ["MAEVE","UNA","NIALL","ROSIE","BRÍD","FINN"]
 	var face := portraits.find(title.get_slice("  /",0))
-	var top := -348 if stage == Stage.INTRO and dialogue_line == 2 else 0
+	var top := -348 if stage == Stage.INTRO and dialogue_line == memory.LINE_COUNT+2 else 0
 	overlay.draw_set_transform(Vector2(0,top))
 	overlay.draw_rect(Rect2(24,367,912,156), Color("#142832fa"))
 	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
@@ -3093,16 +3157,20 @@ func _notification(what: int) -> void:
 
 
 func _draw_intro() -> void:
+	if dialogue_line < memory.LINE_COUNT:
+		memory.draw(self)
+		return
+	var beat: int = dialogue_line-memory.LINE_COUNT
 	overlay.draw_texture_rect(WHEELHOUSE,Rect2(0,0,960,540),false)
 	for i in 12:
 		var y := 210 + fposmod(9*i,29)
 		var x := 447 + roundf(11 * sin(1.7*i))
 		var opacity := maxf(0,sin(time*1.6+i))
 		overlay.draw_rect(Rect2(x,y,5,1),Color(1.0,1.0,0.82,opacity))
-	if dialogue_line == 2:
-		_draw_story("MAEVE  /  A NOTE UNDER THE KEY", INTRO_LINES[2] % player_name)
+	if beat == 2:
+		_draw_story("MAEVE  /  A NOTE IN THE WHEELHOUSE", INTRO_LINES[2] % player_name)
 	else:
-		_draw_story("COMING HOME  /  WEST PIER", INTRO_LINES[dialogue_line])
+		_draw_story("WEST PIER  /  SPRING 1992", INTRO_LINES[beat])
 
 
 func _post_active() -> bool:

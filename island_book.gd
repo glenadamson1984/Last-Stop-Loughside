@@ -38,6 +38,9 @@ func quests(g) -> Array:
 	if g.cafe_open:
 		first = "Maeve received Grandad's flour."
 	entries.append(["First crossing",first,g.cafe_open,""])
+	if g.legacy.pending():
+		entries.append([g.legacy.NAME,g.legacy.GOALS[g.legacy.step],false,g.legacy.HINTS[g.legacy.step]])
+		return entries
 	if g.cafe_open:
 		entries.append(["The Fourth Stop",g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
 	if open:
@@ -57,6 +60,8 @@ func quests(g) -> Array:
 
 
 func current(g) -> String:
+	if g.legacy.pending():
+		return g.legacy.NAME
 	if g.pin > 0:
 		return ""
 	if g.mournes.tracking != "":

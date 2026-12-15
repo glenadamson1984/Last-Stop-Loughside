@@ -41,7 +41,7 @@ static func toolbar(target: Node2D, equipped: int, used: int, controller: bool) 
 	label(target, 843, 520, "%d / %d" % [used, CAPACITY], 17)
 
 
-static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int, controller: bool) -> void:
+static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int, controller: bool, pocket := false) -> void:
 	target.draw_rect(Rect2(0,0,960,540), Color("#0e1c26ca"))
 	target.draw_rect(Rect2(62,36,836,468), INK)
 	target.draw_rect(Rect2(62,36,836,468), GOLD, false, 2)
@@ -51,8 +51,11 @@ static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int
 		used += amounts[i]
 		for n in mini(amounts[i], CAPACITY - contents.size()):
 			contents.append(4 + i)
-	label(target, 100, 91, "Backpack", 30)
-	label(target, 382, 90, "%d / %d" % [used,CAPACITY], 21, GOLD)
+	if not pocket:
+		label(target, 100, 91, "Backpack", 30)
+		label(target, 382, 90, "%d / %d" % [used,CAPACITY], 21, GOLD)
+	else:
+		label(target,715,405,"Bag  %d / %d" % [used,CAPACITY],16,GOLD)
 	for i in CAPACITY:
 		var x := 100 + (i % 5) * 73
 		var y := 119 + floori(i / 5.0) * 73
@@ -60,9 +63,10 @@ static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int
 		target.draw_rect(Rect2(x,y,66,66), Color("#425e5d"), false, 1)
 		if i < contents.size():
 			icon(target, contents[i], Rect2(x+4,y+4,58,58))
-	label(target, 505, 86, "QUICK TOOLS", 17, GOLD)
+	if not pocket:
+		label(target, 505, 86, "QUICK TOOLS", 17, GOLD)
 	for i in TOOLS.size():
-		var y := 102 + i * 53
+		var y := 115 + i * 51
 		if i == equipped:
 			target.draw_rect(Rect2(502,y,350,50), Color("#425e5d"))
 		label(target, 516, y + 33, KEYS[i], 20, GOLD)

@@ -561,16 +561,11 @@ func fieldwork() -> void:
 
 func story() -> void:
 	g.screen = g.Screen.PLAY
-	for i in 3:
+	for i in g.INTRO_LINES.size()+g.memory.LINE_COUNT:
 		g._interact()
 	walk(g.COTTAGE_DOOR)
 	g._interact()
-	verify(g.room == g.Room.HOME)
-	g.wood = 1
-	walk(Vector2(200, 125))
-	g._interact()
-	verify(g.burn_time > 0)
-	walk(g.EXIT)
+	verify(g.room == g.Room.OUTSIDE and g.conversation != "")
 	g._interact()
 	walk(g.FLOUR)
 	g._interact()
@@ -590,7 +585,37 @@ func story() -> void:
 	verify(g.saves.write_slot(1, g._game_state()) == OK)
 	g._apply_game_state(g.saves.read_slot(1, g.new_game_state))
 	verify(g.room == g.Room.CAFE and g.cafe_open)
+	verify(g.legacy.step==g.legacy.Step.LETTER)
+	g.bag_open = true
+	g.legacy.open(g)
+	verify(g.legacy.step==g.legacy.Step.KEY)
+	g.legacy.open(g)
+	reload_game()
 	walk(g.EXIT)
+	g._interact()
+	verify(g.chapter.scene == "" and g._objective_berth()==g.WEST_BERTH)
+	east_pier()
+	cross(g.WEST_BERTH)
+	walk(Vector2(150,284))
+	walk(g.COTTAGE_DOOR)
+	g._interact()
+	verify(g.room == g.Room.HOME and g.legacy.step==g.legacy.Step.NOTE)
+	reload_game()
+	walk(g.legacy.DESK)
+	g._interact()
+	verify(g.legacy.reading and g.legacy.step==g.legacy.Step.HOME)
+	g.legacy.reading = false
+	g.wood = 1
+	walk(Vector2(200,125))
+	g._interact()
+	verify(g.burn_time>0)
+	walk(g.EXIT)
+	g._interact()
+	walk(Vector2(150,284))
+	walk(g._boarding_point())
+	g._interact()
+	cross(g.EAST_BERTH)
+	east_cafe()
 	g._interact()
 	verify(g.chapter.scene == "storm")
 	g._advance_scene()
