@@ -66,6 +66,11 @@ func draw(g, origin: Vector2, factor: float) -> void:
 		if pier==g.Chapter.PIER and not g.chapter.unlocked() or pier==g.Lost.PIER and not g.lost.unlocked():
 			continue
 		o.draw_rect(Rect2(origin+pier.position*factor,pier.size*factor),Color("#cc9367"))
+	if g.zoom_level>0 and g.minutes>=g.bakery.dispatch and g.minutes<g.bakery.finish:
+		for i in g.bakery.vans:
+			var van_at: Vector2 = origin+g.bakery.van_position(i,g.minutes)*factor
+			if WINDOW.has_point(van_at):
+				o.draw_texture_rect_region(g.MOTORS,Rect2(van_at-Vector2(12,13),Vector2(24,18)),Rect2(1080,142,408,297),Color.WHITE if i==0 else Color("#abb8ff"))
 	if g.zoom_level>0:
 		for i in range(0,g.groves.size(),5):
 			var point: Vector2 = g.groves[i]

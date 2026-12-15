@@ -138,7 +138,13 @@ func bakery_progression() -> void:
 			b.purchase(g)
 			b.purchase(g)
 			verify(g.coins == before-b.costs() and b.quantity == b.ORDER[b.staff])
-			verify(net>0)
+			verify(net>0 and b.margin(b.current)==net)
+			if b.staff==1:
+				var previous = b.save()
+				previous.erase("current")
+				previous.erase("history")
+				b.restore(previous)
+				verify(b.margin(b.current)==net and b.history.is_empty())
 			reload_game()
 			g.minutes = b.dispatch
 			if b.staff < 3:
@@ -147,6 +153,10 @@ func bakery_progression() -> void:
 				g._interact()
 			else:
 				verify(b.vans == (2 if b.staff==5 else 1))
+				for i in b.vans:
+					verify(b.van_position(i,b.dispatch)==b.van_position(i,b.finish))
+					verify(b.van_position(i,b.dispatch+20)==(Vector2(225,284) if i==0 else Vector2(-912,284)))
+					verify(b.van_position(i,b.dispatch+8)==b.van_position(i,b.finish-8))
 				b.tick(g)
 				verify(g.coins == before-b.costs())
 				reload_game()
@@ -155,6 +165,8 @@ func bakery_progression() -> void:
 			reload_game()
 			b.tick(g)
 			verify(b.quantity == 0 and g.coins == before+net)
+			verify(b.current.is_empty() and b.history.size()==b.staff)
+			verify(b.margin(b.history[0])==net and b.history[0].sales==income)
 			b.row = 2
 			b.purchase(g)
 			verify(not b.confirm)
@@ -166,12 +178,21 @@ func bakery_progression() -> void:
 			b.purchase(g)
 			reload_game()
 	verify(b.level==5 and b.staff==5 and b.delivered==55 and b.profit==175)
+	b.row = 2
+	b.purchase(g)
+	b.purchase(g)
+	g.minutes = b.finish
+	b.tick(g)
+	reload_game()
+	verify(b.history.size()==5 and b.history[0].vehicles==2 and b.history[4].loaves==7)
+	verify(b.delivered==75 and b.profit==240)
+	print("PASS wholesale accounts, old save migration and five-shift history")
 	verify(g._can_walk(b.DOOR) and not g._can_walk(b.WALL.get_center()))
 	g.player = b.DOOR
 	g._interact()
 	verify(g.book.page=="Bakery")
 	g._apply_game_state(g.new_game_state)
-	verify(b.level==1 and b.staff==0 and b.profit==0)
+	verify(b.level==1 and b.staff==0 and b.profit==0 and b.history.is_empty())
 	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
 
 
@@ -682,6 +703,26 @@ func menus() -> void:
 	g._input(click)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="Bakery")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	verify(g.bakery.accounts)
+	g.bakery.level=3
+	g.bakery.staff=1
+	g.bakery.row=2
+	g.coins=100
+	g.bakery.purchase(g)
+	g.bakery.purchase(g)
+	g.minutes=g.bakery.dispatch
+	await pad(JOY_BUTTON_A)
+	verify(g.screen==g.Screen.PLAY and g._destinations()[g.pin][1]==g.SHOP_DOOR)
+	verify(g.bakery.quantity==4 and g.coins==81)
+	g._apply_game_state(visit)
+	g.pin=0
+	await pad(JOY_BUTTON_START)
+	g._input(click)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_B)
+	verify(not g.bakery.accounts and g.book.page=="Bakery")
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="")
 	await pad(JOY_BUTTON_B)

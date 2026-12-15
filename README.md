@@ -58,6 +58,8 @@ Choose **Bakery** on the pause menu. Review each cost and confirm a second time 
 
 From level 3, visit the new shop on the road west of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
 
+Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and expected profit of a shift before you spend. The book keeps the five most recent paid shifts, with the day each started. Lifetime totals include older shifts. When a hand delivery is ready, press **E / A** in Accounts to pin Niall's shop and resume play.
+
 ## The Friday Post
 
 After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Bank. Trace the missing letters through Niall's shop and Maeve's café, then return to the shelter bell. This restores the weekly mail service. On subsequent Fridays, collect the post from the red box and take it to Niall for eight coins. You can finish a collection on a later day.

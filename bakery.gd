@@ -32,11 +32,15 @@ var delivered := 0
 var row := 0
 var confirm := false
 var message := ""
+var accounts := false
+var current := {}
+var history := []
 
 
 func save() -> Dictionary:
 	return {"level":level,"staff":staff,"day_started":day_started,"quantity":quantity,
-		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered}
+		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
+		"current":current.duplicate(),"history":history.duplicate(true)}
 
 
 func restore(state: Dictionary) -> void:
@@ -49,10 +53,15 @@ func restore(state: Dictionary) -> void:
 	vans = state.get("vans",0)
 	profit = state.get("profit",0)
 	delivered = state.get("delivered",0)
+	history = state.get("history",[]).duplicate(true)
+	current = state.get("current",{}).duplicate()
+	if quantity and current.is_empty():
+		current = receipt(day_started,quantity,vans)
 	reset_menu()
 
 
 func reset_menu() -> void:
+	accounts = false
 	row = 0
 	confirm = false
 	message = ""
@@ -129,6 +138,7 @@ func purchase(g) -> void:
 			day_started = g._day()
 			quantity = ORDER[staff]
 			vans = drivers()
+			current = receipt(day_started,quantity,vans)
 			dispatch = g.minutes + seconds()*2
 			finish = dispatch + (0 if vans==0 else 40)
 			message = "Shift started. Resume play to run the ovens."
@@ -138,9 +148,13 @@ func purchase(g) -> void:
 func settle(g) -> void:
 	if quantity == 0 or g.minutes < finish:
 		return
-	var pay := quantity*PRICE
+	var pay: int = current.sales
 	delivered += quantity
-	profit += pay-costs()
+	profit += margin(current)
+	history.push_front(current)
+	if history.size()>5:
+		history.pop_back()
+	current = {}
 	quantity = 0
 	vans = 0
 	g.coins += pay
@@ -154,6 +168,24 @@ func tick(g) -> void:
 
 
 func handle(g) -> void:
+	if not confirm and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+		accounts = not accounts
+		g._redraw()
+		return
+	if accounts:
+		if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game"):
+			accounts = false
+		elif Input.is_action_just_pressed("interact") and awaiting_drop(g.minutes):
+			var sites: Array = g._destinations()
+			for i in sites.size():
+				if sites[i][1]==g.SHOP_DOOR:
+					g.pin = i
+					g.book.page = ""
+					g._toggle_pause()
+					g._show_notice("Wholesale crate   •   Niall's shop")
+					break
+		g._redraw()
+		return
 	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game"):
 		if confirm:
 			confirm = false
@@ -178,6 +210,61 @@ func status(minutes: float) -> String:
 	return "On the road   •   %ds" % maxi(0,ceili((finish-minutes)/2))
 
 
+func receipt(day: int, count: int, vehicles: int) -> Dictionary:
+	return {"day":day,"loaves":count,"ingredients":count*UNIT_COST,
+		"wages":staff*WAGE,"sales":count*PRICE,"vehicles":vehicles}
+
+
+func margin(order: Dictionary) -> int:
+	return order.sales-order.ingredients-order.wages
+
+
+func draw_accounts(g) -> void:
+	var o = g.overlay
+	var pad: bool = g.input_hint.begins_with("Stick")
+	var action := "A" if pad else "E"
+	var hide := "B" if pad else "Esc"
+	var heading := "SHIFT IN PROGRESS" if quantity else "NEXT SHIFT"
+	if not quantity and day_started==g._day():
+		heading = "TOMORROW'S SHIFT"
+	o.draw_rect(Rect2(40,128,880,96),PAPER)
+	g._label(Vector2(58,155),heading,15,g.GOLD)
+	if not staff:
+		g._label(Vector2(58,191),"Hire your first baker at level 3 to supply wholesale orders.",18)
+	else:
+		var order := current if quantity else receipt(g._day(),ORDER[staff],drivers())
+		var route: String = ["Deliver by hand","Paddy drives","Paddy and Orla drive"][order.vehicles]
+		g._label(Vector2(58,187),"%d loaves    •    %s" % [order.loaves,route],18)
+		g._label(Vector2(58,211),"Paid up front" if quantity else "Needed up front",15,MINT)
+		g._label(Vector2(201,211),"%d coins" % (order.ingredients+order.wages),15,g.IVORY)
+		for i in 4:
+			var x := 442+i*119
+			g._label(Vector2(x,155),["Sales","Ingredients","Wages","Profit"][i],15,MINT)
+			g._label(Vector2(x,192),str([order.sales,-order.ingredients,-order.wages,margin(order)][i]),23,g.GOLD if i==3 else g.IVORY)
+	g._label(Vector2(40,255),"LAST FIVE PAID SHIFTS",15,g.GOLD)
+	g._label(Vector2(445,255),"Lifetime    •    %d loaves    •    %d coins profit" % [delivered,profit],16,MINT)
+	var columns := [57,189,356,463,570,718,831]
+	for i in columns.size():
+		g._label(Vector2(columns[i],286),["Day","Delivery","Loaves","Sales","Ingredients","Wages","Profit"][i],16,MINT)
+	for n in history.size():
+		var entry: Dictionary = history[n]
+		var y := 318+n*34
+		if n%2==0:
+			o.draw_rect(Rect2(40,y-23,880,33),PAPER)
+		var values := [entry.day+1,["By hand","1 van","2 vans"][entry.vehicles],entry.loaves,entry.sales,-entry.ingredients,-entry.wages,margin(entry)]
+		for i in columns.size():
+			g._label(Vector2(columns[i],y),str(values[i]),17,g.GOLD if i==6 else g.IVORY)
+	if history.is_empty():
+		g._label(Vector2(57,345),"Your next paid shift will appear here.",18)
+	var hint := "Wholesale orders only. You can start one shift per day."
+	if awaiting_drop(g.minutes):
+		hint = action+"   Pin Niall's shop and resume to deliver your crate"
+	elif quantity:
+		hint = "Resume play to keep the shift moving."
+	g._label(Vector2(40,505),hint,17,MINT)
+	g._label(Vector2(741,505),hide+"   Back to bakery",16,g.GOLD)
+
+
 func draw(g) -> void:
 	var o = g.overlay
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
@@ -187,6 +274,9 @@ func draw(g) -> void:
 		o.draw_rect(Rect2(40+n*177,77,170,5),g.GOLD if n<level else Color("#385763"))
 	g._label(Vector2(40,109),"%d per batch      •      %d / %d staff      •      %d / %d vans crewed" % [capacity(),staff,LIMIT[level-1],drivers(),FLEET[level-1]],18)
 	g._label(Vector2(620,109),status(g.minutes),16,MINT)
+	if accounts:
+		draw_accounts(g)
+		return
 	var options := ["Fully upgraded" if level==5 else "Upgrade   •   %d coins" % COST[level],
 		"Hire staff" if staff>=LIMIT[level-1] else "Hire %s   •   %d coins" % [CREW[staff],HIRE[staff]],"Start wholesale shift"]
 	for i in 3:
@@ -229,11 +319,24 @@ func draw(g) -> void:
 	g._label(Vector2(446,424),"%d loaves    •    %d coins profit" % [delivered,profit],18,MINT)
 	var info := blocked(g) if message=="" else message
 	g._label(Vector2(40,483),"Confirm purchase?    E / A   Yes     •     Esc / B   Cancel" if confirm else info,17,g.GOLD if confirm else MINT)
-	g._label(Vector2(40,518),"Up / Down   Choose     •     E / A   Select     •     Esc / B   Back",16,g.IVORY)
+	g._label(Vector2(40,518),"Up / Down   Choose     •     Left / Right   Accounts     •     E / A   Select     •     Esc / B   Back",16,g.IVORY)
+
+
+func van_position(index: int, minutes: float) -> Vector2:
+	var yard := Vector2(-198-60*index,248)
+	if index>=vans or minutes<dispatch or minutes>=finish:
+		return yard
+	var junction := Vector2(yard.x,284)
+	var stop := Vector2(225,284) if index==0 else Vector2(-912,284)
+	# Retrace the route home, with a short stop to unload halfway through.
+	var elapsed := minf(minutes-dispatch,finish-minutes)
+	if elapsed<2:
+		return yard.lerp(junction,elapsed/2)
+	return junction.lerp(stop,clampf((elapsed-2)/16,0,1))
 
 
 func draw_shop(g) -> void:
-	if level<3 or not g._visible_area().intersects(Rect2(-340,85,565,270)):
+	if level<3 or not g._visible_area().intersects(Rect2(-950,85,1210,270)):
 		return
 	g._draw_path(Rect2(-134,234,24,39))
 	g.draw_texture_rect_region(g.mournes.ART,Rect2(-158,111,135,133),Rect2(1029,500,502,486))
@@ -246,9 +349,5 @@ func draw_shop(g) -> void:
 			var x := -136+i*19+sin(g.time*1.6+i)*7
 			g._draw_avatar(Vector2(x,258).round(),Vector2.RIGHT,g.time*25,g,2+i)
 	for i in FLEET[level-1]:
-		var place := Vector2(-198-60*i,248)
-		if i<vans and g.minutes>=dispatch:
-			var t := clampf((g.minutes-dispatch)/40.0,0,1)
-			var stop := Vector2(225,284) if i==0 else Vector2(-912,284)
-			place = Vector2(place.x,284).lerp(stop,sin(t*PI))
+		var place := van_position(i,g.minutes)
 		g.draw_texture_rect_region(g.MOTORS,Rect2(place.round()-Vector2(26,31),Vector2(52,38)),Rect2(1080,142,408,297),Color.WHITE if i==0 else Color("#abb8ff"))
