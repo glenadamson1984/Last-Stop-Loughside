@@ -103,7 +103,9 @@ func quests(g) -> Array:
 		entries.append(["The Lost Island","The breakfast club is open." if done else g._rowan_objective(),done,"Deliver bread to the school." if done else ("Use T / Y by the bed to wait for the next season." if g._waiting() else g.Lost.HINTS[g.lost.step])])
 	if g.cafe_open:
 		var m = g.mournes
-		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"Earned 12 coins." if m.giant==4 else m.HINTS[m.giant]])
+		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"At three hearts Etta will lend you her camera." if m.giant==4 else m.HINTS[m.giant]])
+		if m.giant==4 and (hearts.get("Etta",0)>=3 or m.frame>0):
+			entries.append([m.FILM,m.film_task(day),m.frame==4,m.film_hint(day)])
 		entries.append([m.LUNCH,"Tin returned to Dessie." if m.lunch == 3 else m.MEALS[m.lunch],m.lunch==3,"Earned 6 coins." if m.lunch==3 else m.TIPS[m.lunch]])
 		var c = g.coast_trip
 		entries.append([c.TITLE,"One loaf daily for the night shift." if c.step==4 else c.GOALS[c.step],c.step==4,"Deliver daily at Ballybracken Distillery on Beacon Island." if c.step==4 else c.HINTS[c.step]])
@@ -265,7 +267,7 @@ func draw(g) -> void:
 		var choice: Array = list[row]
 		var active := current(g)
 		for i in list.size():
-			var y := 113+41*i
+			var y := 111+39*i
 			if row == i:
 				o.draw_rect(Rect2(44,y-27,368,38),Color("#365b5e"))
 			g._label(Vector2(57,y),list[i][0],18,g.GOLD if row==i else g.IVORY)

@@ -1258,7 +1258,6 @@ func _chapter_interact(action: String) -> void:
 		coast_trip.interact(self,action)
 		return
 	if action == mournes.prompt(player):
-		tracked = ""
 		mournes.interact(self,action)
 		return
 	if not action.is_empty() and action == _rowan_action():
@@ -1430,6 +1429,9 @@ func _local_action() -> String:
 func _interact() -> void:
 	if chapter.playing():
 		_advance_scene()
+		return
+	if conversation!="" and speaker==mournes.VIEWFINDER and mournes.frame==1:
+		mournes.snap(self)
 		return
 	if not conversation.is_empty():
 		conversation = ""
@@ -1798,6 +1800,8 @@ func _draw_contents() -> void:
 		_draw_game_menu()
 		return
 	if not conversation.is_empty():
+		if speaker in [mournes.VIEWFINDER,mournes.PRINT_TITLE]:
+			mournes.photo(self,speaker==mournes.PRINT_TITLE)
 		_draw_story(speaker, conversation)
 		return
 	match stage:
@@ -2608,7 +2612,7 @@ func _draw_hud() -> void:
 			if tracked==coast_trip.TITLE:
 				objective = coast_trip.GOALS[coast_trip.step]
 			elif mournes.tracking != "":
-				objective = mournes.objective()
+				objective = mournes.objective(_day())
 			elif book.current(self) == "Bread round":
 				objective = orders.objective(_day())
 			elif _mystery() and book.current(self) != "The Friday Post":
@@ -2863,6 +2867,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if title==mournes.VIEWFINDER:
+		hint = "A   Take photo" if controller else "E / Space   Take photo"
 	if chapter.playing() or stage == Stage.INTRO:
 		hint += "       Y  Skip scene" if controller else "       X  Skip scene"
 	_label(Vector2(left,507), hint, 15, Color("#9edacc"))
