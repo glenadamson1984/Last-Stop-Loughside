@@ -11,10 +11,91 @@ const HINTS := [
 	"Someone stole the brass bell. Look for the loose rope just left of the school door.",
 	"Erin saw the trolley stop at Market Square. Check the base of the fountain for a delivery tag.",
 	"The tag says West Pier. Sail home and search the net shed west of Niall's shop.",
-	"Bring the crate number to Constable Kerr. The station is east of the market stalls, on the road above them.",
+	"Give Constable Kerr your statement. Check the three clues at the desk. The station is east of the market stalls, on the road above them.",
 	"Constable Kerr presented you with a medal and 25 coins. See the medal above your cottage stove."
 ]
 const SCENES := ["bell_theft","bell_found","bell_award"]
+
+
+# The three discoveries persist in bell_case. Kerr takes a fresh statement
+# each time the skipper comes to the counter.
+const EXHIBITS := ["School gate", "Market Square", "West Pier"]
+const NOTES := [
+	"Erin saw a trolley head towards the fountain. A short length of blue rope lay at the gate.",
+	"A tag behind the fountain reads '24 / West Pier / one very heavy haddock'. There's brass polish on the back.",
+	"The bell was in crate 24. The blue rope round it matches the torn end at school. Davy Cole said 'haddock' before I showed him the tag."
+]
+const QUESTIONS := [
+	"What links the crate to the school?",
+	"How did the thief disguise the bell?",
+	"Whose story matches the false label?"
+]
+const ANSWERS := [
+	["The school ordered fish.", "The two ends of rope fit.", "Erin recognised the crate number."],
+	["He painted it blue.", "He passed it off as scrap.", "He sent it as a fish delivery."],
+	["Davy Cole's. He knew the fish.", "Erin's. She saw the trolley.", "The skipper's. I found the bell."]
+]
+const SOLUTION := [1,2,0]
+const RETRY := [
+	"What did ye find at both ends of the journey?",
+	"Read what he put on the freight tag.",
+	"Who knew what the tag said without seeing it?"
+]
+var opened := false
+var question := 0
+var selection := 0
+var hint := ""
+
+
+func begin() -> void:
+	opened=true
+	question=0
+	selection=0
+	hint=""
+
+
+func handle(g) -> void:
+	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
+		opened=false
+	elif Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down"):
+		selection=wrapi(selection+(-1 if Input.is_action_just_pressed("move_up") else 1),0,3)
+	elif Input.is_action_just_pressed("interact"):
+		if selection!=SOLUTION[question]:
+			hint=RETRY[question]
+		else:
+			question+=1
+			selection=0
+			hint=""
+			if question==QUESTIONS.size():
+				opened=false
+				g._start_scene("bell_award")
+	g._redraw()
+
+
+func draw(g) -> void:
+	var o=g.overlay
+	var mint := Color("#a9dfc9")
+	o.draw_rect(Rect2(0,0,960,540),Color("#0a1723e8"))
+	o.draw_rect(Rect2(38,32,884,476),g.INK)
+	o.draw_rect(Rect2(38,32,884,476),Color("#527274"),false,2)
+	g._label(Vector2(66,74),"EASTSHORE   /   THE SILENT BELL",22,g.GOLD)
+	g._label(Vector2(711,73),"STATEMENT    %d / 3" % (question+1),17,mint)
+	o.draw_line(Vector2(66,92),Vector2(894,92),Color("#527274"),2)
+	for i in 3:
+		var y := 126+i*119
+		g._label(Vector2(66,y),"0%d    %s" % [i+1,EXHIBITS[i].to_upper()],15,mint)
+		g._paragraph(Vector2(66,y+24),NOTES[i],343,16)
+	o.draw_rect(Rect2(439,111,455,334),Color("#213d47"))
+	g._label(Vector2(459,140),"CONSTABLE KERR",15,g.GOLD)
+	g._paragraph(Vector2(459,169),QUESTIONS[question],408,20)
+	for i in 3:
+		var y := 245+i*48
+		if selection==i:
+			o.draw_rect(Rect2(454,y-28,425,40),Color("#40625f"))
+		g._label(Vector2(465,y),("›   " if i==selection else "    ")+ANSWERS[question][i],18,g.GOLD if i==selection else g.IVORY)
+	g._paragraph(Vector2(460,391),hint,402,17)
+	var pad: bool = g.input_hint.begins_with("Stick")
+	g._label(Vector2(457,483),"D-pad   Choose       A   Answer       B   Leave" if pad else "Up / Down   Choose     E   Answer     Esc   Leave",16,mint)
 
 
 static func target(step: int) -> Vector2:
@@ -23,7 +104,7 @@ static func target(step: int) -> Vector2:
 
 static func action(g) -> String:
 	if g.bell_case<5 and g.player.distance_to(target(g.bell_case))<21:
-		return ["Meet Constable Kerr","Examine blue rope","Read freight tag","Check crate 24","Give Kerr the evidence"][g.bell_case]
+		return ["Meet Constable Kerr","Examine blue rope","Read freight tag","Check crate 24","Make a statement"][g.bell_case]
 	return ""
 
 
@@ -35,12 +116,12 @@ static func investigate(g) -> void:
 		0: g._start_scene("bell_theft")
 		1:
 			g.bell_case=2
-			g._talk("ERIN","That's not our bell rope. It's blue like the rope on a fish crate. A fella wheeled one past the fountain before school.")
+			g._talk("ERIN'S NOTE AT THE GATE","That's not our bell rope. It's blue like the rope on a fish crate. A fella wheeled one past the fountain before school.")
 		2:
 			g.bell_case=3
 			g._talk("A SOGGY FREIGHT TAG","Crate 24. West Pier net shed. Somebody's written 'one very heavy haddock' in pencil. The back is covered in brass polish.")
 		3: g._start_scene("bell_found")
-		4: g._start_scene("bell_award")
+		4: g.statement.begin()
 
 
 static func complete(g, scene: String) -> void:

@@ -68,6 +68,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var bell_case := 0
+var statement := Bell.new()
 const Repairs = preload("res://repairs.gd")
 var works := Repairs.new()
 const Town = preload("res://eastshore.gd")
@@ -410,6 +411,9 @@ func _physics_process(delta: float) -> void:
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
+	if screen==Screen.PLAY and statement.opened:
+		statement.handle(self)
+		return
 	if screen==Screen.PLAY and works.opened:
 		works.handle(self)
 		return
@@ -718,6 +722,7 @@ func _apply_game_state(state: Dictionary) -> void:
 		ferry = Vector2(829, 690)
 		velocity = Vector2.ZERO
 	bell_case=clampi(bell_case,0,5)
+	statement.opened=false
 	if map_version == 1:
 		_migrate_location()
 	if room == Room.OUTSIDE and stage != Stage.SAILING and (works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
@@ -995,7 +1000,7 @@ func _can_sail(point: Vector2) -> bool:
 
 
 func _dialogue_open() -> bool:
-	return chapter.playing() or not conversation.is_empty() or stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE or stage == Stage.SHOP_MENU
+	return statement.opened or chapter.playing() or not conversation.is_empty() or stage == Stage.INTRO or stage == Stage.CAFE_CUTSCENE or stage == Stage.BEACON_SCENE or stage == Stage.SHOP_SCENE or stage == Stage.SHOP_MENU
 
 
 func _destination() -> Vector2:
@@ -1860,6 +1865,9 @@ func _draw_overlay() -> void:
 
 
 func _draw_contents() -> void:
+	if statement.opened:
+		statement.draw(self)
+		return
 	if works.opened:
 		works.board(self)
 		return

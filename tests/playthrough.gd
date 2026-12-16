@@ -33,7 +33,7 @@ func test() -> void:
 	side_stories()
 	bakery_progression()
 	eastshore()
-	school_bell()
+	await school_bell()
 	restoration()
 	friendships()
 	climate()
@@ -134,6 +134,25 @@ func school_bell() -> void:
 		g.player=g.Bell.target(step)
 		verify(g._can_walk(g.player))
 		g._interact()
+		if step==4:
+			verify(g.statement.opened)
+			g.set_physics_process(true)
+			var snapshot=g.minutes
+			await key(KEY_E)
+			verify(g.statement.hint!="" and g.coins==before and g.minutes==snapshot)
+			await pad(JOY_BUTTON_B)
+			verify(not g.statement.opened and g.bell_case==4)
+			await pad(JOY_BUTTON_A)
+			verify(g.statement.opened and g.statement.hint=="")
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			await pad(JOY_BUTTON_A)
+			verify(g.statement.question==1)
+			await key(KEY_W)
+			await key(KEY_E)
+			verify(g.statement.question==2)
+			await key(KEY_E)
+			g.set_physics_process(false)
+			verify(not g.statement.opened and g.chapter.scene=="bell_award")
 		reload_game()
 		if step in [1,2]:
 			verify(not g.conversation.is_empty())
@@ -147,7 +166,7 @@ func school_bell() -> void:
 	g._interact()
 	g._interact()
 	verify(g.coins==before+25)
-	print("PASS six weekday school runs, classroom, clue saves, recovered bell and police medal")
+	print("PASS six weekday school runs, classroom, clue saves, statement retries and deductions, recovered bell and police medal")
 
 
 func eastshore() -> void:

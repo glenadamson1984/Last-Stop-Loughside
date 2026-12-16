@@ -26,10 +26,10 @@ const SCENES := {
 	"bell_found":[
 		["WEST PIER  /  THE NET SHED","A corner of tarpaulin lifts. There's the bell, with the school crest on it. The blue rope fits the cut end at the gate.","theft"],
 		["A MAN IN A FLAT CAP","I paid good money for that haddock. I mean... ah, away on.","theft"],
-		["THE SKIPPER","That's Davy Cole from the scrap yard. Best let Constable Kerr know before the next sailing.","theft"]
+		["THE SKIPPER","That's Davy Cole from the scrap yard. Funny thing is, the tag's still in my pocket. I haven't shown it to a soul.","theft"]
 	],
 	"bell_award":[
-		["CONSTABLE KERR","We caught up with Davy. Said he was only borrowing it. The year's worth of brass polish was a brave giveaway.","theft"],
+		["CONSTABLE KERR","Ye were right about the haddock, {name}. Davy admitted writing the tag. Says he was only borrowing the bell till the price of brass went up.","theft"],
 		["EASTSHORE PRIMARY","The children take turns ringing the bell. By the sixth go, half the village is outside with their coats on.","theft"],
 		["CONSTABLE KERR","For service to the islands, {name}. Your grandad would be proud. There's a wee something towards the repairs as well.","theft"]
 	],
