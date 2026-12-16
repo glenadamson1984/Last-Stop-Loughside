@@ -1356,20 +1356,42 @@ func round_trip() -> void:
 	g.stage = g.Stage.EXPLORE
 	g.cafe_open = true
 	g.chapter.step = g.Chapter.Step.REOPENED
+	g.legacy.step=g.legacy.Step.HOME
+	g.tracked="Tea on Willow Bank"
 	g.loaves = 4
-	g.berries = 3
+	g.berries = 0
+	verify(g.book.benefit(g,"Bread round").begins_with("29 coins"))
+	verify(g.book.current(g)=="Tea on Willow Bank" and g._chapter_goal(true)==g.Chapter.UNA)
 	for customer in [g.Chapter.UNA, g.GARAGE, g.Chapter.ROSIE]:
 		g.player = customer
 		g._interact()
 		print(g.conversation)
 		g._interact()
 	verify(g.orders.sold == 3 and g.coins == 37 and g.orders.invitation)
+	verify(g.book.benefit(g,"Bread round").begins_with("All paid"))
+	g.equipped=g.Kit.Tool.BARROW
+	for i in 3:
+		verify(g._objective_berth()==g.WEST_BERTH)
+		g.player=g._chapter_goal(true)
+		verify(g._can_walk(g.player) and g._ripe_bush()>=0)
+		g._interact()
+		verify(g.berries==i+1)
+	reload_game()
+	verify(g._objective_berth()==g.Chapter.BERTH and g._chapter_goal(true)==g.Chapter.ROSIE)
+	g.player=g.Chapter.ROSIE
+	var start=g.minutes
+	g.minutes+=1440
+	g.tracked="Bread round"
+	verify(g._order_action().begins_with("Deliver to Rosie"))
+	g.tracked="Tea on Willow Bank"
+	verify(g._order_action().begins_with("Share"))
+	g.minutes=start
 	g._interact()
 	verify(g.chapter.scene == "tea" and g.loaves == 0 and g.berries == 0)
 	verify(g.saves.write_slot(0, g._game_state()) == OK)
 	g._apply_game_state(g.saves.read_slot(0, g.new_game_state))
 	g._advance_scene(true)
-	verify(g.orders.picnic and g.orders.remaining(0) == 1)
+	verify(g.orders.picnic and g.orders.remaining(0) == 1 and g.tracked=="")
 	g.loaves = 2
 	g.player = g.Chapter.BELL
 	g._interact()

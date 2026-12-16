@@ -1232,6 +1232,8 @@ func _advance_scene(skip: bool = false) -> void:
 				sound.play("bell")
 		"tea":
 			orders.picnic = true
+			if tracked=="Tea on Willow Bank":
+				tracked=""
 			_show_notice("New customer   •   Finn McCool")
 		"storm":
 			chapter.step = Chapter.Step.BROKEN
@@ -1438,6 +1440,8 @@ func _objective_berth() -> Vector2:
 		return WEST_BERTH if coast_trip.step==3 and loaves==0 else BEACON_BERTH
 	if mournes.tracking != "":
 		return WEST_BERTH if mournes.destination(mournes.tracking) == mournes.GULL else EAST_BERTH
+	if book.current(self)=="Tea on Willow Bank" and orders.invitation:
+		return Chapter.BERTH if berries>=3 and loaves>0 else WEST_BERTH
 	if book.current(self) == "Bread round":
 		return _order_berth()
 	if _mystery() and book.current(self) != "The Friday Post":
@@ -1476,6 +1480,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return coast_trip.goal(self)
 	if mournes.tracking != "":
 		return mournes.destination(mournes.tracking)
+	if book.current(self)=="Tea on Willow Bank" and orders.invitation:
+		return _tea_goal()
 	if book.current(self) == "Bread round":
 		return _order_goal(berth)
 	if _mystery() and book.current(self) != "The Friday Post":
@@ -2805,8 +2811,10 @@ func _draw_hud() -> void:
 				objective = coast_trip.GOALS[coast_trip.step]
 			elif mournes.tracking != "":
 				objective = mournes.objective(_day())
+			elif book.current(self)=="Tea on Willow Bank":
+				objective=_tea_task()
 			elif book.current(self) == "Bread round":
-				objective = orders.objective(_day())
+				objective = "Bread round    •    %d deliveries left" % orders.remaining(_day())
 			elif _mystery() and book.current(self) != "The Friday Post":
 				objective = _rowan_objective()
 			elif _post_active():
@@ -3347,7 +3355,8 @@ func _order_target() -> int:
 
 func _order_action() -> String:
 	var customer := _order_target()
-	if customer == 2 and orders.invitation and not orders.picnic and berries >= 3 and loaves >= 1:
+	var delivering := tracked=="Bread round" and orders.due(2,_day())
+	if customer == 2 and not delivering and orders.invitation and not orders.picnic and berries >= 3 and loaves >= 1:
 		return "Share 1 loaf and 3 berries for tea"
 	if customer == -1 or not orders.due(customer, _day()):
 		return ""
@@ -3374,13 +3383,45 @@ func _fill_order() -> void:
 	_talk(customer + "  /  +%d COINS" % payment, line)
 
 
+func _tea_task() -> String:
+	if orders.picnic:
+		return "You shared tea at Willow Bank."
+	if not orders.invitation:
+		return "Finish a full day's deliveries."
+	if loaves==0:
+		return "Bake a loaf for Rosie's picnic."
+	if berries<3:
+		if not _has_berries(bushes.find(_tea_goal())):
+			return "Rest until the woodland berries ripen."
+		return "Pick blackberries    •    %d / 3 loads" % berries
+	return "Meet Rosie at Willow Bank."
+
+
+func _tea_goal() -> Vector2:
+	if loaves==0:
+		return COTTAGE_DOOR if flour_bags and yeast else SHOP_DOOR
+	if berries>=3:
+		return Chapter.ROSIE
+	# These bushes sit beside the woodland paths, away from buildings.
+	var soonest := INF
+	var next := COTTAGE_DOOR
+	for spot in Town.BERRIES:
+		var index := bushes.find(spot)
+		if index<0:
+			continue
+		if _has_berries(index):
+			return spot
+		if picked[index]<soonest:
+			soonest=picked[index]
+			next=spot
+	return next
+
+
 func _order_berth() -> Vector2:
 	if orders.remaining(_day()) == 0 and (orders.picnic or not orders.invitation):
 		return Vector2.INF
 	if loaves == 0:
 		return WEST_BERTH
-	if orders.invitation and not orders.picnic and berries >= 3:
-		return Chapter.BERTH
 	if docked_berth == Lost.BERTH and orders.due(4,_day()):
 		return Lost.BERTH
 	if docked_berth == Chapter.BERTH and (orders.due(2,_day()) or orders.due(3,_day())):
@@ -3401,8 +3442,6 @@ func _order_goal(berth := Vector2.INF) -> Vector2:
 		EAST_BERTH:
 			return Chapter.UNA if orders.due(0,_day()) else GARAGE
 		_:
-			if orders.invitation and not orders.picnic and berries >= 3:
-				return Chapter.ROSIE
 			return Chapter.ROSIE if orders.due(2,_day()) else Chapter.BELL
 
 

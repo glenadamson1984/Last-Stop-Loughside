@@ -98,10 +98,11 @@ func quests(g) -> Array:
 		entries.append([g.legacy.NAME,g.legacy.GOALS[g.legacy.step],false,g.legacy.HINTS[g.legacy.step]])
 		return entries
 	if g.cafe_open:
-		entries.append(["The Fourth Stop",g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
+		entries.append(["The Fourth Stop","The café is open. Grandad’s route is back on the timetable." if open else g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
 	if open:
-		entries.append(["Bread round",g.orders.objective(day),g.orders.remaining(day)==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])
-		entries.append(["Tea on Willow Bank","Bring Rosie a loaf and three berry loads." if g.orders.invitation else "Finish a full day's deliveries.",g.orders.picnic,"A picnic for a rather large guest."])
+		var remaining: int = g.orders.remaining(day)
+		entries.append(["Bread round","%d of %d deliveries made today." % [g.orders.count_customers()-remaining,g.orders.count_customers()],remaining==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])
+		entries.append(["Tea on Willow Bank",g._tea_task(),g.orders.picnic,"Finn has joined the bread round." if g.orders.picnic else ("Use the wheelbarrow to gather blackberries on Home Island. Take them and a loaf to Rosie." if g.orders.invitation else "Deliver to everyone in the ferry log on the same day. Rosie will put the kettle on.")])
 	if g.orders.picnic:
 		var post: String = g.post.objective(day)
 		entries.append(["The Friday Post",post if post else "Mail service restored. More post on Friday.",post.is_empty(),"Take the weekly mailbag from Willow Bank to Niall."])
@@ -123,6 +124,53 @@ func quests(g) -> Array:
 	return entries
 
 
+func category(g, title: String) -> String:
+	match title:
+		"First crossing", "The cottage key": return "MAIN STORY    /    CHAPTER 1"
+		"The Fourth Stop", "Tea on Willow Bank": return "MAIN STORY    /    CHAPTER 2"
+		"The Friday Post": return "FRIDAY SERVICE" if g.post.step==g.Post.Step.REGULAR else "MAIN STORY    /    CHAPTER 3"
+		"The Lost Island": return "MAIN STORY    /    CHAPTER 4"
+		"Bread round": return "DAILY ORDERS"
+	if title==g.works.TITLE:
+		return "RESTORATION"
+	if title==Town.SESSION:
+		return "FRIDAY ORDERS" if g.pub_day>=0 else "FRIENDSHIP"
+	return "SIDE QUEST"
+
+
+func benefit(g, title: String) -> String:
+	match title:
+		"First crossing": return "Maeve has a message from Grandad."
+		"The cottage key": return "Home Island    •    Cottage and oven"
+		"The Fourth Stop": return "Unlocks the daily bread round"
+		"Tea on Willow Bank": return "New customer and a mail route"
+		"The Friday Post":
+			var fee: int = g.Post.FEE + (2 if g.post.step==g.Post.Step.REGULAR and close_to("Rosie") else 0)
+			return "%d coins per mailbag" % fee
+		"The Lost Island": return "School breakfast    •    %d coins per loaf" % g.RoundBook.PRICES[4]
+		"Bread round":
+			var balance := 0
+			for i in g.orders.count_customers():
+				if g.orders.due(i,g._day()):
+					balance+=g.RoundBook.PRICES[i]
+			return "%d coins left to earn today" % balance if balance else "All paid    •    New orders tomorrow"
+	if title==g.works.TITLE:
+		return "Warmer home, faster ferry and a shortcut"
+	if title==Town.SESSION:
+		return "16 coins for two loaves"
+	if title==g.Bell.TITLE:
+		return "Community medal    •    25 coins"
+	if title==g.mournes.GIANT:
+		return "12 coins    •    A lead on a photograph"
+	if title==g.mournes.FILM:
+		return "15 coins and a keepsake print"
+	if title==g.mournes.LUNCH:
+		return "6 coins"
+	if title==g.coast_trip.TITLE:
+		return "Night shift orders    •    %d coins per loaf" % (12+2*int(close_to("Malachy")))
+	return ""
+
+
 func current(g) -> String:
 	if g.legacy.pending():
 		return g.legacy.NAME
@@ -137,6 +185,8 @@ func current(g) -> String:
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
 	if g.tracked == "The Friday Post" and g._post_active():
+		return g.tracked
+	if g.tracked=="Tea on Willow Bank" and not g.orders.picnic:
 		return g.tracked
 	if g.tracked == "Bread round" and g.orders.remaining(g._day()) > 0:
 		return g.tracked
@@ -279,6 +329,7 @@ func draw(g) -> void:
 		var list := quests(g)
 		var choice: Array = list[row]
 		var active := current(g)
+		g._label(Vector2(306,62),"Quest %d / %d" % [row+1,list.size()],14,MINT)
 		var first := clampi(row-5,0,maxi(0,list.size()-10))
 		for i in range(first,mini(list.size(),first+10)):
 			var y := 111+39*(i-first)
@@ -288,9 +339,12 @@ func draw(g) -> void:
 			var status := "DONE" if list[i][2] else ("ACTIVE" if list[i][0]==active else "OPEN")
 			g._label(Vector2(327,y),status,14,MINT if status=="DONE" else g.GOLD)
 		o.draw_rect(Rect2(435,86,481,362),PAPER)
-		g._label(Vector2(460,128),choice[0],26,g.GOLD)
-		g._paragraph(Vector2(460,178),choice[1],430,21)
-		g._paragraph(Vector2(460,260),choice[3],423,18)
+		g._label(Vector2(460,114),category(g,choice[0]),14,MINT)
+		g._label(Vector2(460,148),choice[0],25,g.GOLD)
+		g._paragraph(Vector2(460,186),choice[1],430,21)
+		g._paragraph(Vector2(460,252),choice[3],426,17)
+		o.draw_line(Vector2(460,359),Vector2(890,359),Color("#43616a"))
+		g._label(Vector2(460,386),benefit(g,choice[0]),17,g.GOLD)
 		g._label(Vector2(460,418),"Completed" if choice[2] else "E / A   Track and view on map",17,MINT)
 		g._label(Vector2(44,507),"Up / Down   Choose quest      •      M / View   Map",16,MINT)
 	g._label(Vector2(779,507),"Esc / B   Back",16,g.GOLD)
