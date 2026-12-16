@@ -33,6 +33,7 @@ If a previous save already has the café open, interact at the café entrance or
 | Equip or stow fishing rod | Left | D-pad left |
 | Equip or stow wheelbarrow | Right | D-pad right |
 | Casual chat near a neighbour | C | Y |
+| Give a favourite during casual chat | J | X |
 | Backpack | B or I | B |
 | Catch book inside backpack | J | X |
 | Ferry chart outdoors | M | Back |
@@ -98,6 +99,7 @@ Clues stay available after their season starts. When waiting for a clue, press *
 
 ## Island life
 
+- **Gifts** — Check a neighbour’s postcard under Friends for their favourite. During a casual chat, give one matching item from your bag to earn an extra heart. Each of the 24 regular neighbours accepts one gift every seven days until ten hearts. The giant has his own story instead.
 - **Wood and warmth** — Use the axe five times near a tree to add one log to your backpack. Each tree remembers your swings across saves. Split logs at the woodlot. Stumps sprout after two days. Saplings grow on days 7, 14 and 21. A tree is ready to chop again after a 28-day season once you and the van are clear. Feed the stove inside your cottage. Each log starts at 90 seconds of play and lasts 180 seconds in a fully restored cottage. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to preview the wake date and forecast. The prompt warns about unfinished holiday activities. Confirm to sleep until 07:00 or cancel with Esc or controller B. Sleeping after midnight but before 07:00 wakes you that same morning.
 - **Bread** — Buy flour and yeast for four coins at Niall's shop, then bake a loaf at the cottage. Alternatively buy wheat seed, sow it south of the cottage, water it twice when prompted, harvest and grind the wheat at the mill. Niall pays seven coins for bread.
 - **West fields** — Repair the Mill Burn bridge through Kelly's yard to unlock four more wheat beds. Read the sign south of the beds with four free backpack spaces for Kate's seed packets. Showers give newly sown wheat its first watering. Use the can when the blue drop returns. Each bed grows independently. Check Mill & wheat and West fields on the map for live watering and harvest counts. Morning reminders flag work due when you wake up unless a special event takes priority. At two hearts with Kate, revisit the sign after taking her seeds to read Granny's seed book. You can then turn one wheat into three seed packets at the sign.

@@ -266,7 +266,22 @@ func casual_chat() -> void:
 	await key(KEY_E)
 	await key(KEY_C)
 	verify(g.book.hearts["Bert"]==3)
+	g.jam=2
+	await key(KEY_J)
+	verify(g.jam==1 and g.book.hearts["Bert"]==4 and not g.journal_open)
 	await key(KEY_E)
+	reload_game()
+	await pad(JOY_BUTTON_Y)
+	await pad(JOY_BUTTON_X)
+	verify(g.jam==1 and g.book.hearts["Bert"]==4)
+	await pad(JOY_BUTTON_A)
+	g.minutes+=7*1440
+	g.player=g.Town.position(13,g.minutes)
+	await pad(JOY_BUTTON_Y)
+	await pad(JOY_BUTTON_X)
+	verify(g.jam==0 and g.book.hearts["Bert"]==6)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.chatting=="")
 	print("PASS moving neighbour, chat pauses time, controller chat without trading")
 
 

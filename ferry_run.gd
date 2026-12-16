@@ -634,7 +634,9 @@ func _physics_process(delta: float) -> void:
 	elif not _dialogue_open():
 		_walk(direction, delta)
 	var target := _chat_target() if Input.is_action_just_pressed("chat") else -1
-	if target>=0:
+	if book.chatting!="" and conversation!="" and Input.is_action_just_pressed("journal"):
+		book.give(self)
+	elif target>=0:
 		_chat(target)
 	elif Input.is_action_just_pressed("interact"):
 		_interact()
@@ -1721,6 +1723,7 @@ func _interact() -> void:
 		mournes.snap(self)
 		return
 	if not conversation.is_empty():
+		book.chatting=""
 		conversation = ""
 		return
 	if room != Room.OUTSIDE and not _dialogue_open():
@@ -3286,6 +3289,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint = "A   Take photo" if controller else "E / Space   Take photo"
 	if chapter.playing() or stage == Stage.INTRO:
 		hint += "       Y  Skip scene" if controller else "       X  Skip scene"
+	if book.chatting!="" and not conversation.is_empty():
+		hint+="       "+book.gift_hint(self,book.chatting,controller)
 	_label(Vector2(left,507), hint, 15, Color("#9edacc"))
 	overlay.draw_set_transform(Vector2.ZERO)
 
@@ -3559,6 +3564,8 @@ func _chat(person: int) -> void:
 		Town.speak(self,person-10,true)
 	else:
 		_talk(NEIGHBOURS[person].to_upper(),SMALL_TALK[person][_day()%2])
+	if not conversation.is_empty():
+		book.chatting=who
 
 
 func _resident_pose(pose: Array, person: int) -> void:

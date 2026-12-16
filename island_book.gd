@@ -34,11 +34,79 @@ var row := 0
 var prior := []
 
 
+# A gift is only offered in a voluntary chat, never during a sale or story.
+const FAVOURITES := {
+	"Maeve":["jam","bramble jam","I'll keep it on the top shelf. That's where I hide the good stuff from myself."],
+	"Una":["seeds","wheat seed","I'll put a row in beside the gate. You'll see it from the boat come summer."],
+	"Niall":["loaves","a loaf","A loaf I don't have to put through the till! Here, I'll eat the evidence."],
+	"Rosie":["berries","berries","Just like the ones your granny hid under the post in my bicycle basket."],
+	"Bríd":["jam","bramble jam","That jar's the very size for my spare washers. Give me ten minutes with a spoon."],
+	"Finn":["loaves","a loaf","That's lunch sorted. I've a glove box full of butter and no gloves."],
+	"Etta":["berries","berries","I'll leave a few by the tent. If there's one enormous purple tongue in my next photo we'll know."],
+	"Dessie":["loaves","a loaf","Half for me and half for the ducks. They'll get the bigger half, as usual."],
+	"Malachy":["wheat","wheat","Look at that colour. My da could tell which field it came from just by the smell."],
+	"Seamus":["fish","a trout","Into the pan with you. The fish, I mean. You're grand where you are."],
+	"Niamh":["jam","bramble jam","I'll call the next tune The Sticky Fiddle. Best wash my hands first."],
+	"Hugh":["wood","a log","A pair of spoons in there somewhere. Give me a quiet afternoon and nobody else will have one."],
+	"Grace":["loaves","a loaf","The last time I left my lunch in the surgery a terrier took it home. I'll guard this one."],
+	"Rory":["fish","a trout","That's me in the cat's good books. You'd think I was the one living in his house."],
+	"Agnes":["berries","berries","Purple wool for the new scarf! I'll dye it out the back. The sink's only just gone white again."],
+	"Dr Dev":["loaves","a loaf","First proper lunch I've had all week. Sit a minute and have the heel with me."],
+	"Janet":["jam","bramble jam","I'll fetch the scones. We've time before the next appointment if we don't chew."],
+	"Mabel":["berries","berries","I press the leaves between the pages. The fruit never gets that far."],
+	"Ciaran":["loaves","a loaf","Fits the satchel lovely. I'll have to deliver that parcel now to make room."],
+	"Aoife":["seeds","wheat seed","I'll tuck these in among the poppies. You'll know my garden by the noise of the sparrows."],
+	"Owen":["wood","a log","There's a nice grain in that. Might make a wee ferry for the school windowsill."],
+	"Kate":["wheat","wheat","Feel how dry that is. Your granny used to shake a handful by her ear like a box of matches."],
+	"Bert":["jam","bramble jam","I used to take a jar on the first crossing. Your grandad brought a spoon. Neither of us ever remembered the bread."],
+	"Leah":["berries","berries","Hear that wee pop? I'm recording it for the sound of rain on a tin roof."]
+}
+var gifts := {}
+var chatting := ""
+
+
+func gift_hint(g, who: String, controller: bool) -> String:
+	if not FAVOURITES.has(who) or hearts.get(who,0)>=10:
+		return ""
+	var left: int = gifts.get(who,-7)+7-g._day()
+	if left>0:
+		return "Next gift in %d day%s"%[left,"" if left==1 else "s"]
+	var fav: Array = FAVOURITES[who]
+	if g.get(fav[0])<1:
+		return "Likes "+fav[1]
+	return ("X" if controller else "J")+"   Give "+fav[1]+"   (+1 heart)"
+
+
+func give(g) -> void:
+	var who := chatting
+	if not FAVOURITES.has(who) or hearts.get(who,0)>=10 or gifts.get(who,-7)+7>g._day():
+		return
+	var fav: Array = FAVOURITES[who]
+	if g.get(fav[0])<1:
+		return
+	g.set(fav[0],g.get(fav[0])-1)
+	gifts[who]=g._day()
+	hearts[who]=hearts.get(who,0)+1
+	g.conversation=fav[2]
+	g.sound.play("bell",0.5,1.3)
+	if who in Town.NAMES and hearts[who]==5:
+		g.coins+=5
+		g.conversation+=" Here, five coins for the ferry fund."
+	if who=="Kate" and hearts[who]==2:
+		g._show_notice(g.fields.hint(g))
+	if who=="Leah" and hearts[who]==3:
+		g._show_notice("New story   •   Ask Leah about her tape")
+	if who=="Maeve" and hearts[who]==2:
+		g._show_notice("New story   •   The Spare Chair")
+
+
 func save() -> Dictionary:
-	return {"hearts":hearts.duplicate(),"last":last.duplicate(),"wishes":wishes.duplicate()}
+	return {"gifts":gifts.duplicate(),"hearts":hearts.duplicate(),"last":last.duplicate(),"wishes":wishes.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
+	chatting=""
+	gifts=state.get("gifts",{}).duplicate()
 	hearts = state.get("hearts",{}).duplicate()
 	last = state.get("last",{}).duplicate()
 	wishes = state.get("wishes",{}).duplicate()
@@ -81,6 +149,12 @@ func card(g) -> void:
 	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
 	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
 	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	if FAVOURITES.has(person):
+		var left: int = gifts.get(person,-7)+7-g._day()
+		var status := "  •  Next gift in %dd"%left if left>0 else "  •  Give during chat"
+		if n>=10:
+			status="  •  Full hearts"
+		g._label(Vector2(314,316),"Likes "+FAVOURITES[person][1]+status,16,MINT)
 	if person=="Maeve":
 		g._label(Vector2(314,258),g.sunday.objective(g) if g.sunday.available(g) else "Two hearts unlock The Spare Chair.",17,g.GOLD)
 	if person=="Kate":
