@@ -35,6 +35,7 @@ func test() -> void:
 	morning_ferry()
 	festivals()
 	spring_fair()
+	regatta()
 	catch_book()
 	preserves()
 	sunday_table()
@@ -1197,6 +1198,44 @@ func catch_book() -> void:
 	verify(c.totals==[0,0,0,0,0] and g._green_edge()==g.GREEN_EDGE)
 	print("PASS five fishing records, brass reel, improved price and slot isolation")
 
+
+func regatta() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.docked_berth=g.EAST_BERTH
+	g.ferry=g.EAST_BERTH
+	var f=g.festival
+	var before=g.coins
+	g._rest_until(36*1440+600)
+	g.player=f.SQUARE
+	verify(f.today(g)==f.SUMMER)
+	g._interact()
+	finish_scene("regatta_start")
+	verify(g._chapter_goal()==g._boarding_point())
+	g.player=g._boarding_point()
+	g._interact()
+	via(f.GATES[2])
+	verify(f.step==1)
+	for i in 3:
+		verify(g._goal_position()==f.GATES[i])
+		g.minutes+=10
+		via(f.GATES[i])
+		reload_game()
+		verify(f.step==i+2)
+	verify(f.result==10 and f.best==10 and g._goal_position()==g.EAST_BERTH)
+	cross(g.EAST_BERTH)
+	g.player=f.SQUARE
+	g._interact()
+	finish_scene("regatta_end")
+	verify(g.coins==before+20 and f.keepsakes==8 and f.step==5)
+	verify(f.choir_entry(g) not in g.book.quests(g))
+	g._rest_until(148*1440+600)
+	verify(f.today(g)==f.SUMMER and f.step==0 and f.best==10 and f.result<0)
+	print("PASS regatta, out of order flags, resume, award and record")
 
 func spring_fair() -> void:
 	g._apply_game_state(g.new_game_state)

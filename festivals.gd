@@ -2,14 +2,14 @@ extends RefCounted
 
 # The calendar stores absolute days so a missed or completed year can never
 # supply next year's stamps. Keepsakes survive the end of the event.
-const DATES := [82,108,8]
-const TITLES := ["Turnip Night","The Christmas Parcel","The Spring Tasting"]
+const DATES := [82,108,8,36]
+const TITLES := ["Turnip Night","The Christmas Parcel","The Spring Tasting","Summer Regatta"]
 const BELLS := "Five Little Bells"
-const TASKS := [TITLES[0],TITLES[1],TITLES[2],BELLS]
+const TASKS := [TITLES[0],TITLES[1],TITLES[2],TITLES[3],BELLS]
 const SQUARE := Vector2(2023,793)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
-const OPEN := ["turnip_start","parcel_start","tasting_start"]
-const END := ["turnip_end","parcel_end","tasting_end"]
+const OPEN := ["turnip_start","parcel_start","tasting_start","regatta_start"]
+const END := ["turnip_end","parcel_end","tasting_end","regatta_end"]
 const TRAIL := ["Follow the paw prints","Find the hare that sings","Find the doctor's light"]
 const CLUES := [
 	"The school lanterns are by the pub, vets and surgery. First up, a dog with a sore paw.",
@@ -47,15 +47,18 @@ var keepsakes := 0
 
 
 func save() -> Dictionary:
-	return {"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
+	return {"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
 
 
 func restore(data: Dictionary) -> void:
+	start_time=data.get("start_time",-1.0)
+	result=data.get("result",-1.0)
+	best=data.get("best",-1.0)
 	voices=clampi(data.get("voices",0),0,31)
 	played=data.get("played",false)
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
-	keepsakes=clampi(data.get("keepsakes",0),0,7)
+	keepsakes=clampi(data.get("keepsakes",0),0,15)
 
 
 func today(g) -> int:
@@ -67,6 +70,8 @@ func today(g) -> int:
 func sync(g) -> void:
 	if date!=g._day():
 		date=g._day()
+		start_time=-1.0
+		result=-1.0
 		voices=0
 		played=false
 		step=0
@@ -97,6 +102,8 @@ func choir_entry(g) -> Array:
 
 
 func objective(g) -> String:
+	if racing(g):
+		return COURSE[step-1]+"   •   "+clock(g) if g.stage==g.Stage.SAILING else "Board the ferry for the regatta"
 	if step==0:
 		return TITLES[today(g)]+" at Market Square"
 	if step==4:
@@ -111,13 +118,17 @@ func objective(g) -> String:
 func entry(g) -> Array:
 	var hint := "Today only. Find the fountain between the pub and vets in Eastshore. Come back before midnight."
 	if step in [1,2,3]:
-		hint=GUIDE[step-1] if today(g)==SPRING else CLUES[step-1] if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
+		hint="Sail through the red, yellow and mint flags in order. Timing starts at red. Every finisher wins. Return to Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else CLUES[step-1] if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
 		hint="Meet Erin by the fountain for the last surprise."
 	return [TITLES[today(g)],objective(g),step==5,hint]
 
 
 func target(g) -> Vector2:
+	if racing(g):
+		return GATES[step-1]
+	if today(g)==SUMMER:
+		return SQUARE
 	if today(g)==SPRING:
 		return SQUARE+CHOIR[JUDGES[step-1]] if step in [1,2,3] else SQUARE
 	if step==5 and next_bell()>=0:
@@ -137,6 +148,8 @@ func singer(g) -> int:
 func prompt(g) -> String:
 	if today(g)<0:
 		return ""
+	if today(g)==SUMMER:
+		return ("Meet Erin" if step in [0,4] else "Check the course") if step<5 and g.player.distance_to(SQUARE)<23 else ""
 	if today(g)==SPRING:
 		return spring_prompt(g)
 	var i := singer(g)
@@ -157,6 +170,12 @@ func prompt(g) -> String:
 
 func interact(g) -> void:
 	var kind := today(g)
+	if kind==SUMMER:
+		if step in [0,4]:
+			g._start_scene(OPEN[kind] if step==0 else END[kind])
+		else:
+			g._talk("ERIN",entry(g)[3])
+		return
 	if kind==SPRING:
 		spring_serve(g)
 		return
@@ -213,6 +232,13 @@ func complete(g, scene: String) -> void:
 	elif scene in END and step==4:
 		step=5
 		keepsakes |= 1<<today(g)
+		if today(g)==SUMMER:
+			played=true
+			g.coins+=20
+			sync(g)
+			g.sound.play("bell")
+			g._show_notice("20 coins   •   Regatta flag   •   "+clock(g))
+			return
 		if today(g)==SPRING:
 			played=true
 			g.coins+=30
@@ -260,6 +286,11 @@ func draw(g) -> void:
 	if kind<0:
 		return
 	g.Civic.child(g,0,SQUARE-Vector2(0,12),Vector2.DOWN)
+	if kind==SUMMER:
+		course(g)
+		for side in [-1,1]:
+			flag(g,SQUARE+Vector2(18*side,-8),Color(COLOURS[side+1]))
+		return
 	for i in CHOIR.size():
 		var at: Vector2 = SQUARE+CHOIR[i]
 		g.Civic.child(g,i+1,at,Vector2.DOWN)
@@ -297,6 +328,9 @@ func ring(g, delta: float) -> void:
 
 func film(g, beat: Array, pan: float) -> void:
 	var o=g.overlay
+	if today(g)==SUMMER:
+		race_film(g,beat,pan)
+		return
 	if today(g)==SPRING:
 		tasting(g,beat,pan)
 		return
@@ -425,3 +459,95 @@ func tasting(g,beat: Array,pan: float) -> void:
 		ribbon(o,Vector2.ZERO)
 		o.draw_set_transform(Vector2.ZERO)
 	g._draw_story(beat[0],beat[1])
+
+
+const SUMMER := 3
+const GATES := [Vector2(1030,184),Vector2(580,475),Vector2(1080,505)]
+const COURSE := ["Beacon turn","Home turn","Willow turn"]
+const COLOURS := ["#f87154","#ffcc46","#84efbd"]
+var start_time := -1.0
+var result := -1.0
+var best := -1.0
+
+
+func racing(g) -> bool:
+	return step in [1,2,3] and today(g)==SUMMER
+
+
+func guided(g) -> bool:
+	return racing(g) and g.tracked==TITLES[SUMMER] and g.pin==0
+
+
+func clock(g) -> String:
+	if result>=0:
+		return "%.1f s"%result
+	return "%.1f s"%((g.minutes-start_time)/2.0) if start_time>=0 else "Start at first flag"
+
+
+func pass_gate(g) -> void:
+	if not racing(g) or g.ferry.distance_to(GATES[step-1])>48:
+		return
+	if step==1:
+		start_time=g.minutes
+	g.sound.play("bell",0.6,0.9+step*0.15)
+	step+=1
+	if step==4:
+		result=maxf(0,(g.minutes-start_time)/2.0)
+		if best<0 or result<best:
+			best=result
+		g._show_notice("Finish   •   "+clock(g)+"   •   Return to Erin")
+	else:
+		g._show_notice("Flag %d of 3   •   "%(step-1)+COURSE[step-1]+" next")
+
+
+func flag(o, at: Vector2, colour: Color) -> void:
+	o.draw_rect(Rect2(at+Vector2(-1,-22),Vector2(2,22)),Color("#522e31"))
+	for i in 12:
+		o.draw_rect(Rect2(at+Vector2(1+i,-22+floori(i/3.0)),Vector2(1,9-floori(i*0.67))),colour)
+	o.draw_rect(Rect2(at+Vector2(-7,-3),Vector2(14,4)),Color("#fff2bd"))
+	o.draw_rect(Rect2(at+Vector2(-6,1),Vector2(12,3)),colour)
+
+
+func course(g) -> void:
+	if not racing(g):
+		return
+	for i in range(step-1,3):
+		var at: Vector2 = GATES[i]
+		var colour := Color(COLOURS[i])
+		for side in [-1,1]:
+			flag(g,at+Vector2(0,side*46+roundf(sin(g.time*3))),colour)
+		if step-1==i:
+			g.draw_arc(at,48,0,TAU,48,colour,2)
+
+
+func chart(g, origin: Vector2, factor: float) -> void:
+	if not racing(g):
+		return
+	for i in 3:
+		var at: Vector2 = origin+GATES[i]*factor
+		if i<2:
+			g.overlay.draw_dashed_line(at,origin+GATES[i+1]*factor,Color("#fff2bd"),2,6)
+		flag(g.overlay,at,Color(COLOURS[i]) if i>=step-1 else Color("#76838d"))
+
+
+func race_film(g, beat: Array, pan: float) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),g.INK)
+	o.draw_rect(Rect2(0,0,960,367),Color("#227785"))
+	for i in 125:
+		var x := fposmod(i*113-g.time*43,1040)-64
+		o.draw_rect(Rect2(x,i*67%365,26+i%37,4),Color("#76c3be"))
+	for i in 25:
+		var y := 30+roundf(36*sin(PI*i/24.0))
+		o.draw_rect(Rect2(i*40,y,42,3),g.INK)
+		for j in 7:
+			o.draw_rect(Rect2(i*40+2*j,y+j*4,28-4*j,4),Color(COLOURS[i%3]))
+	for i in 3:
+		o.draw_set_transform(Vector2(148+333*i,213+roundf(5*sin(i+g.time*2))),0,Vector2(4,4))
+		flag(o,Vector2.ZERO,Color(COLOURS[i]))
+	o.draw_set_transform(Vector2.ZERO)
+	var hull := Vector2(260+g.chapter.beat*215+pan*215,279+roundf(5*sin(g.time*2)))
+	for i in 10:
+		o.draw_rect(Rect2(hull.x-180+i*6,hull.y+24+i*4,250-i*22,3),Color("#b7ede2"))
+	o.draw_texture_rect_region(g.FERRY_ART,Rect2(hull-Vector2(122,122),Vector2(244,216)),Rect2(0,512,512,512))
+	g._draw_story(beat[0],beat[1].replace("{time}",clock(g)).replace("{best}","%.1f s"%best))

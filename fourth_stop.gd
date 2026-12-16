@@ -83,6 +83,14 @@ const SCENES := {
 		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],
 		["KATE'S NOTE","Half the island came up the lane that evening, each with a wee paper bag in their hand. I've left you the book.   — Kate","seed_book"]
 	],
+	"regatta_start":[
+		["ERIN","It's the summer regatta! Red flags first, yellow next, mint last. I'll start the watch when you reach the red pair.","festival"],
+		["ERIN","No hurry. Grandad once stopped halfway to make a pot of tea. His time's still on the board, in hours.","festival"]
+	],
+	"regatta_end":[
+		["ERIN","There we are! {time} from red to mint. Your best is {best}. Twenty coins and a flag for your mantelpiece.","festival"],
+		["ERIN","I've kept your grandad's time on the board as well. Nobody else has finished a crossword on the way round.","festival"]
+	],
 	"tasting_start":[
 		["ERIN","Welcome to the Spring Tasting! The grown-ups are barred from judging after last year's business with the brown envelope.","festival"],
 		["CONOR","It was a sandwich. Anyway, bring me a loaf, then Tara a jar of jam and Ronan some fresh berries. Come back to Erin for the results.","festival"]

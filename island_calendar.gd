@@ -136,7 +136,9 @@ static func draw(g) -> void:
 			b.portrait(g,person,Rect2(p+Vector2(22,28),Vector2(36,36)))
 		elif day in g.festival.DATES:
 			o.draw_set_transform(p+Vector2(38,63),0,Vector2(2,2))
-			if season==0:
+			if season==1:
+				g.festival.flag(o,Vector2(-4,-2),g.GOLD)
+			elif season==0:
 				g.festival.ribbon(o,Vector2.ZERO)
 			else:
 				g.festival.token(o,Vector2.ZERO,season==3)
@@ -157,7 +159,11 @@ static func draw(g) -> void:
 	if festival>=0:
 		heading=g.festival.TITLES[festival]
 		detail="School holiday. Meet Erin at the Eastshore fountain before midnight after reading Grandad's note."
-		if festival==g.festival.SPRING:
+		if festival==g.festival.SUMMER:
+			detail="Meet Erin in Market Square. Sail through three pairs of flags and return before midnight."
+			if g.festival.best>=0:
+				detail+=" Best time %.1f s."%g.festival.best
+		elif festival==g.festival.SPRING:
 			detail="Take a loaf, jam and berries to Erin and the judges in Market Square. Finish before midnight."
 	elif name!="":
 		heading=name+"'s birthday"

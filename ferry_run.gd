@@ -1061,6 +1061,7 @@ func _sail(direction: Vector2, delta: float) -> void:
 		velocity.y = 0.0
 	if velocity.length() > 9.0:
 		heading = velocity.normalized()
+	festival.pass_gate(self)
 	_update_wake(delta)
 
 
@@ -1640,6 +1641,8 @@ func _objective_berth() -> Vector2:
 
 
 func _chapter_goal(remote := false) -> Vector2:
+	if festival.guided(self):
+		return festival.target(self) if remote else _boarding_point()
 	if fog.active(self):
 		return fog.MARKS[fog.lit] if remote else _boarding_point()
 	var berth := _objective_berth()
@@ -1994,6 +1997,8 @@ func _draw_interior() -> void:
 				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,3)),Color("#452632"))
 				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,1)),Color("#cc854b"))
 				festival.token(self,shelf,i==1)
+	if room==Room.HOME and festival.keepsakes & 8:
+		festival.flag(self,Vector2(244,49),GOLD)
 	if room==Room.HOME and festival.keepsakes & 4:
 		festival.ribbon(self,Vector2(146,49))
 	if room==Room.HOME and bell_case==5:
@@ -2671,6 +2676,10 @@ func _story_goal() -> Vector2:
 		Stage.READY_TO_BOARD:
 			return Vector2(316, 289)
 		Stage.SAILING:
+			if festival.guided(self):
+				return festival.target(self)
+			if festival.step==4 and tracked==festival.TITLES[festival.SUMMER]:
+				return EAST_BERTH
 			if fog.active(self):
 				return fog.MARKS[fog.lit]
 			var target := _objective_berth()
@@ -2695,6 +2704,8 @@ func _draw_goal() -> void:
 			for berth: Vector2 in _available_berths():
 				if berth != docked_berth and berth != at:
 					draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
+		if festival.guided(self):
+			return
 		draw_arc(at, 29.0, 0, TAU, 26, IVORY if _dock_ready() else GOLD, 2.0, true)
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
@@ -2854,6 +2865,7 @@ func _draw_chart() -> void:
 	Town.map_icons(self,origin,scale_factor)
 	Civic.icons(self,origin,scale_factor)
 	fog.chart(self,origin,scale_factor)
+	festival.chart(self,origin,scale_factor)
 	for i in islands.size():
 		if zoom_level > 0:
 			continue
@@ -2994,7 +3006,9 @@ func _draw_hud() -> void:
 				if ports.has(target):
 					objective = "Sail to " + ports[target]
 			detail = "Speed %03d   •   Hold %s to brake" % [roundi(velocity.length()), "LB" if controller else "Shift"]
-			if fog.active(self) and pin==0:
+			if festival.guided(self):
+				objective=festival.objective(self)
+			elif fog.active(self) and pin==0:
 				objective=fog.TASKS[fog.lit]
 			if fog.near(self):
 				detail=interact+"   Light buoy" if velocity.length()<=42 else "Brake beside buoy   •   "+detail

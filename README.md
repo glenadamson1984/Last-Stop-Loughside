@@ -12,6 +12,8 @@ Get to know Leah on Eastshore over three different days. Once her third heart fi
 
 On Spring Day 9, bring a loaf, a jar of jam and a load of fresh blackberries to **The Spring Tasting** in Market Square. After reading Grandad's note, meet Erin and serve the three young judges in order. Collect 30 coins and a red ribbon from Erin before midnight. The tasting returns every spring.
 
+On Summer Day 37, join the **Summer Regatta** at the fountain. Sail through red, yellow and mint flags, then return to Erin for 20 coins and a cottage flag. Timing starts at red. Every finisher wins, and the calendar retains your best time across years.
+
 After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. After the finale, track **Five Little Bells** in Quests to find the five pupils marked with notes in the square. Speak to each, then cue Erin for a different bell performance each holiday. Both school holidays return every year.
 
 ## First crossing
