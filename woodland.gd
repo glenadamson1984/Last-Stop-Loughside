@@ -66,7 +66,29 @@ func swing(tree: Vector2, minutes: float) -> bool:
 	return true
 
 
-# Deadlines stay absolute so old saves keep the regrowth date they already earned.
+# Compare absolute deadlines to avoid rounding the two-day boundary.
+func fresh_stump(player: Vector2, minutes: float) -> Vector2:
+	var target := Vector2.INF
+	var nearest := REACH
+	for tree: Vector2 in felled:
+		var distance := player.distance_to(tree)
+		if distance<nearest and minutes+26*1440<felled[tree] and (tree!=falling or fall_time<=0):
+			target=tree
+			nearest=distance
+	return target
+
+
+func water_stump(g) -> void:
+	var tree := fresh_stump(g.player,g.minutes)
+	if not tree.is_finite() or not g.book.close_to("Owen") or g.equipped!=g.Kit.Tool.CAN:
+		return
+	# Moving past the stump stage also prevents a second watering.
+	felled[tree]-=7*1440
+	g.walk_direction=g.player.direction_to(tree)
+	g.sound.play("splash",0.48,1.3)
+	g._show_notice("Owen's trick   •   New shoots a week ahead")
+
+
 func growth(point: Vector2, minutes: float) -> float:
 	if not felled.has(point):
 		return 1.0

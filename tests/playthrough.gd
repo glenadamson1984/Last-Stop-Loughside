@@ -2063,6 +2063,26 @@ func fieldwork() -> void:
 	g.woods.tick(1, g.minutes, g.START, g.van)
 	verify(not g._can_walk(tree))
 	print("PASS tree collision, four sapling stages, full season and saves")
+	var before_stump=g._game_state().duplicate(true)
+	for hit in 5:
+		g._interact()
+	g.woods.tick(1,g.minutes,g.player,g.van)
+	g.equipped=g.Kit.Tool.CAN
+	var deadline=g.woods.felled[tree]
+	g.book.hearts["Owen"]=4
+	g._interact()
+	verify(g.woods.felled[tree]==deadline)
+	g.book.hearts["Owen"]=5
+	verify(not g.woods.fresh_stump(g.player,g.minutes+2880).is_finite())
+	g._interact()
+	verify(g.woods.growth(tree,g.minutes)>0 and g.woods.felled[tree]==deadline-7*1440)
+	reload_game()
+	g._interact()
+	verify(g.woods.felled[tree]==deadline-7*1440)
+	g.woods.tick(1,deadline-7*1440,g.START,g.van)
+	verify(not g._can_walk(tree))
+	g._apply_game_state(before_stump)
+	print("PASS Owen's stump watering, unlock, deadline and reload")
 	g.player = Vector2(303, 285)
 	g.equipped = 2
 	g._interact()

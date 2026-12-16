@@ -1747,6 +1747,8 @@ func _local_action() -> String:
 		if cast_time >= 0.0:
 			return "Reel in!" if cast_time >= bite_at else "Wait for a splash"
 		return "Cast line  •  Left to stow"
+	if equipped==Kit.Tool.CAN and book.close_to("Owen") and woods.fresh_stump(player,minutes).is_finite():
+		return "Water stump  •  Save 7 days"
 	if _ripe_bush() >= 0:
 		return "Pick blackberries"
 	if woods.nearby(player, false).is_finite():
@@ -1807,6 +1809,8 @@ func _interact() -> void:
 				_talk("UNA", "Your grandad used to bring us a warm loaf every Friday.")
 			"Pick blackberries":
 				_pick()
+			"Water stump  •  Save 7 days":
+				woods.water_stump(self)
 			"Chop tree":
 				_chop()
 			"Cast line  •  Left to stow", "Reel in!", "Wait for a splash":
@@ -3525,7 +3529,7 @@ func _chop() -> void:
 	walk_direction = player.direction_to(tree)
 	if woods.swing(tree, minutes):
 		wood += 1
-		_show_notice("5 / 5   •   +1 firewood   •   %d in backpack" % wood)
+		_show_notice("+1 firewood   •   Water the stump within two days" if book.close_to("Owen") else "5 / 5   •   +1 firewood   •   %d in backpack" % wood)
 	else:
 		_show_notice("Axe   %d / %d swings" % [woods.hits[tree], Woodland.SWINGS])
 
