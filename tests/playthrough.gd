@@ -46,6 +46,7 @@ func test() -> void:
 	pub_session()
 	await school_bell()
 	restoration()
+	west_fields()
 	friendships()
 	birthdays()
 	climate()
@@ -447,6 +448,61 @@ func birthdays() -> void:
 	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
 	g._interact()
 	print("PASS birthday dialogue, annual rollover and five-heart bonus")
+
+
+func west_fields() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.minutes=2*1440+539
+	var w=g.fields
+	g.player=w.SIGN
+	verify(g._can_walk(g.player))
+	g._interact()
+	verify(g.speaker=="WEST FIELDS")
+	g._interact()
+	g.works.bridge=1
+	g.wood=17
+	g._interact()
+	verify(not w.claimed)
+	g.wood=0
+	g._interact()
+	verify(w.claimed and g.seeds==4)
+	g._interact()
+	reload_game()
+	g._interact()
+	verify(g.seeds==4 and g.speaker=="WEST FIELDS")
+	g._interact()
+	for p in w.WEST:
+		g.player=p
+		verify(g._can_walk(p))
+		g._interact()
+	verify(g.seeds==0 and w.crops.count(g.Crop.NEEDS_WATER)==4)
+	g.minutes+=2
+	g._grow_wheat(1)
+	verify(w.crops.count(g.Crop.SPROUTING)==4)
+	g.minutes+=24
+	g._grow_wheat(12)
+	verify(w.crops.count(g.Crop.NEEDS_SECOND_WATER)==4)
+	g.equipped=g.Kit.Tool.CAN
+	g._interact()
+	g.minutes+=4
+	g._grow_wheat(2)
+	reload_game()
+	verify(w.crops[4]==g.Crop.RIPENING and w.remaining[4]>0)
+	g.minutes+=22
+	g._grow_wheat(11)
+	verify(w.crops[4]==g.Crop.RIPE and w.crops.count(g.Crop.NEEDS_SECOND_WATER)==3)
+	g.wood=20
+	g._interact()
+	verify(w.crops[4]==g.Crop.RIPE and g.wheat==0)
+	g.wood=0
+	g._interact()
+	verify(w.crops[4]==g.Crop.EMPTY and g.wheat==1)
+	print("PASS bridge fields, seed gift, showers, independent crops and harvest")
 
 
 func friendships() -> void:

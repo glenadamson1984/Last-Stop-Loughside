@@ -13,7 +13,7 @@ const EXTENSIONS := [
 ]
 const DOORS := [Vector2(1780,764),Vector2(2150,764),Vector2(2390,764)]
 const TITLES := ["The Copper Hare","Eastshore Vets","Harbour Surgery"]
-const BERRIES := [Vector2(-680,64),Vector2(-678,-88),Vector2(-562,-94),Vector2(-455,-96),Vector2(-788,398),Vector2(-785,509),Vector2(-784,589),Vector2(-604,246)]
+const BERRIES := [Vector2(-680,64),Vector2(-678,-88),Vector2(-562,-94),Vector2(-455,-96),Vector2(-788,398),Vector2(-843,509),Vector2(-843,589),Vector2(-604,246)]
 const NAMES := ["Seamus","Niamh","Hugh","Grace","Rory","Agnes","Dr Dev","Janet","Mabel","Ciaran","Aoife","Owen","Kate","Bert","Leah"]
 const PLACES := ["Copper Hare","Copper Hare","Copper Hare","Eastshore Vets","Eastshore Vets","Eastshore Vets","Harbour Surgery","Harbour Surgery","Harbour Surgery","Market Street","Market Street","Hazel Wood","West fields","West Pier","High Street"]
 const Walk = preload("res://village_life.gd")
@@ -81,7 +81,7 @@ static func reserved(p: Vector2) -> bool:
 	if Rect2(1650,553,1040,330).has_point(p):
 		return true
 	for b: Vector2 in BERRIES:
-		if p.distance_to(b)<26:
+		if p.distance_to(b)<(38 if b.x==-843 else 26):
 			return true
 	return false
 

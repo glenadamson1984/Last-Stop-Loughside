@@ -176,8 +176,13 @@ var yeast := 0
 var seeds := 0
 var wheat := 0
 var loaves := 0
-var crop := Crop.EMPTY
-var growth_time := 0.0
+var fields := preload("res://west_fields.gd").new()
+var crop: int:
+	get: return fields.crops[0]
+	set(value): fields.crops[0]=value
+var growth_time: float:
+	get: return fields.remaining[0]
+	set(value): fields.remaining[0]=value
 var shop_selection := 0
 const SPARES := ["seeds","wheat","flour_bags","yeast"]
 const SPARE_NAMES := ["seed","wheat","flour","yeast"]
@@ -696,7 +701,7 @@ func _game_state() -> Dictionary:
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
 		"coins": coins, "flour_bags": flour_bags, "yeast": yeast, "seeds": seeds,
-		"wheat": wheat, "loaves": loaves, "crop": crop, "growth_time": growth_time,
+		"fields":fields.save(), "wheat": wheat, "loaves": loaves, "crop": crop, "growth_time": growth_time,
 		"health": health, "wood": wood, "wood_remaining": wood_remaining, "burn_time": burn_time,
 		"player_name": player_name, "character_style": character_style, "hair_color": hair_color,
 		"top_color": top_color, "trouser_color": trouser_color, "footwear": footwear
@@ -707,6 +712,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="fields":
+			fields.restore(state[key])
 		elif key=="sunday":
 			sunday.restore(state[key])
 		elif key=="kitchen":
@@ -1103,16 +1110,9 @@ func _home_action() -> String:
 		return ("Bake one loaf" if count==1 else "Bake %d loaves" % count) if count>0 else "Oven recipe: 1 flour + 1 yeast"
 	if player.distance_to(QUERN) <= 19.0:
 		return "Grind wheat into flour" if wheat > 0 else "Mill: bring harvested wheat"
-	if player.distance_to(WHEAT_PLOT) <= 22.0:
-		match crop:
-			Crop.EMPTY:
-				return "Sow wheat" if seeds > 0 else "Get wheat seed at the shop"
-			Crop.NEEDS_WATER, Crop.NEEDS_SECOND_WATER:
-				return "Water the wheat"
-			Crop.RIPE:
-				return "Harvest wheat"
-			_:
-				return "Wheat growing (%ds)" % ceili(growth_time)
+	var farm_action := fields.prompt(self)
+	if farm_action!="":
+		return farm_action
 	if player.distance_to(WOODPILE) <= 23.0:
 		return "Split a log" if wood_remaining > 0 else "No logs left in the woodlot"
 	if _at_cottage_door():
@@ -1769,8 +1769,10 @@ func _interact() -> void:
 				wheat -= 1
 				flour_bags += 1
 				_show_notice("Ground one bag of flour")
-		elif player.distance_to(WHEAT_PLOT) <= 22.0:
-			_tend_wheat()
+		elif fields.prompt(self) in [fields.INSPECT,fields.CLAIM]:
+			fields.signpost(self)
+		elif fields.near(self)>=0:
+			fields.tend(self,fields.near(self))
 		elif player.distance_to(WOODPILE) <= 23.0 and wood_remaining > 0:
 			if equipped != Kit.Tool.AXE:
 				_show_notice("Down arrow for the axe")
@@ -1913,36 +1915,11 @@ func _pay(price: int) -> bool:
 
 
 func _tend_wheat() -> void:
-	if crop in [Crop.NEEDS_WATER, Crop.NEEDS_SECOND_WATER] and equipped != Kit.Tool.CAN:
-		_show_notice("Up arrow for the watering can")
-		return
-	if crop == Crop.RIPE and not _space():
-		return
-	match crop:
-		Crop.EMPTY:
-			if seeds > 0:
-				seeds -= 1
-				crop = Crop.NEEDS_WATER
-		Crop.NEEDS_WATER:
-			sound.play("splash",0.48,1.3)
-			crop = Crop.SPROUTING
-			growth_time = GROW_SECONDS * (0.75 if book.close_to("Una") else 1.0)
-		Crop.NEEDS_SECOND_WATER:
-			sound.play("splash",0.48,1.3)
-			crop = Crop.RIPENING
-			growth_time = GROW_SECONDS * (0.75 if book.close_to("Una") else 1.0)
-		Crop.RIPE:
-			crop = Crop.EMPTY
-			wheat += 1
-			_show_notice("Harvested wheat for one bag of flour")
+	fields.tend(self,0)
 
 
 func _grow_wheat(delta: float) -> void:
-	if crop != Crop.SPROUTING and crop != Crop.RIPENING:
-		return
-	growth_time = maxf(0.0, growth_time - delta)
-	if growth_time == 0.0:
-		crop = Crop.NEEDS_SECOND_WATER if crop == Crop.SPROUTING else Crop.RIPE
+	fields.grow(self,delta)
 
 
 func _enter(destination: Room) -> void:
@@ -2245,6 +2222,8 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
+	if fields.AREA.has_point(point):
+		return true
 	if Repairs.STREAM.grow(29).has_point(point) or Civic.reserved(point) or Town.reserved(point) or Rect2(-615,82,252,185).has_point(point):
 		return true
 	if Rect2(521,-1175,528,249).has_point(point):
@@ -2416,12 +2395,8 @@ func _draw_home_island() -> void:
 
 func _draw_bakery_landmarks() -> void:
 	draw_texture_rect_region(HARBOUR, Rect2(-470, 201, 32, 36), OVEN_ART)
-	var bed := Rect2(22, 642, 465, 286)
-	if crop == Crop.RIPE:
-		bed.position.x = 1039
-	elif crop != Crop.EMPTY:
-		bed.position.x = 532
-	draw_texture_rect_region(FARM, Rect2(45, 370, 67, 42), bed)
+	fields.bed(self,WHEAT_PLOT,0)
+	fields.draw(self)
 	draw_texture_rect_region(FARM, Rect2(123, 336, 65, 79), Rect2(45, 25, 436, 541))
 
 
@@ -2725,6 +2700,7 @@ func _destinations() -> Array:
 	Civic.destinations(self,places)
 	places.append(["Mill Burn bridge",Repairs.BRIDGE+Vector2(33,0),WEST_BERTH])
 	places.append(["Net shed",Bell.SHED,WEST_BERTH])
+	places.append(["West fields",fields.SIGN,WEST_BERTH])
 	return places
 
 
@@ -2816,6 +2792,8 @@ func _draw_chart() -> void:
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
 	overlay.draw_rect(Rect2(origin+Repairs.STREAM.position*scale_factor,Repairs.STREAM.size*scale_factor),Color("#25677a"))
 	overlay.draw_rect(Rect2(origin+(Repairs.BRIDGE-Vector2(39,11))*scale_factor,Vector2(78,22)*scale_factor),Color("#e8b873") if works.bridge else Color("#a2725a"))
+	for bed in fields.WEST:
+		overlay.draw_rect(Rect2(origin+(bed-Vector2(33,41))*scale_factor,Vector2(67,42)*scale_factor),Color("#c78747" if works.bridge else "#617547"))
 	chart.draw(self,origin,scale_factor)
 	Town.map_icons(self,origin,scale_factor)
 	Civic.icons(self,origin,scale_factor)
