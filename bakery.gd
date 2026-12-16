@@ -94,12 +94,7 @@ func blocked(g) -> String:
 		return "Finish the current order first."
 	match row:
 		0:
-			if level == 5:
-				return "Your bakery is fully upgraded."
-			if g.coins < COST[level]:
-				return "Save another %d coins." % (COST[level]-g.coins)
-			if level == 2 and (WALL.grow(6).has_point(g.player) or (g.van_owned and WALL.grow(6).has_point(g.van))):
-				return "Move yourself and your van off the new bakery site."
+			return g.works.blocked(g,3)
 		1:
 			if staff >= LIMIT[level-1]:
 				return "Your team is full." if level == 5 else "Upgrade for a new staff place."
@@ -126,9 +121,8 @@ func purchase(g) -> void:
 	confirm = false
 	match row:
 		0:
-			g.coins -= COST[level]
-			level += 1
-			message = "Opened the "+NAMES[level-1]+"."
+			g.works.book(g,3)
+			message = "Kelly's crew is booked. Sleep at the cottage to finish."
 		1:
 			g.coins -= HIRE[staff]
 			message = CREW[staff]+" joined the team."
@@ -142,7 +136,8 @@ func purchase(g) -> void:
 			dispatch = g.minutes + seconds()*2
 			finish = dispatch + (0 if vans==0 else 40)
 			message = "Shift started. Resume play to run the ovens."
-	g.sound.play("till",0.6)
+	if row!=0:
+		g.sound.play("till",0.6)
 
 
 func settle(g) -> void:
@@ -277,7 +272,7 @@ func draw(g) -> void:
 	if accounts:
 		draw_accounts(g)
 		return
-	var options := ["Fully upgraded" if level==5 else "Upgrade   •   %d coins" % COST[level],
+	var options := ["Fully upgraded" if level==5 else "Build   •   %d coins   •   %d wood" % [COST[level],g.works.logs(g,3)],
 		"Hire staff" if staff>=LIMIT[level-1] else "Hire %s   •   %d coins" % [CREW[staff],HIRE[staff]],"Start wholesale shift"]
 	for i in 3:
 		o.draw_rect(Rect2(40,137+51*i,361,45),Color("#39615e") if row==i else PAPER)
@@ -318,6 +313,8 @@ func draw(g) -> void:
 	g._label(Vector2(446,391),"WHOLESALE TO DATE",14,g.GOLD)
 	g._label(Vector2(446,424),"%d loaves    •    %d coins profit" % [delivered,profit],18,MINT)
 	var info := blocked(g) if message=="" else message
+	if row==0 and info=="":
+		info="Kelly's crew will finish the work when you sleep."
 	g._label(Vector2(40,483),"Confirm purchase?    E / A   Yes     •     Esc / B   Cancel" if confirm else info,17,g.GOLD if confirm else MINT)
 	g._label(Vector2(40,518),"Up / Down   Choose     •     Left / Right   Accounts     •     E / A   Select     •     Esc / B   Back",16,g.IVORY)
 

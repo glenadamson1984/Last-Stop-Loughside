@@ -68,6 +68,8 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var bell_case := 0
+const Repairs = preload("res://repairs.gd")
+var works := Repairs.new()
 const Town = preload("res://eastshore.gd")
 const INTERIORS := preload("res://art/interiors.png")
 const FARM := preload("res://art/farm.png")
@@ -408,6 +410,9 @@ func _physics_process(delta: float) -> void:
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower())
+	if screen==Screen.PLAY and works.opened:
+		works.handle(self)
+		return
 	if screen==Screen.PLAY and stage==Stage.SHOP_MENU and Input.is_action_just_pressed("bag"):
 		stage = return_stage
 		_redraw()
@@ -641,7 +646,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"works":works.save(), "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -655,7 +660,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key == "northern_shore":
+		if key=="works":
+			works.restore(state[key])
+		elif key == "northern_shore":
 			coast_trip.restore(state[key])
 		elif key == "inheritance_step":
 			legacy.restore(state[key])
@@ -713,11 +720,11 @@ func _apply_game_state(state: Dictionary) -> void:
 	bell_case=clampi(bell_case,0,5)
 	if map_version == 1:
 		_migrate_location()
-	if room == Room.OUTSIDE and stage != Stage.SAILING and (Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
+	if room == Room.OUTSIDE and stage != Stage.SAILING and (works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
 		player = _nearest_open(player)
 		if driving:
 			van = player
-	if van_owned and not driving and (Civic.blocked(van) or Town.blocked(van) or COTTAGE.grow(5).has_point(van) or woods.nearby(van,true,true).is_finite()):
+	if van_owned and not driving and (works.water(van) or Civic.blocked(van) or Town.blocked(van) or COTTAGE.grow(5).has_point(van) or woods.nearby(van,true,true).is_finite()):
 		van = _nearest_open(van)
 	time = 0.0
 	walk_phase = 0.0
@@ -927,7 +934,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
-	if Civic.blocked(point) or Town.blocked(point) or coast_trip.blocked(point):
+	if works.water(point) or Civic.blocked(point) or Town.blocked(point) or coast_trip.blocked(point):
 		return false
 	if bakery.level >= 3 and bakery.WALL.has_point(point):
 		return false
@@ -959,8 +966,8 @@ func _can_walk(point: Vector2) -> bool:
 
 func _sail(direction: Vector2, delta: float) -> void:
 	var braking := Input.is_action_pressed("brake")
-	var acceleration := 310.0 if braking else 135.0
-	var desired := Vector2.ZERO if braking else direction * 151.0
+	var acceleration := (430.0 if works.ferry>=1 else 310.0) if braking else 135.0
+	var desired := Vector2.ZERO if braking else direction * (185.0 if works.ferry==2 else 151.0)
 	velocity = velocity.move_toward(desired, acceleration * delta)
 	var next := ferry + velocity * delta
 	if _can_sail(Vector2(next.x, ferry.y)):
@@ -1141,7 +1148,7 @@ func _inside_interaction() -> void:
 		"Feed the burner":
 			if wood > 0:
 				wood -= 1
-				burn_time += BURN_DURATION + (30 if book.close_to("Maeve") else 0)
+				burn_time += BURN_DURATION + works.house*30 + (30 if book.close_to("Maeve") else 0)
 				_show_notice("The fire is going nicely")
 			else:
 				_show_notice("Bring split wood")
@@ -1245,6 +1252,9 @@ func _chapter_action() -> String:
 	if legacy.pending():
 		return ""
 	if cafe_open:
+		var repair := works.prompt(self)
+		if repair!="":
+			return repair
 		var clue := Bell.action(self)
 		if clue!="":
 			return clue
@@ -1303,6 +1313,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action!="" and action==works.prompt(self):
+		works.use(self,action)
+		return
 	if action==Bell.action(self) and action!="":
 		Bell.investigate(self)
 		return
@@ -1789,6 +1802,7 @@ func _draw() -> void:
 	for area: Rect2 in ISLANDS:
 		_draw_land(area)
 	_draw_roads()
+	works.draw_stream(self)
 	mournes.draw(self)
 	if lost.unlocked() and _visible_area().intersects(Lost.ISLAND.grow(150)):
 		_draw_land(Lost.ISLAND)
@@ -1813,6 +1827,7 @@ func _draw() -> void:
 	Civic.draw(self)
 	Bell.clues(self)
 	_draw_home_island()
+	works.cottage(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
 	_draw_ferry()
@@ -1841,6 +1856,9 @@ func _draw_overlay() -> void:
 
 
 func _draw_contents() -> void:
+	if works.opened:
+		works.board(self)
+		return
 	if legacy.reading:
 		legacy.draw_note(self)
 		return
@@ -2012,7 +2030,7 @@ const ROADS := [
 
 
 func _reserved(point: Vector2) -> bool:
-	if Civic.reserved(point) or Town.reserved(point) or Rect2(-615,82,252,185).has_point(point):
+	if Repairs.STREAM.grow(29).has_point(point) or Civic.reserved(point) or Town.reserved(point) or Rect2(-615,82,252,185).has_point(point):
 		return true
 	if Rect2(521,-1175,528,249).has_point(point):
 		return true
@@ -2261,7 +2279,10 @@ func _draw_ferry() -> void:
 	elif stage == Stage.SAILING:
 		frame = Vector2(0,1)
 	draw_circle(Vector2(0,7),12,Color("#0e344764"))
-	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)))
+	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)),Color("#d5b798") if works.ferry==0 else Color.WHITE)
+	if works.ferry==0 and frame.x==0:
+		draw_line(Vector2(-11,9),Vector2(1,10),Color("#623c29"),4)
+		draw_line(Vector2(-11,8),Vector2(1,9),Color("#a47349"),2)
 	if chapter.step == Chapter.Step.FLUE:
 		draw_rect(Rect2(-18,-5,31,7), Color("#413a42"))
 		draw_rect(Rect2(-17,-4,30,3), Color("#bcb5a2"))
@@ -2481,6 +2502,7 @@ func _destinations() -> Array:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
 	Town.destinations(self,places)
 	Civic.destinations(self,places)
+	places.append(["Mill Burn bridge",Repairs.BRIDGE+Vector2(33,0),WEST_BERTH])
 	places.append(["Net shed",Bell.SHED,WEST_BERTH])
 	return places
 
@@ -2571,6 +2593,8 @@ func _draw_chart() -> void:
 		if Chapter.ISLAND.has_point(road.position) and not chapter.unlocked():
 			continue
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
+	overlay.draw_rect(Rect2(origin+Repairs.STREAM.position*scale_factor,Repairs.STREAM.size*scale_factor),Color("#25677a"))
+	overlay.draw_rect(Rect2(origin+(Repairs.BRIDGE-Vector2(39,11))*scale_factor,Vector2(78,22)*scale_factor),Color("#e8b873") if works.bridge else Color("#a2725a"))
 	chart.draw(self,origin,scale_factor)
 	Town.map_icons(self,origin,scale_factor)
 	Civic.icons(self,origin,scale_factor)
@@ -3379,6 +3403,7 @@ func _rest_until(morning: float) -> void:
 	_grow_wheat(skipped)
 	woods.tick(skipped, minutes, player, van)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+	works.morning(self)
 
 func _toggle_bike() -> void:
 	if not bike_owned:

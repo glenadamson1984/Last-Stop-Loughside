@@ -52,15 +52,17 @@ After the cottage letter, look for Etta's tent on the ridge north of Eastshore M
 
 ## Bakery ledger
 
-Choose **Bakery** on the pause menu. Review each cost and confirm a second time to buy. The cottage oven uses one flour and one yeast per loaf, up to your current batch size. Your delivery van from Eastshore Motors is separate from the staff fleet.
+Visit **Kelly's builders' merchants** west of Eastshore Motors to order a job. The first roof repair costs 18 coins and two logs. Three cottage jobs each add 30 seconds per log. Two ferry jobs improve braking and then speed. The broken Mill Burn bridge is on the southern woodland loop. Repair it for 45 coins and five logs to reach Grandad's toolbox. Pay for one job at a time and sleep at home to finish it.
 
-| Level | Upgrade cost | Per batch | Staff places | Fleet vans |
+Choose **Bakery** on the pause menu or place your construction order at Kelly's. Review each cost and confirm a second time to buy. The cottage oven uses one flour and one yeast per loaf, up to your current batch size. Your delivery van from Eastshore Motors is separate from the staff fleet.
+
+| Level | Upgrade cost including timber | Per batch | Staff places | Fleet vans |
 | --- | ---: | ---: | ---: | ---: |
 | Cottage kitchen | Free | 1 | 0 | 0 |
 | Double oven | 30 | 2 | 0 | 0 |
-| Village bakery | 85 | 3 | 2 | 0 |
-| Delivery depot | 185 | 4 | 3 | 1 |
-| Loughside Bakehouse | 360 | 5 | 5 | 2 |
+| Village bakery | 85 + 2 logs | 3 | 2 | 0 |
+| Delivery depot | 185 + 4 logs | 4 | 3 | 1 |
+| Loughside Bakehouse | 360 + 6 logs | 5 | 5 | 2 |
 
 From level 3, visit the new shop on the road east of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
 
@@ -80,7 +82,7 @@ Clues stay available after their season starts. When waiting for a clue, press *
 
 ## Island life
 
-- **Wood and warmth** — Use the axe five times near a tree to add one log to your backpack. Each tree remembers your swings across saves. Split logs at the woodlot. Stumps sprout after two days. Saplings grow on days 7, 14 and 21. A tree is ready to chop again after a 28-day season once you and the van are clear. Feed the stove inside your cottage. Each log lasts 90 seconds of play. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to wake rested at the next 07:00. Sleeping after midnight but before 07:00 wakes you that same morning.
+- **Wood and warmth** — Use the axe five times near a tree to add one log to your backpack. Each tree remembers your swings across saves. Split logs at the woodlot. Stumps sprout after two days. Saplings grow on days 7, 14 and 21. A tree is ready to chop again after a 28-day season once you and the van are clear. Feed the stove inside your cottage. Each log starts at 90 seconds of play and lasts 180 seconds in a fully restored cottage. A cold autumn night or winter weather drains health while the burner is out. Warm up at the lit stove or inside the café. Low health slows walking. At 22:00 you get tired and walk 15% slower until you sleep. Walk to the bed on the left inside your cottage and press E, Space or A to wake rested at the next 07:00. Sleeping after midnight but before 07:00 wakes you that same morning.
 - **Bread** — Buy flour and yeast for four coins at Niall's shop, then bake a loaf at the cottage. Alternatively buy wheat seed, sow it south of the cottage, water it twice when prompted, harvest and grind the wheat at the mill. Niall pays seven coins for bread.
 - **Fishing and berries** — Cast from a pier and wait for the splash, bell and bite marker. Press **E / Space / A** when the cursor is inside the outlined green zone three times in a row. A miss resets your streak. Each green hit gives you another eight seconds, or ten with Dessie's friendship bonus. Stow the rod before boarding. Niall pays five coins per trout and two per load of blackberries. Pick ripe bushes with the wheelbarrow. Berries return in 6–24 game hours.
 - **Deliveries** — After reopening the bakery, use the log to check daily orders. Deliver one loaf per customer before midnight. Finish a full round to earn a tea invitation. The basket bike costs 24 coins. It travels with you when stowed. Eastshore Motors sells a van for 45 coins. Park before approaching Bríd at the garage for a three-coin repair.

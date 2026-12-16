@@ -34,6 +34,7 @@ func test() -> void:
 	bakery_progression()
 	eastshore()
 	school_bell()
+	restoration()
 	friendships()
 	climate()
 	bedtime()
@@ -44,6 +45,47 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func restoration() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.player=g.Civic.MERCHANT
+	g._interact()
+	var w=g.works
+	verify(w.opened)
+	w.opened=false
+	verify(not w.book(g,0) and g.coins==8)
+	g.coins=1000
+	verify(not g._can_walk(w.BRIDGE))
+	for job in [0,0,0,1,1,2]:
+		var before=g.coins
+		var cost=w.cost(g,job)
+		var n=w.tier(g,job)
+		g.wood=w.logs(g,job)
+		verify(w.book(g,job))
+		verify(g.wood==0 and g.coins==before-cost)
+		verify(not w.book(g,job))
+		reload_game()
+		verify(w.pending==job and w.tier(g,job)==n)
+		g._sleep()
+		verify(w.pending==-1 and w.tier(g,job)==n+1)
+		verify(g.coins==before-cost)
+	verify(g._can_walk(w.BRIDGE) and not g._can_walk(w.BRIDGE+Vector2(0,40)))
+	g.player=w.BRIDGE+Vector2(66,0)
+	walk(w.BRIDGE-Vector2(61,0))
+	walk(w.CACHE)
+	var before=g.coins
+	g._interact()
+	verify(w.collected and g.coins==before+15 and g.wood==4)
+	g._interact()
+	reload_game()
+	verify(w.collected and w.prompt(g)=="")
+	verify(not w.book(g,0) and not w.book(g,1) and not w.book(g,2))
+	print("PASS builder job queue, three home stages, ferry refit, bridge shortcut and one-time cache")
 
 
 func school_bell() -> void:
@@ -293,9 +335,12 @@ func bakery_progression() -> void:
 			g._sleep()
 		if level<5:
 			b.row = 0
+			g.wood = g.works.logs(g,3)
 			b.purchase(g)
 			b.purchase(g)
 			reload_game()
+			verify(g.works.pending==3 and g.wood==0 and b.level==level)
+			g._sleep()
 	verify(b.level==5 and b.staff==5 and b.delivered==55 and b.profit==175)
 	b.row = 2
 	b.purchase(g)
@@ -845,7 +890,21 @@ func menus() -> void:
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="")
 	await pad(JOY_BUTTON_B)
-	print("PASS title, slot isolation, pause tabs, volume and map")
+	g.player = g.Civic.MERCHANT
+	g.wood = 2
+	g.coins = 18
+	await pad(JOY_BUTTON_A)
+	verify(g.works.opened)
+	await pad(JOY_BUTTON_A)
+	verify(g.works.confirm)
+	await pad(JOY_BUTTON_B)
+	verify(not g.works.confirm and g.coins==18)
+	await key(KEY_E)
+	await key(KEY_E)
+	verify(g.works.pending==0 and g.coins==0)
+	await pad(JOY_BUTTON_B)
+	verify(not g.works.opened)
+	print("PASS title, slot isolation, pause tabs, volume, builders and map")
 	g.player = Vector2(303,285)
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	await pad(JOY_BUTTON_A)
