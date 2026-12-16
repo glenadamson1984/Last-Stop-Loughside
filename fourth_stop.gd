@@ -83,6 +83,14 @@ const SCENES := {
 		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],
 		["KATE'S NOTE","Half the island came up the lane that evening, each with a wee paper bag in their hand. I've left you the book.   — Kate","seed_book"]
 	],
+	"tasting_start":[
+		["ERIN","Welcome to the Spring Tasting! The grown-ups are barred from judging after last year's business with the brown envelope.","festival"],
+		["CONOR","It was a sandwich. Anyway, bring me a loaf, then Tara a jar of jam and Ronan some fresh berries. Come back to Erin for the results.","festival"]
+	],
+	"tasting_end":[
+		["ERIN","All three judges agree. Best picnic on the lough. Thirty coins and the red ribbon!","festival"],
+		["RONAN","There's one more prize. The last slice. We saved it for the baker this year.","festival"]
+	],
 	"turnip_start":[
 		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],
 		["ERIN","Light them in the order on this wee rhyme. A dog with a sore paw, a hare with a fiddle, a man with a plaster to put on the middle.","festival"]

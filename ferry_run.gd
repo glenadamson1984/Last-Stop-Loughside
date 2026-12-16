@@ -1994,6 +1994,8 @@ func _draw_interior() -> void:
 				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,3)),Color("#452632"))
 				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,1)),Color("#cc854b"))
 				festival.token(self,shelf,i==1)
+	if room==Room.HOME and festival.keepsakes & 4:
+		festival.ribbon(self,Vector2(146,49))
 	if room==Room.HOME and bell_case==5:
 		draw_rect(Rect2(190,24,8,11),Color("#257869"))
 		draw_circle(Vector2(194,37),6,GOLD)

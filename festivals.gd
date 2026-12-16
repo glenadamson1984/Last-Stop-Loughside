@@ -2,14 +2,14 @@ extends RefCounted
 
 # The calendar stores absolute days so a missed or completed year can never
 # supply next year's stamps. Keepsakes survive the end of the event.
-const DATES := [82,108]
-const TITLES := ["Turnip Night","The Christmas Parcel"]
+const DATES := [82,108,8]
+const TITLES := ["Turnip Night","The Christmas Parcel","The Spring Tasting"]
 const BELLS := "Five Little Bells"
-const TASKS := [TITLES[0],TITLES[1],BELLS]
+const TASKS := [TITLES[0],TITLES[1],TITLES[2],BELLS]
 const SQUARE := Vector2(2023,793)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
-const OPEN := ["turnip_start","parcel_start"]
-const END := ["turnip_end","parcel_end"]
+const OPEN := ["turnip_start","parcel_start","tasting_start"]
+const END := ["turnip_end","parcel_end","tasting_end"]
 const TRAIL := ["Follow the paw prints","Find the hare that sings","Find the doctor's light"]
 const CLUES := [
 	"The school lanterns are by the pub, vets and surgery. First up, a dog with a sore paw.",
@@ -55,7 +55,7 @@ func restore(data: Dictionary) -> void:
 	played=data.get("played",false)
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
-	keepsakes=clampi(data.get("keepsakes",0),0,3)
+	keepsakes=clampi(data.get("keepsakes",0),0,7)
 
 
 func today(g) -> int:
@@ -103,19 +103,23 @@ func objective(g) -> String:
 		return "Return to Market Square"
 	if step==5:
 		return choir_entry(g)[1] if g.tracked==BELLS else "See you next year!"
+	if today(g)==SPRING:
+		return ORDERS[step-1]
 	return TRAIL[step-1] if today(g)==0 else LABELS[step-1]
 
 
 func entry(g) -> Array:
 	var hint := "Today only. Find the fountain between the pub and vets in Eastshore. Come back before midnight."
 	if step in [1,2,3]:
-		hint=CLUES[step-1] if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
+		hint=GUIDE[step-1] if today(g)==SPRING else CLUES[step-1] if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
 		hint="Meet Erin by the fountain for the last surprise."
 	return [TITLES[today(g)],objective(g),step==5,hint]
 
 
 func target(g) -> Vector2:
+	if today(g)==SPRING:
+		return SQUARE+CHOIR[JUDGES[step-1]] if step in [1,2,3] else SQUARE
 	if step==5 and next_bell()>=0:
 		return SQUARE+CHOIR[next_bell()]
 	if step in [1,2,3]:
@@ -133,6 +137,8 @@ func singer(g) -> int:
 func prompt(g) -> String:
 	if today(g)<0:
 		return ""
+	if today(g)==SPRING:
+		return spring_prompt(g)
 	var i := singer(g)
 	if i>=0:
 		return "Talk to "+g.Civic.NAMES[i+1]
@@ -151,6 +157,9 @@ func prompt(g) -> String:
 
 func interact(g) -> void:
 	var kind := today(g)
+	if kind==SPRING:
+		spring_serve(g)
+		return
 	var i := singer(g)
 	if i>=0:
 		var line: String = LINES[kind][i]
@@ -204,6 +213,13 @@ func complete(g, scene: String) -> void:
 	elif scene in END and step==4:
 		step=5
 		keepsakes |= 1<<today(g)
+		if today(g)==SPRING:
+			played=true
+			g.coins+=30
+			sync(g)
+			g.sound.play("bell")
+			g._show_notice("30 coins   •   Spring ribbon for the cottage")
+			return
 		g.coins+=12
 		sync(g)
 		g.sound.play("bell")
@@ -247,8 +263,11 @@ func draw(g) -> void:
 	for i in CHOIR.size():
 		var at: Vector2 = SQUARE+CHOIR[i]
 		g.Civic.child(g,i+1,at,Vector2.DOWN)
-		if step==5 and not (voices & (1<<i)):
+		if kind!=SPRING and step==5 and not (voices & (1<<i)):
 			note(g,at-Vector2(0,24),g.GOLD)
+	if kind==SPRING:
+		fair(g)
+		return
 	if step==5 and voices==31 and not played:
 		note(g,SQUARE-Vector2(0,36),g.GOLD)
 	for side in [-1,1]:
@@ -278,6 +297,9 @@ func ring(g, delta: float) -> void:
 
 func film(g, beat: Array, pan: float) -> void:
 	var o=g.overlay
+	if today(g)==SPRING:
+		tasting(g,beat,pan)
+		return
 	var winter := today(g)==1
 	var offset := roundf(40*pan)
 	o.draw_rect(Rect2(0,0,960,540),Color("#14263b" if winter else "#292038"))
@@ -304,4 +326,102 @@ func film(g, beat: Array, pan: float) -> void:
 	for x in [-67,0,67]:
 		token(o,Vector2(x,2),winter)
 	o.draw_set_transform(Vector2.ZERO)
+	g._draw_story(beat[0],beat[1])
+
+
+const SPRING := 2
+const JUDGES := [0,2,4]
+const FOOD := ["loaves","jam","berries"]
+const PLATES := [8,12,11]
+const ORDERS := ["Give Conor one loaf","Give Tara one jar of jam","Give Ronan one load of berries"]
+const GUIDE := [
+	"Bake a loaf at home with flour and yeast. Take it to Conor on the left of the square.",
+	"Gather berries with the wheelbarrow and cook jam at the cottage. Tara is just right of the fountain.",
+	"Pick one more load of berries. Look for Ronan at the far right of the square."
+]
+const REVIEWS := [
+	"I'd give it ten out of ten for the crust. I'll have to try the middle again. Just to be sure.",
+	"There's a rule says we can't lick the spoon. There's no rule about the lid.",
+	"I counted every berry twice. There were three fewer the second time. I suspect Conor."
+]
+
+
+func spring_prompt(g) -> String:
+	if g.player.distance_to(SQUARE)<23 and step<5:
+		return "Meet Erin" if step in [0,4] else "Check the tasting list"
+	var i := singer(g)
+	if i<0:
+		return ""
+	if step in [1,2,3] and i==JUDGES[step-1] and g.get(FOOD[step-1])>0:
+		return ORDERS[step-1]
+	return "Talk to "+g.Civic.NAMES[i+1]
+
+
+func spring_serve(g) -> void:
+	var i := singer(g)
+	if i<0:
+		if step in [0,4]:
+			g._start_scene(OPEN[SPRING] if step==0 else END[SPRING])
+		elif step<4:
+			g._talk("ERIN",GUIDE[step-1])
+		return
+	var who: String = g.Civic.NAMES[i+1].to_upper()
+	if step in [1,2,3] and i==JUDGES[step-1]:
+		var item: String = FOOD[step-1]
+		if g.get(item)<=0:
+			g._talk(who,GUIDE[step-1])
+			return
+		g.set(item,g.get(item)-1)
+		g._talk(who,REVIEWS[step-1])
+		g.sound.play("bell",0.5,1.0+step*0.1)
+		step+=1
+	else:
+		g._talk(who,["I've polished the bread knife. Well, it's a spoon, but it's the thought.","I'm doing the certificates. Does delicious have one L or two?","I've put a clean hanky in my pocket for the judging.","I'll be collecting the crumbs. Me and the ducks.","I've never been trusted with a clipboard before."][i])
+
+
+func ribbon(o, at: Vector2) -> void:
+	for x in [-5,1]:
+		o.draw_rect(Rect2(at+Vector2(x,-9),Vector2(4,10)),Color("#c1314c"))
+	o.draw_circle(at-Vector2(0,12),8,Color("#81293d"))
+	o.draw_circle(at-Vector2(0,12),7,Color("#ec5252"))
+	o.draw_circle(at-Vector2(0,12),4,Color("#ffdd75"))
+
+
+func fair(g) -> void:
+	for j in 3:
+		var at: Vector2 = SQUARE+CHOIR[JUDGES[j]]
+		g.draw_rect(Rect2(at+Vector2(-16,-4),Vector2(32,12)),Color("#6b3f33"))
+		g.draw_rect(Rect2(at+Vector2(-16,-5),Vector2(32,8)),Color("#fff0bf"))
+		for i in 4:
+			g.draw_rect(Rect2(at+Vector2(i*8-16,-5),Vector2(4,8)),Color("#d56a56"))
+		if step>j+1:
+			g.Kit.icon(g,PLATES[j],Rect2(at+Vector2(-8,-11),Vector2(16,16)))
+		elif step==j+1:
+			g.Kit.icon(g,PLATES[j],Rect2(at+Vector2(-11,-48),Vector2(22,22)))
+	ribbon(g,SQUARE+Vector2(17,-8))
+
+
+func tasting(g,beat: Array,pan: float) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),g.INK)
+	o.draw_texture_rect_region(g.INTERIORS,Rect2(-20*pan,0,980,392),Rect2(0,627,1254,627))
+	for i in 3:
+		o.draw_set_transform(Vector2(230+i*250,253),0,Vector2(5,5))
+		g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o,JUDGES[i]+26)
+	o.draw_set_transform(Vector2.ZERO)
+	o.draw_rect(Rect2(0,227,960,142),Color("#ffe6bd"))
+	for i in 24:
+		o.draw_rect(Rect2(i*40,227,20,142),Color("#cb505467"))
+	for i in 4:
+		o.draw_rect(Rect2(0,227+40*i,960,20),Color("#cb505467"))
+	for i in 3:
+		var pos := Vector2(230+i*250,286)
+		o.draw_circle(pos,56,g.IVORY)
+		o.draw_arc(pos,48,0,TAU,48,Color("#599ab5"),3)
+		if step==4:
+			g.Kit.icon(o,PLATES[i],Rect2(pos-Vector2(44,44),Vector2(88,88)))
+	if step==4:
+		o.draw_set_transform(Vector2(598,326-18*pan),0,Vector2(4,4))
+		ribbon(o,Vector2.ZERO)
+		o.draw_set_transform(Vector2.ZERO)
 	g._draw_story(beat[0],beat[1])

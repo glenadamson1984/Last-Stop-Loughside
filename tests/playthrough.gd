@@ -34,6 +34,7 @@ func test() -> void:
 	lost_island()
 	morning_ferry()
 	festivals()
+	spring_fair()
 	catch_book()
 	preserves()
 	sunday_table()
@@ -1195,6 +1196,43 @@ func catch_book() -> void:
 	g._apply_game_state(g.new_game_state)
 	verify(c.totals==[0,0,0,0,0] and g._green_edge()==g.GREEN_EDGE)
 	print("PASS five fishing records, brass reel, improved price and slot isolation")
+
+
+func spring_fair() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.docked_berth=g.EAST_BERTH
+	g.ferry=g.EAST_BERTH
+	var f=g.festival
+	var before=g.coins
+	g._rest_until(8*1440+600)
+	g.player=f.SQUARE
+	verify(f.today(g)==f.SPRING)
+	g._interact()
+	finish_scene("tasting_start")
+	for i in 3:
+		g.player=g._chapter_goal(true)
+		verify(g._can_walk(g.player))
+		g._interact()
+		verify(f.step==i+1 and g.conversation==f.GUIDE[i])
+		g._interact()
+		g.set(f.FOOD[i],1)
+		g._interact()
+		verify(f.step==i+2 and g.get(f.FOOD[i])==0)
+		g._interact()
+		reload_game()
+	g.player=f.SQUARE
+	g._interact()
+	finish_scene("tasting_end")
+	verify(g.coins==before+30 and f.keepsakes==4 and f.step==5)
+	verify(f.choir_entry(g) not in g.book.quests(g) and f.prompt(g)=="")
+	g._rest_until(120*1440+600)
+	verify(f.today(g)==f.SPRING and f.step==0 and f.keepsakes==4)
+	print("PASS annual spring tasting, three judges, ribbon and missing ingredients")
 
 
 func festivals() -> void:

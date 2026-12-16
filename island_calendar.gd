@@ -136,7 +136,10 @@ static func draw(g) -> void:
 			b.portrait(g,person,Rect2(p+Vector2(22,28),Vector2(36,36)))
 		elif day in g.festival.DATES:
 			o.draw_set_transform(p+Vector2(38,63),0,Vector2(2,2))
-			g.festival.token(o,Vector2.ZERO,season==3)
+			if season==0:
+				g.festival.ribbon(o,Vector2.ZERO)
+			else:
+				g.festival.token(o,Vector2.ZERO,season==3)
 			o.draw_set_transform(Vector2.ZERO)
 		if day%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
 			g.Kit.icon(o,12,Rect2(p+Vector2(4,38),Vector2(18,21)))
@@ -154,6 +157,8 @@ static func draw(g) -> void:
 	if festival>=0:
 		heading=g.festival.TITLES[festival]
 		detail="School holiday. Meet Erin at the Eastshore fountain before midnight after reading Grandad's note."
+		if festival==g.festival.SPRING:
+			detail="Take a loaf, jam and berries to Erin and the judges in Market Square. Finish before midnight."
 	elif name!="":
 		heading=name+"'s birthday"
 		detail="Birthday wishes given!" if b.wishes.get(name,-1)==g._day()-today+focus else "Press "+("Y" if g.input_hint.begins_with("Stick") else "C")+" near "+name+" on the day for an extra heart."

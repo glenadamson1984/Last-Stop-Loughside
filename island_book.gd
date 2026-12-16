@@ -184,7 +184,7 @@ func quests(g) -> Array:
 		return entries
 	if g.festival.today(g)>=0:
 		entries.append(g.festival.entry(g))
-		if g.festival.step==5:
+		if g.festival.step==5 and g.festival.today(g)!=g.festival.SPRING:
 			entries.append(g.festival.choir_entry(g))
 	if g.cafe_open:
 		entries.append(["The Fourth Stop","The café is open. Grandad’s route is back on the timetable." if open else g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
@@ -264,6 +264,8 @@ func benefit(g, title: String) -> String:
 		return "A recording to play at home"
 	if title==g.festival.BELLS:
 		return "A Christmas carol in the square" if g.festival.today(g)==1 else "Listen for an answer from the hills"
+	if title==g.festival.TITLES[g.festival.SPRING]:
+		return "30 coins and the spring ribbon"
 	if title in g.festival.TITLES:
 		return "12 coins and a cottage keepsake"
 	match title:
