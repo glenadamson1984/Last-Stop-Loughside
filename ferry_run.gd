@@ -629,6 +629,7 @@ func _physics_process(delta: float) -> void:
 			_toggle_bike()
 	notice_time = maxf(0.0, notice_time - delta)
 	if stage == Stage.SHOP_MENU:
+		var first := -1 if chapter.step==Chapter.Step.REOPENED else 0
 		if shop_selection == 7:
 			if Input.is_action_just_pressed("move_left"):
 				spare_item = wrapi(spare_item-1,0,SPARES.size())
@@ -637,9 +638,9 @@ func _physics_process(delta: float) -> void:
 				spare_item = wrapi(spare_item+1,0,SPARES.size())
 				notice_time = 0
 		if Input.is_action_just_pressed("move_up"):
-			shop_selection = wrapi(shop_selection - 1, 0, 11)
+			shop_selection = wrapi(shop_selection - 1, first, 11)
 		if Input.is_action_just_pressed("move_down"):
-			shop_selection = wrapi(shop_selection + 1, 0, 11)
+			shop_selection = wrapi(shop_selection + 1, first, 11)
 	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
 	_advance_fishing(delta, direction)
 	if stage == Stage.SAILING and not _dialogue_open():
@@ -1977,6 +1978,17 @@ func _sale_price() -> int:
 
 
 func _trade() -> void:
+	if shop_selection == -1:
+		if chapter.step!=Chapter.Step.REOPENED:
+			return
+		var list := orders.shopping(self)
+		if list==Vector2i.ZERO:
+			_show_notice("No more ingredients needed for today's round")
+		elif _space(list.x+list.y) and _pay(orders.quote(self,list)):
+			flour_bags+=list.x
+			yeast+=list.y
+			_show_notice("Packed %d flour and %d yeast for the round" % [list.x,list.y])
+		return
 	if shop_selection < 3 and not _space():
 		return
 	match shop_selection:
@@ -2239,7 +2251,8 @@ func _draw_contents() -> void:
 		return
 	if wake_fade > 0.0 and screen == Screen.PLAY:
 		overlay.draw_rect(Rect2(0,0,960,540), Color(0.03,0.06,0.12,wake_fade))
-	_draw_hud()
+	if stage!=Stage.SHOP_MENU:
+		_draw_hud()
 	if screen == Screen.PLAY and room == Room.OUTSIDE and not _dialogue_open():
 		_draw_offscreen_goal()
 	if screen != Screen.PLAY:
@@ -2566,15 +2579,17 @@ func _draw_motor_row() -> void:
 
 func _draw_shop_menu() -> void:
 	var font := ThemeDB.fallback_font
-	overlay.draw_rect(Rect2(263, 92, 434, 355), Color("#1c3038"))
-	overlay.draw_rect(Rect2(263, 92, 434, 355), GOLD, false, 2)
-	overlay.draw_string(font, Vector2(284, 124), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
-	overlay.draw_string(font, Vector2(284, 151), "Coins %d    •    Backpack %d / 20" % [coins, _used()], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
+	overlay.draw_rect(Rect2(0,0,960,540),Color("#111c2890"))
+	var extra := 24 if chapter.step==Chapter.Step.REOPENED else 0
+	overlay.draw_rect(Rect2(263, 92-extra, 434, 355+extra), Color("#1c3038"))
+	overlay.draw_rect(Rect2(263, 92-extra, 434, 355+extra), GOLD, false, 2)
+	overlay.draw_string(font, Vector2(284, 124-extra), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
+	overlay.draw_string(font, Vector2(284, 151-extra), "Coins %d    •    Backpack %d / 20" % [coins, _used()], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
 	var items := [
-		"Buy flour  ·  %d coins" % FLOUR_PRICE,
-		"Buy yeast  ·  %d coin" % YEAST_PRICE,
-		"Buy wheat seed  ·  %d coins" % SEED_PRICE,
-		"Sell a loaf  ·  +%d coins" % _sale_price(),
+		"Buy flour  ·  %d coins  (%d)" % [FLOUR_PRICE,flour_bags],
+		"Buy yeast  ·  %d coin  (%d)" % [YEAST_PRICE,yeast],
+		"Buy wheat seed  ·  %d coins  (%d)" % [SEED_PRICE,seeds],
+		"Sell a loaf  ·  +%d coins  (%d)" % [_sale_price(),loaves],
 		"Sell trout  ·  +%d coins  (%d)" % [catches.price(),fish],
 		"Sell berries  ·  +2 coins  (%d)" % berries,
 		"Sell wood  ·  +1 coin  (%d)" % wood,
@@ -2583,12 +2598,17 @@ func _draw_shop_menu() -> void:
 		"Sell blackberry jam  ·  +%d coins  (%d)" % [kitchen.JAM_PRICE,jam],
 		"Leave shop"
 	]
-	for i in items.size():
+	if extra:
+		items.push_front(orders.shopping_label(self))
+	for row in items.size():
+		var i: int=row-int(extra>0)
 		var y := 176 + i * 22
 		if i == shop_selection:
 			overlay.draw_rect(Rect2(278, y - 18, 404, 22), Color("#3d5757"))
-		overlay.draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
+		overlay.draw_string(font, Vector2(288, y), items[row], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
 	var guide := "Up / Down to choose   •   Interact to confirm"
+	if shop_selection==-1:
+		guide="Buy only what's missing for today's deliveries"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
 	if notice_time > 0.0:
@@ -3946,6 +3966,7 @@ func _round_log() -> void:
 	_label(Vector2(160,375),hint,17,GOLD)
 	_label(Vector2(160,407),"Total deliveries   %d     •     Earnings   %d coins" % [orders.sold, orders.earnings], 16)
 	_label(Vector2(160,446),"J  /  X    Close log",16,GOLD)
+	PauseBoard.fit(self,Vector2(335,446),"Niall   •   "+orders.shopping_label(self),460,16,IVORY)
 
 
 func _sleep() -> void:

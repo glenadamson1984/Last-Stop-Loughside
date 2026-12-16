@@ -29,6 +29,8 @@ func test() -> void:
 	g._apply_game_state(g.new_game_state)
 	story()
 	g._apply_game_state(g.new_game_state)
+	shopping_round()
+	g._apply_game_state(g.new_game_state)
 	round_trip()
 	friday_post()
 	lost_island()
@@ -2479,6 +2481,34 @@ func story() -> void:
 	reload_game()
 	verify(g.chapter.step == g.Chapter.Step.REOPENED and g.coins == 30)
 	print("PASS journey")
+
+
+func shopping_round() -> void:
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.shop_selection=-1
+	g.coins=11
+	g._trade()
+	verify(g.coins==11 and g._used()==0 and "1 more" in g.notice)
+	g.coins=12
+	g.wood=15
+	g._trade()
+	verify(g.coins==12 and g._used()==15 and "Free 1" in g.notice)
+	g.cupboard.stock["flour_bags"]=1
+	g._trade()
+	verify(g.coins==3 and g._used()==20 and g.flour_bags==2 and g.yeast==3)
+	g._trade()
+	verify(g.coins==3 and g._used()==20)
+	g.flour_bags=0
+	g.yeast=0
+	g.cupboard.stock["yeast"]=1
+	g.kitchen.batch=1
+	verify(g.orders.shopping(g)==Vector2i.ONE)
+	g.orders.deliver(0,g._day())
+	verify(g.orders.shopping(g)==Vector2i.ZERO)
+	g.kitchen.batch=0
+	g.cupboard.stock["loaves"]=1
+	verify(g.orders.shopping(g)==Vector2i.ZERO)
+	print("PASS daily shopping, cupboard, oven, space and affordability")
 
 
 func round_trip() -> void:
