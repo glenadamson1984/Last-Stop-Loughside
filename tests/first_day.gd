@@ -263,6 +263,16 @@ func run() -> void:
 	await tap()
 	await tap()
 	check(g.screen==g.Screen.PLAY and g.chapter.step==g.Chapter.Step.BROKEN and g.flour_bags==1,"Reload after storm with flour and damage intact")
+	await travel(Vector2(1950,273))
+	await travel(Vector2(1950,-58))
+	await travel(Vector2(2390,-52))
+	await travel(g.GARAGE)
+	await tap()
+	check(g.chapter.scene=="garage","Reach Bríd after reloading the storm")
+	await shot("workshop")
+	for beat in g.Chapter.SCENES["garage"].size():
+		await tap()
+	check(g.chapter.step==g.Chapter.Step.OVEN and g.flour_bags==2 and g.yeast==1,"Keep homegrown flour alongside Bríd's supplies")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

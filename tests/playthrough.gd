@@ -1707,7 +1707,10 @@ func full_backpack() -> void:
 	g.stage = g.Stage.WALK_TO_CAFE
 	g._enter(g.Room.CAFE)
 	g.inside = Vector2(214,124)
+	g.wood = 19
+	verify(not g._space(2) and "Free 1 bag space " in g.notice)
 	g.wood = 20
+	verify(not g._space(2) and "Free 2 bag spaces" in g.notice)
 	await pad(JOY_BUTTON_A)
 	await pad(JOY_BUTTON_A)
 	await pad(JOY_BUTTON_A)

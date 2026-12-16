@@ -3405,7 +3405,8 @@ func _used() -> int:
 
 func _space(count := 1) -> bool:
 	if _used() + count > Kit.CAPACITY:
-		_show_notice("Bag full. Store goods at home or sell to Niall.")
+		var needed := _used()+count-Kit.CAPACITY
+		_show_notice("Free %d bag space%s   •   Store at home or sell to Niall" % [needed,"" if needed==1 else "s"])
 		return false
 	return true
 
