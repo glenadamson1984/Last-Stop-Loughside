@@ -509,8 +509,15 @@ func fog_line() -> void:
 		verify(route.lit==i)
 		g.velocity=Vector2.ZERO
 		g._interact()
-		verify(route.lit==i+1 and g.conversation==route.LOG[i])
-		g._interact()
+		if i==2:
+			verify(g.chapter.scene==route.SCENE and g.coins==before)
+			g._interact()
+			reload_game()
+			verify(g.chapter.beat==1)
+			finish_scene(route.SCENE)
+		else:
+			verify(route.lit==i+1 and g.conversation==route.LOG[i])
+			g._interact()
 		reload_game()
 		verify(route.lit==i+1 and g.stage==g.Stage.SAILING)
 	g._interact()

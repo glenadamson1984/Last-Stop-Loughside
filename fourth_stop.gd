@@ -64,6 +64,11 @@ const SCENES := {
 		["ERIN","Your grandad taught us this. Said the folk on the late boat deserved a carol too.","festival"],
 		["LUCY","Look at them all flashing their torches back from the pier. Even the man who says he hates Christmas.","festival"]
 	],
+	"lamp_box":[
+		["THE THIRD LAMP","‘And one for the one who waits up.’ Under the lid, folded round a spare wick, there's a little red flag.","fog"],
+		["GRANNY'S HANDWRITING","I sewed a yellow stripe through it, {name}. There are seven red boats on this lough and I've waved at every blessed one of them.","fog"],
+		["THE FOG LINE","As the flag goes up, three lights appear in the cottage window across the water. One. Two. Three.","fog"]
+	],
 	"penny_burn":[
 		["MILL BURN","The little hull turns in the current. Under the paint, two letters appear. They're your grandad's initials.","penny"],
 		["OWEN","I made him one when I was six. He kept her on the dashboard for forty years. Said he'd need a spare if the big one sank.","penny"]

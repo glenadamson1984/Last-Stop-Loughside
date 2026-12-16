@@ -1335,6 +1335,9 @@ func _advance_scene(skip: bool = false) -> void:
 		fields.learnt=true
 		_show_notice("West sign   •   Split one wheat into three seed packets")
 		return
+	if completed==fog.SCENE:
+		fog.finish(self)
+		return
 	if completed in penny.SCENES:
 		penny.complete(self,completed)
 		return
@@ -2848,6 +2851,7 @@ func _draw_chart() -> void:
 	chart.draw(self,origin,scale_factor)
 	Town.map_icons(self,origin,scale_factor)
 	Civic.icons(self,origin,scale_factor)
+	fog.chart(self,origin,scale_factor)
 	for i in islands.size():
 		if zoom_level > 0:
 			continue
@@ -3243,6 +3247,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
+		return
+	if cue=="fog":
+		fog.film(self,beat,progress)
 		return
 	if cue=="penny":
 		penny.film(self,beat,progress)
