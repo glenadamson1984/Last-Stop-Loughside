@@ -76,6 +76,24 @@ func shot(label: String) -> void:
 	RenderingServer.render_loop_enabled=false
 
 
+func follow_scene(scene: String) -> void:
+	check(g.chapter.scene==scene,"Begin "+scene)
+	for beat in g.Chapter.SCENES[scene].size():
+		if beat==1:
+			await shot(scene)
+		await tap()
+	check(not g.chapter.playing(),"Finish "+scene)
+
+
+func sail_to(destination: Vector2) -> void:
+	await travel(g._boarding_point())
+	await tap()
+	check(g.stage==g.Stage.SAILING,"Board for "+str(destination))
+	await travel(destination,true)
+	await tap()
+	check(g.docked_berth==destination and g.stage==g.Stage.EXPLORE,"Land at "+str(destination))
+
+
 func run() -> void:
 	g=load("res://ferry_run.tscn").instantiate()
 	var base := OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
@@ -313,6 +331,40 @@ func run() -> void:
 	for beat in g.Chapter.SCENES["una"].size():
 		await tap()
 	check(g.chapter.step==g.Chapter.Step.SIGNAL and g.loaves==0 and g.coins==19,"Earn ten coins and reveal Beacon Island")
+	await travel(Vector2(1804,275))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1410,221))
+	await sail_to(g.BEACON_BERTH)
+	await travel(g.BEACON_DOOR)
+	await shot("plate")
+	await tap()
+	await follow_scene("signal")
+	check(g.beacon_lit and g._objective_berth()==g.Chapter.BERTH,"Light the beacon and reveal Willow Bank")
+	await sail_to(g.Chapter.BERTH)
+	await travel(Vector2(829,1052))
+	await travel(g.Chapter.ROSIE+Vector2(-12,2))
+	await tap()
+	await follow_scene("willow")
+	await travel(g.Chapter.POSTBOX)
+	await tap()
+	await follow_scene("post")
+	await travel(Vector2(829,1124))
+	await travel(Vector2(829,994))
+	await travel(g.Chapter.BELL)
+	await shot("shelter")
+	await tap()
+	await follow_scene("bell")
+	await travel(Vector2(829,994))
+	await sail_to(g.EAST_BERTH)
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(g.CAFE_DOOR)
+	await tap()
+	await travel(Vector2(200,124))
+	await tap()
+	await follow_scene("return")
+	check(g.chapter.step==g.Chapter.Step.REOPENED and g.coins==31,"Restore Maeve's café and open daily deliveries")
+	await shot("reopened")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

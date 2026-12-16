@@ -1050,9 +1050,13 @@ func _can_walk(point: Vector2) -> bool:
 	return WEST_PIER.has_point(point) or EAST_PIER.has_point(point) or BEACON_PIER.has_point(point) or Chapter.PIER.has_point(point)
 
 
+func _braking_force() -> float:
+	return 430.0 if works.ferry>=1 else 310.0
+
+
 func _sail(direction: Vector2, delta: float) -> void:
 	var braking := Input.is_action_pressed("brake")
-	var acceleration := (430.0 if works.ferry>=1 else 310.0) if braking else 135.0
+	var acceleration := _braking_force() if braking else 135.0
 	var desired := Vector2.ZERO if braking else direction * (185.0 if works.ferry==2 else 151.0)
 	velocity = velocity.move_toward(desired, acceleration * delta)
 	var next := ferry + velocity * delta
@@ -1110,6 +1114,26 @@ func _boarding_point() -> Vector2:
 
 func _dock_ready() -> bool:
 	return ferry.distance_to(_destination()) <= 31.0 and velocity.length() <= 42.0
+
+
+func _sailing_tip(controller: bool) -> String:
+	var action := "A" if controller else "E"
+	var brake := "LB" if controller else "Shift"
+	var speed := velocity.length()
+	if fog.near(self):
+		return action+"   Light buoy" if speed<=42 else "Hold "+brake+" to brake beside buoy"
+	var berth := _destination()
+	if _dock_ready():
+		return action+("   Step back ashore" if berth==docked_berth else "   Dock ferry")
+	var distance := ferry.distance_to(berth)
+	if speed<=42 and distance<=58:
+		return "Move closer to the landing ring"
+	# Leave reaction time before a full stop, accounting for hull repairs.
+	var approach := velocity.dot(ferry.direction_to(berth))
+	var braking_distance := speed*speed/(2.0*_braking_force())
+	if speed>42 and (distance<=31 or (approach>0 and distance<=braking_distance+speed*0.18+10)):
+		return "Brake now   •   Hold %s   •   Speed %03d"%[brake,roundi(speed)]
+	return "Speed %03d   •   Hold %s to brake"%[roundi(speed),brake]
 
 
 func _at_cottage_door() -> bool:
@@ -3033,17 +3057,11 @@ func _draw_hud() -> void:
 				var target := _goal_position()
 				if ports.has(target):
 					objective = "Sail to " + ports[target]
-			detail = "Speed %03d   •   Hold %s to brake" % [roundi(velocity.length()), "LB" if controller else "Shift"]
+			detail = _sailing_tip(controller)
 			if festival.guided(self):
 				objective=festival.objective(self)
 			elif fog.active(self) and pin==0:
 				objective=fog.TASKS[fog.lit]
-			if fog.near(self):
-				detail=interact+"   Light buoy" if velocity.length()<=42 else "Brake beside buoy   •   "+detail
-			elif _dock_ready():
-				detail = "%s   Step back ashore" % interact if _destination() == docked_berth else "%s   Dock ferry" % interact
-			elif ferry.distance_to(_destination()) <= 42.0:
-				detail = "Slow down to dock   •   " + detail
 		Stage.WALK_TO_CAFE:
 			objective = "Deliver the flour to the café"
 			if player.distance_to(CAFE_DOOR) <= 29.0:

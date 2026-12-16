@@ -1558,6 +1558,21 @@ func bedtime() -> void:
 
 func climate() -> void:
 	g._apply_game_state(g.new_game_state)
+	g.stage=g.Stage.SAILING
+	g.ferry=g.EAST_BERTH-Vector2(39,0)
+	g.velocity=Vector2.ZERO
+	verify("closer" in g._sailing_tip(false))
+	g.velocity=Vector2(151,0)
+	verify("Shift" in g._sailing_tip(false) and "Brake now" in g._sailing_tip(false))
+	verify("LB" in g._sailing_tip(true))
+	g.ferry=g.EAST_BERTH-Vector2(70,0)
+	verify("Brake now" in g._sailing_tip(false))
+	g.works.ferry=1
+	verify("Brake now" not in g._sailing_tip(false))
+	g.ferry=g.EAST_BERTH
+	g.velocity=Vector2.ZERO
+	verify("Dock ferry" in g._sailing_tip(false))
+	g._apply_game_state(g.new_game_state)
 	g.screen = g.Screen.PLAY
 	g.stage = g.Stage.EXPLORE
 	g.minutes = 84 * 1440.0 + 500

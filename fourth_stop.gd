@@ -338,7 +338,7 @@ func objective(g) -> String:
 			var yeast: bool = g.yeast+g.cupboard.stock.get("yeast",0)>0
 			return "Buy yeast at Niall's" if flour else "Find flour for Una" if yeast else "Find flour and yeast"
 		Step.SIGNAL:
-			return "Read the lighthouse plate"
+			return "Read the lighthouse plate" if g.beacon_lit else "Light the beacon"
 		Step.LETTER:
 			return "Visit Rosie at Willow Bank"
 		Step.ROUND:
@@ -351,6 +351,8 @@ func objective(g) -> String:
 
 
 func guidance(g) -> String:
+	if step==Step.SIGNAL:
+		return "Sail to Beacon Island and follow the path north to the lighthouse. Look for Grandad's bearings on the brass plate inside the door."
 	if step==Step.OVEN:
 		if g.loaves>0:
 			return "Una walks between the café and her house on Eastshore. You can leave bread at her door for 10 coins."
