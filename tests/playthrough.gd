@@ -2270,6 +2270,13 @@ func story() -> void:
 	g._interact()
 	finish_scene("garage")
 	verify(g.yeast == 1 and g.flour_bags == 1)
+	verify("Bake" in g.chapter.objective(g))
+	g.yeast=0
+	verify("yeast" in g.chapter.objective(g) and g._chapter_goal(true)==g.SHOP_DOOR)
+	g.cupboard.stock["loaves"]=1
+	verify("storage" in g.chapter.objective(g) and g._chapter_goal(true)==g.COTTAGE_DOOR)
+	g.cupboard.stock["loaves"]=0
+	g.yeast=1
 	walk(Vector2(1950, -58))
 	walk(Vector2(1950, 273))
 	east_pier()

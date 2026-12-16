@@ -3055,7 +3055,7 @@ func _draw_hud() -> void:
 		Stage.CAFE_CUTSCENE:
 			objective = "The café is open"
 		Stage.EXPLORE:
-			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
+			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective(self)
 			if fog.active(self):
 				objective="Board ferry   •   The Fog Line"
 			elif tracked==sunday.TITLE:
@@ -3121,6 +3121,8 @@ func _draw_hud() -> void:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
 		if room==Room.HOME:
+			if chapter.step==Chapter.Step.OVEN and book.current(self)==Chapter.TITLE:
+				objective=chapter.objective(self)
 			detail="Cupboard    %d / %d    •    Above the rug" % [cupboard.used(),cupboard.capacity(self)]
 			if not storage_seen:
 				detail="Store supplies in the cupboard above the rug"
@@ -3277,7 +3279,7 @@ func _draw_journal() -> void:
 		return
 	_label(Vector2(160,161), Chapter.TITLE, 36)
 	overlay.draw_line(Vector2(160,184), Vector2(800,184), Color("#546d70"), 2)
-	_label(Vector2(160,233), chapter.objective(), 25, GOLD)
+	_label(Vector2(160,233), chapter.objective(self), 25, GOLD)
 	_paragraph(Vector2(160,279), notes[chapter.step], 620)
 	_label(Vector2(160,437), "J  /  X    Close log", 16, GOLD)
 

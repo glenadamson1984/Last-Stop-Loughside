@@ -192,7 +192,7 @@ func quests(g) -> Array:
 		if g.festival.step==5 and g.festival.today(g) in [0,1]:
 			entries.append(g.festival.choir_entry(g))
 	if g.cafe_open:
-		entries.append(["The Fourth Stop","The café is open. Grandad’s route is back on the timetable." if open else g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
+		entries.append(["The Fourth Stop","The café is open. Grandad’s route is back on the timetable." if open else g.chapter.objective(g),open,g.chapter.guidance(g)])
 	if open:
 		var remaining: int = g.orders.remaining(day)
 		entries.append(["Bread round","%d of %d deliveries made today." % [g.orders.count_customers()-remaining,g.orders.count_customers()],remaining==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])

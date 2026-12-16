@@ -319,14 +319,24 @@ func damaged() -> bool:
 	return step >= Step.BROKEN and step < Step.REOPENED
 
 
-func objective() -> String:
+func objective(g) -> String:
 	match step:
 		Step.QUIET:
 			return "Call in at Maeve's café"
 		Step.BROKEN:
 			return "Find Bríd at the garage"
 		Step.OVEN:
-			return "Bring Una a cottage loaf"
+			if g.loaves>0:
+				return "Deliver a loaf to Una"
+			if g.cupboard.stock.get("loaves",0)>0:
+				return "Get Una's loaf from storage"
+			if g.kitchen.batch>0:
+				return "Collect Una's loaf" if g.minutes>=g.kitchen.bread_at else g.kitchen.oven_hint(g)
+			if g.cupboard.batch(g)>0:
+				return "Bake Una's loaf at home"
+			var flour: bool = g.flour_bags+g.cupboard.stock.get("flour_bags",0)>0
+			var yeast: bool = g.yeast+g.cupboard.stock.get("yeast",0)>0
+			return "Buy yeast at Niall's" if flour else "Find flour for Una" if yeast else "Find flour and yeast"
 		Step.SIGNAL:
 			return "Read the lighthouse plate"
 		Step.LETTER:
@@ -338,6 +348,18 @@ func objective() -> String:
 		Step.FLUE:
 			return "Take the flue to Maeve"
 	return "The Friday bread round"
+
+
+func guidance(g) -> String:
+	if step==Step.OVEN:
+		if g.loaves>0:
+			return "Una walks between the café and her house on Eastshore. You can leave bread at her door for 10 coins."
+		if g.cupboard.stock.get("loaves",0)>0:
+			return "Take a loaf from the cottage cupboard or storage bin. You can use bread you baked earlier."
+		if g.kitchen.batch>0:
+			return "The oven bell rings when the bread is ready. Leave room in your bag, then use the oven again."
+		return "The cottage oven uses one flour and one yeast, including stored supplies. Niall sells both. You can also mill wheat for flour."
+	return "Chimney repairs and Grandad's missing ferry route."
 
 
 func draw_landing(world: Node2D, restored: bool) -> void:
