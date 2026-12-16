@@ -108,6 +108,8 @@ func quests(g) -> Array:
 		entries.append(["The Lost Island","The breakfast club is open." if done else g._rowan_objective(),done,"Deliver bread to the school." if done else ("Use T / Y by the bed to wait for the next season." if g._waiting() else g.Lost.HINTS[g.lost.step])])
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if hearts.get("Seamus",0)>=2:
+			entries.append(Town.session_quest(g))
 		entries.append([g.Bell.TITLE,g.Bell.TASKS[g.bell_case],g.bell_case==5,g.Bell.HINTS[g.bell_case]])
 		var m = g.mournes
 		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"At three hearts Etta will lend you her camera." if m.giant==4 else m.HINTS[m.giant]])
@@ -128,7 +130,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE]:
+	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
@@ -227,7 +229,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE] else ""
+			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

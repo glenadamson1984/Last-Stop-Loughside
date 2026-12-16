@@ -67,6 +67,7 @@ const PIER_ART := Rect2(884, 646, 644, 305)
 enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
+var pub_day := -1
 var bell_case := 0
 var statement := Bell.new()
 const Repairs = preload("res://repairs.gd")
@@ -410,7 +411,7 @@ func _physics_process(delta: float) -> void:
 	var in_game := screen == Screen.PLAY or screen == Screen.PAUSE
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
-		in_game and _shower())
+		in_game and _shower(), in_game and room==Room.PUB and pub_day==_day())
 	if screen==Screen.PLAY and statement.opened:
 		statement.handle(self)
 		return
@@ -650,7 +651,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"works":works.save(), "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -1073,6 +1074,8 @@ func _room_action() -> String:
 		return "Talk to "+Civic.NAMES[child] if child>=0 else ""
 	if room>=Room.PUB:
 		var visitor := Town.contact(self)
+		if visitor==0 and Town.ready(self):
+			return "Sell two loaves for 16 coins"
 		return "Talk to "+Town.NAMES[visitor] if visitor>=0 else ""
 	if room == Room.CAFE and inside.y <= 139 and absf(inside.x - 240) < 132:
 		if orders.picnic and post.step == Post.Step.CAFE:
@@ -1200,6 +1203,9 @@ func _advance_scene(skip: bool = false) -> void:
 			"relit":
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
+		return
+	if completed=="pub_reel":
+		_show_notice("16 coins    •    Friday orders at the Copper Hare")
 		return
 	if completed in Bell.SCENES:
 		Bell.complete(self,completed)
@@ -1413,6 +1419,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==Town.SESSION:
+		return EAST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
 	if tracked==Bell.TITLE:
@@ -1449,6 +1457,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==Town.SESSION:
+		return Town.DOORS[0]
 	if tracked==works.TITLE:
 		return works.target(self)
 	if tracked==Bell.TITLE:
@@ -2764,7 +2774,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==works.TITLE:
+			if tracked==Town.SESSION:
+				objective="Take two loaves to the Copper Hare"
+			elif tracked==works.TITLE:
 				objective=works.objective(self)
 			elif tracked==Bell.TITLE:
 				objective=Bell.TASKS[bell_case]
@@ -2965,6 +2977,9 @@ func _draw_cutscene() -> void:
 	var beat := chapter.current()
 	var cue: String = beat[2]
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
+	if chapter.scene=="pub_reel":
+		Town.performance(self,beat,progress)
+		return
 	if chapter.scene in Bell.SCENES:
 		Bell.film(self,beat,progress)
 		return
@@ -3028,7 +3043,7 @@ func _draw_story(title: String, line: String) -> void:
 	overlay.draw_rect(Rect2(24,367,912,156), Color("#142832fa"))
 	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
 	var left := 48
-	if face >= 0:
+	if face >= 0 and chapter.scene!="pub_reel":
 		book.portrait(self,face,Rect2(30,374,144,144))
 		left = 185
 	_label(Vector2(left,397), title, 17, GOLD)

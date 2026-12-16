@@ -33,6 +33,7 @@ func test() -> void:
 	side_stories()
 	bakery_progression()
 	eastshore()
+	pub_session()
 	await school_bell()
 	restoration()
 	friendships()
@@ -167,6 +168,43 @@ func school_bell() -> void:
 	g._interact()
 	verify(g.coins==before+25)
 	print("PASS six weekday school runs, classroom, clue saves, statement retries and deductions, recovered bell and police medal")
+
+
+func pub_session() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.room=g.Room.PUB
+	g.inside=Vector2(240,144)
+	g.loaves=1
+	var before=g.coins
+	for day in [0,1]:
+		g.minutes=1440*day+600
+		g._interact()
+		g._interact()
+		verify(g.Town.order_due(g)==(day==1))
+	verify(g.loaves==1 and not g.Town.ready(g))
+	g.loaves=4
+	g.tracked=g.Town.SESSION
+	verify(g._room_action().contains("16") and g._chapter_goal(true)==g.Town.DOORS[0])
+	g._interact()
+	reload_game()
+	verify(g.loaves==2 and g.pub_day==1 and g.coins==before+16 and g.tracked=="")
+	g._physics_process(0.1)
+	verify(g.sound.reel.playing)
+	finish_scene("pub_reel")
+	for day in [1,2,7]:
+		g.minutes=1440*day+600
+		g._interact()
+		g._interact()
+		verify(g.Town.ready(g)==(day==7))
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(g.loaves==0 and g.coins==before+32 and g.pub_day==7 and not g.Town.order_due(g))
+	print("PASS Copper Hare reel, friendship unlock, standing Friday order and save isolation")
 
 
 func eastshore() -> void:

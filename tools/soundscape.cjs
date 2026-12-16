@@ -131,6 +131,43 @@ function tune() {
   room(song,.82)
   render('two_for_tea', song)
 }
+// "The Last Crossing", Niamh's reel. Eight quavers per bar, two strains.
+function copperHare() {
+  const pulse = 60 / 184
+  const bars = [
+    ['D',62,66,69,66,74,69,66,64], ['G',67,71,69,67,62,64,66,67],
+    ['D',69,74,73,71,69,66,64,62], ['A',61,64,69,71,69,67,66,64],
+    ['D',62,66,69,66,74,69,66,64], ['G',67,71,74,71,76,74,71,67],
+    ['A',69,73,76,73,69,67,64,61], ['D',62,69,66,64,62,0,64,66],
+    ['G',67,71,74,76,79,76,74,71], ['D',69,74,78,74,76,74,69,66],
+    ['Bm',71,74,78,76,74,71,69,66], ['A',64,69,73,76,73,69,67,64],
+    ['G',67,71,74,76,79,76,74,71], ['D',69,74,78,74,76,74,69,66],
+    ['A',64,69,71,73,76,73,69,67], ['D',66,69,74,69,62,0,0,57]
+  ]
+  const air = field(bars.length * 8 * pulse)
+  bars.forEach(([key,...notes], bar) => {
+    const chord = chords[key]
+    notes.forEach((midi,i) => {
+      const at = (bar*8+i+(i%2)*.055)*pulse
+      const speed = n => tau*440*pow(2,(n-69)/12)
+      if (midi) play(air,at,pulse*1.09,(t,left)=>{
+        const p = speed(midi)*t + .13*sin(32*t) + .38*exp(-25*t)
+        const bow = sin(p)+.31*sin(2*p)+.19*sin(3*p)+.08*sin(4*p)
+        return bow*min(1,t*32,left*16)*(i%2?.35:.44)
+      })
+      if (i%2) return
+      const strings = i%4===0 ? [chord[0]] : chord.slice(1,4)
+      strings.forEach((n,j)=>play(air,at+.012*j,.88,(t,left)=>{
+        const p = speed(n)*t
+        return (sin(p)+.38*sin(2*p)+.19*sin(3*p))*min(1,t*160,left*14)*exp(-4*t)*(i%4?.2:.59)
+      }))
+    })
+  })
+  room(air,.37)
+  render('last_crossing',air,.64)
+}
+copperHare()
+if (process.argv.includes('--hare')) process.exit(0)
 if (!process.argv.includes("--evening")) tune()
 
 // Filtered surf, overlapping swells and short, rising bubble tones.

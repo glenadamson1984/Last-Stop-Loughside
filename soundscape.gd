@@ -1,6 +1,8 @@
 extends Node
 
 const THEME := preload("res://audio/two_for_tea.wav")
+const REEL := preload("res://audio/last_crossing.wav")
+var reel: AudioStreamPlayer
 const NIGHT := preload("res://audio/last_light.wav")
 const FIRE := preload("res://audio/hearth.wav")
 const WATER := preload("res://audio/shore.wav")
@@ -33,6 +35,8 @@ func _ready() -> void:
 		effects = clampi(config.get_value("volume","effects",effects), 0, STEPS)
 	theme = _loop(THEME)
 	night = _loop(NIGHT)
+	reel = _loop(REEL)
+	reel.stop()
 	hearth = _loop(FIRE)
 	waves = _loop(WATER)
 	rain = _loop(RAIN)
@@ -84,7 +88,7 @@ func _fade(layer: AudioStreamPlayer, target: float, delta: float) -> void:
 	layer.volume_db = linear_to_db(maxf(next, 0.0001))
 
 
-func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, dark: float, by_fire: bool, showers: bool) -> void:
+func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, dark: float, by_fire: bool, showers: bool, session := false) -> void:
 	var music_gain := 0.48 * music / STEPS
 	var fx_gain := float(effects) / STEPS
 	if quiet:
@@ -92,6 +96,13 @@ func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, 
 		fx_gain *= 0.62
 	if storm:
 		music_gain *= 0.16
+	if session and not reel.playing:
+		reel.play()
+	_fade(reel, music_gain if session else 0.0, delta)
+	if session:
+		music_gain=0.0
+	elif reel.playing and reel.volume_db < -70:
+		reel.stop()
 	_fade(theme, music_gain * (1.0 - dark), delta)
 	_fade(night, music_gain * dark, delta)
 	_fade(hearth, fx_gain * (0.3 if by_fire else 0.0), delta)
@@ -101,6 +112,6 @@ func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, 
 
 
 func stop_all() -> void:
-	for player: AudioStreamPlayer in [theme, night, waves, rain, hearth, sounds]:
+	for player: AudioStreamPlayer in [theme, reel, night, waves, rain, hearth, sounds]:
 		if is_instance_valid(player):
 			player.stop()

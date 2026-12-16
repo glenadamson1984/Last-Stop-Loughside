@@ -19,6 +19,12 @@ const TITLE := "The Fourth Stop"
 
 # A beat holds the speaker, their line, and an optional camera or artwork cue.
 const SCENES := {
+	"pub_reel":[
+		["SEAMUS","Two loaves and a pound of butter. That'll keep the band going till half ten. Sixteen coins for yourself.","reel"],
+		["NIAMH","Your grandad used to whistle this coming in through the fog. Never did hear the last bar. The ferry horn always drowned him out.","reel"],
+		["HUGH","He'd no last bar. He'd run out of breath by the buoy. I was the one on the horn.","reel"],
+		["NIAMH","Well then, Hugh, you're in the band. Same time every Friday. And we'll need another two loaves.","reel"]
+	],
 	"bell_theft":[
 		["CONSTABLE KERR","The school bell's gone, {name}. Brass, two stone, last heard at three yesterday. Half the town slept in.","theft"],
 		["CONSTABLE KERR","Your grandad knew every bit of rope on the lough. Would ye have a look at the blue bit by the school gate?","theft"]

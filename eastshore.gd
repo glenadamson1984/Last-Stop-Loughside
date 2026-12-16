@@ -101,7 +101,39 @@ static func prompt(g) -> String:
 	return ""
 
 
+const SESSION := "The Last Crossing"
+
+
+static func order_due(g) -> bool:
+	return g.book.hearts.get("Seamus",0)>=2 and (g.pub_day<0 or (g._day()%7==0 and g.pub_day<g._day()))
+
+
+static func session_quest(g) -> Array:
+	var due := order_due(g)
+	var hint := "Take two loaves to Seamus at the Copper Hare, south of the café. Speak to him first. He pays 16 coins."
+	if g.pub_day>=0:
+		hint="The musicians meet every Friday. Seamus pays 16 coins for two loaves once a week."
+	return [SESSION,"Supply the pub session at Eastshore." if due else "The pub has a standing Friday order.",not due,hint]
+
+
+static func ready(g) -> bool:
+	return order_due(g) and g.loaves>=2 and g.book.last.get("Seamus",-1)==g._day()
+
+
 static func speak(g, i: int) -> void:
+	if i==0 and ready(g):
+		var first: bool = g.pub_day<0
+		g.loaves-=2
+		g.coins+=16
+		g.pub_day=g._day()
+		if g.tracked==SESSION:
+			g.tracked=""
+		if first:
+			g.book.greet("Niamh",g._day())
+			g._start_scene("pub_reel")
+		else:
+			g._talk("SEAMUS","Sixteen coins, as agreed. Save us two more for next Friday. Hugh's after eating the set list again.")
+		return
 	var name: String = NAMES[i]
 	var day: int = g._day()
 	var fresh: bool = g.book.last.get(name,-1)!=day
@@ -114,7 +146,26 @@ static func speak(g, i: int) -> void:
 	if fresh and g.book.hearts.get(name,0)==4:
 		g.coins+=5
 		line="Here, five coins for the ferry fund. It's a comfort knowing you're keeping her going."
+	elif i==0:
+		g.book.greet(name,day)
+		if order_due(g):
+			line="Niamh's playing your grandad's tune. I'll give ye sixteen coins for two loaves for the band. Just ask me again when you're ready."
 	g._talk(name.to_upper(),line)
+
+
+static func performance(g, beat: Array, pan: float) -> void:
+	var o=g.overlay
+	var left: bool = beat[0]=="NIAMH"
+	var shift := 32.0*pan
+	o.draw_texture_rect_region(ROOMS,Rect2(0,0,960,386),Rect2(15+shift,22,1020,410))
+	o.draw_rect(Rect2(0,0,960,386),Color("#20182055"))
+	var x := 68.0+shift if left else 601.0-shift
+	o.draw_rect(Rect2(x-4,59,294,294),g.GOLD)
+	g.book.portrait(g,11 if left else (12 if beat[0]=="HUGH" else 10),Rect2(x,63,286,286))
+	o.draw_rect(Rect2(0,0,960,38),g.INK)
+	g._label(Vector2(28,26),"THE COPPER HARE    /    THE LAST CROSSING",16,g.GOLD)
+	g._label(Vector2(868,26),"%d / %d" % [g.chapter.beat+1,g.Chapter.SCENES["pub_reel"].size()],16)
+	g._draw_story(beat[0],beat[1])
 
 
 static func street_action(g, action: String) -> bool:
