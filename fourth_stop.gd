@@ -32,6 +32,16 @@ const SCENES := {
 		["{name}","I did, Grandad. And this time I'm steering.","crossing"],
 		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"]
 	],
+	"spare_chair":[
+		["MAEVE","Twenty coins, as promised. Will you bring me the same every Sunday? There's somebody I want you to meet.","cafe_table"],
+		["BERT","She means the chair. Your grandad kept it free on Sundays for whoever came off the ferry on their own.","cafe_table"],
+		["MAEVE","First winter I was here, I sat there every week. Never paid a penny. Now it's my turn to put the kettle on.","cafe_table"]
+	],
+	"kitchen_secret":[
+		["MAEVE","Three orders! I reckon I can trust you with your granny's secret. See the writing on this old jam label?","cafe_table"],
+		["GRANNY'S RECIPE","A wee grated apple from the garden will stretch two measures of blackberries to a full jar. Leave the skins on.","cafe_table"],
+		["MAEVE","Kate's agreed to drop the windfalls at your cottage. Two loads of berries per jar from now on. And the twenty coins are yours, as usual.","cafe_table"]
+	],
 	"tape_found":[
 		["LEAH","Here, put these on. That's your grandad laughing at the end of side A. Then there's two wee bells. Hear them?","tape"],
 		["LEAH","I thought it was the ferry, only the box says Hazel Wood. Ask Bert. He could tell you which boat was in by the squeak of her rope.","tape"]

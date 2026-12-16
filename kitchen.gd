@@ -4,7 +4,6 @@ const BIN := Vector2(135,115)
 const POT := Vector2(402,119)
 const JAM_PRICE := 9
 const JAM_SECONDS := 15
-const BERRIES := 3
 var batch := 0
 var bread_at := -1.0
 var jam_at := -1.0
@@ -81,7 +80,7 @@ func oven(g) -> void:
 
 func jam_hint(g) -> String:
 	if jam_at<0:
-		return "Make jam   •   %d / 3 berries" % mini(BERRIES,g.berries+g.cupboard.stock.get("berries",0))
+		return "Make jam   •   %d / %d berries" % [mini(g.sunday.recipe(),g.berries+g.cupboard.stock.get("berries",0)),g.sunday.recipe()]
 	if g.minutes<jam_at:
 		return "Jam bubbling   •   %ds left" % ceili((jam_at-g.minutes)/2.0)
 	return "Collect blackberry jam"
@@ -96,12 +95,13 @@ func preserve(g) -> void:
 			g.jam+=1
 			g._show_notice("Jar packed   •   Niall pays %d coins"%JAM_PRICE)
 		return
-	if g.berries+g.cupboard.stock.get("berries",0)<BERRIES:
-		g._show_notice("Gather 3 berries with the wheelbarrow")
+	var needed: int = g.sunday.recipe()
+	if g.berries+g.cupboard.stock.get("berries",0)<needed:
+		g._show_notice("Gather %d berries with the wheelbarrow"%needed)
 		return
-	var carried := mini(BERRIES,g.berries)
+	var carried := mini(needed,g.berries)
 	g.berries-=carried
-	g.cupboard.stock["berries"]=g.cupboard.stock.get("berries",0)-(BERRIES-carried)
+	g.cupboard.stock["berries"]=g.cupboard.stock.get("berries",0)-(needed-carried)
 	jam_at=g.minutes+2.0*JAM_SECONDS
 	jam_rang=false
 	g._show_notice("Making jam   •   Come back in %ds"%JAM_SECONDS)
@@ -135,7 +135,7 @@ func draw(g) -> void:
 	g.draw_rect(Rect2(pot+Vector2(1,1),Vector2(13,5)),Color("#b45a30"))
 	g.draw_rect(Rect2(pot-Vector2(3,1),Vector2(21,2)),Color("#693539"))
 	g.draw_rect(Rect2(pot-Vector2(0,2),Vector2(15,2)),Color("#a62d50" if jam_at>=0 else "#432735"))
-	if jam_at<0 and g.berries+g.cupboard.stock.get("berries",0)>=BERRIES:
+	if jam_at<0 and g.berries+g.cupboard.stock.get("berries",0)>=g.sunday.recipe():
 		g.Kit.icon(g,11,Rect2(pot+Vector2(-1,-18),Vector2(16,16)))
 	for i in 2:
 		var due := bread_at if i==0 else jam_at

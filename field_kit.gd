@@ -20,11 +20,35 @@ const MINT := Color("#9edacc")
 const TILE := Color("#28424a")
 
 
+const PRESERVE := [
+	"....########....",
+	"...#yyyyyyyy#...",
+	"...#ycwccwcy#...",
+	"...#crrwwrrc#...",
+	"..#crwwrrwwrc#..",
+	"..##wpmmmmd###..",
+	"..#pwpmmpmmd#...",
+	"..#pwwwwwwyd#...",
+	"..#pwggwwgyd#...",
+	"..#pwwdrdwyd#...",
+	"..#pwrdrdwyd#...",
+	"..#pyyywwyyd#...",
+	"..#mpmmmmrdd#...",
+	"..#dppmmdddd#...",
+	"...#dddddddd#...",
+	"....########...."
+]
+const GLAZE := {"#":Color("#392338"),"y":Color("#e7a458"),"c":Color("#f79061"),"w":Color("#fff1c8"),"r":Color("#be3c40"),"p":Color("#eb7589"),"m":Color("#9a2759"),"d":Color("#621840"),"g":Color("#42724b")}
+
+
 static func icon(target: Node2D, index: int, box: Rect2) -> void:
 	if index==12:
 		var unit := box.size/16.0
-		for stripe in [[3,3,10,12,"30283d"],[4,4,8,10,"9e2956"],[5,4,1,9,"e77690"],[4,7,8,5,"ffedc5"],[7,8,3,3,"85234e"],[2,1,12,3,"472135"],[3,1,10,2,"e9a249"],[3,2,10,1,"feda73"]]:
-			target.draw_rect(Rect2(box.position+Vector2(stripe[0],stripe[1])*unit,Vector2(stripe[2],stripe[3])*unit),Color(stripe[4]))
+		for y in PRESERVE.size():
+			var line: String = PRESERVE[y]
+			for x in line.length():
+				if line[x]!=".":
+					target.draw_rect(Rect2((box.position+Vector2(x,y)*unit).floor(),unit.ceil()),GLAZE[line[x]])
 		return
 	target.draw_texture_rect_region(SHEET, box, ICONS[index])
 
@@ -46,7 +70,7 @@ static func toolbar(target: Node2D, equipped: int, used: int, controller: bool) 
 	label(target, 843, 520, "%d / %d" % [used, CAPACITY], 17)
 
 
-static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int, controller: bool, pocket := false) -> void:
+static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int, controller: bool, pocket := false, recipe := 3) -> void:
 	target.draw_rect(Rect2(0,0,960,540), Color("#0e1c26ca"))
 	target.draw_rect(Rect2(62,36,836,468), INK)
 	target.draw_rect(Rect2(62,36,836,468), GOLD, false, 2)
@@ -81,7 +105,7 @@ static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int
 			label(target, 767, y + 31, "IN USE", 14, MINT)
 	icon(target, 11, Rect2(500,325,66,66))
 	label(target, 576, 351, "Blackberries     %d / %d" % [berries, BARROW_LIMIT], 18)
-	label(target, 576, 376, "3 for jam at home • Sell at Niall’s", 15, MINT)
+	label(target, 576, 376, "%d for jam at home • Sell at Niall’s"%recipe, 15, MINT)
 	var counts := PackedStringArray()
 	for i in ITEMS.size():
 		counts.append(ITEMS[i] + " " + str(amounts[i]))

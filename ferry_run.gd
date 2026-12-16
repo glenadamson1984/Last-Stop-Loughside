@@ -29,6 +29,7 @@ var woods := Woodland.new()
 var equipped := int(Kit.Tool.NONE)
 var bag_open := false
 var cupboard := preload("res://cupboard.gd").new()
+var sunday := preload("res://sunday_table.gd").new()
 var kitchen := preload("res://kitchen.gd").new()
 var storage_seen := false
 var jam := 0
@@ -689,7 +690,7 @@ func _game_state() -> Dictionary:
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
-		"kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
+		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
 		"cupboard":cupboard.stock.duplicate(), "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
@@ -706,6 +707,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="sunday":
+			sunday.restore(state[key])
 		elif key=="kitchen":
 			kitchen.restore(state[key])
 		elif key=="catches":
@@ -1122,7 +1125,10 @@ func _home_action() -> String:
 
 
 func _talk(who: String, line: String) -> void:
+	var offer := who=="MAEVE" and not sunday.available(self)
 	book.greet(who,_day())
+	if offer and sunday.available(self):
+		line+=" I'll pay twenty coins for a loaf and a jar of jam."
 	speaker = who
 	conversation = line
 
@@ -1147,6 +1153,8 @@ func _room_action() -> String:
 			return "Give Maeve the blue letter"
 		if chapter.step == Chapter.Step.FLUE:
 			return "Bring Maeve the flue"
+		if sunday.due(self) and sunday.ready(self):
+			return sunday.SELL
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
 	if room == Room.HOME:
 		if tape.step>=4 and inside.distance_to(tape.RECORDER)<25:
@@ -1231,8 +1239,12 @@ func _inside_interaction() -> void:
 			legacy.step = legacy.Step.LETTER
 			dialogue_line = 0
 			stage = Stage.CAFE_CUTSCENE
+		sunday.SELL:
+			sunday.sell(self)
 		"Talk to Maeve":
-			if chapter.damaged():
+			if sunday.due(self):
+				_talk("MAEVE","I'm keeping a table for the Sunday ferry. Bring me a loaf and a jar of bramble jam and I'll give you twenty coins.")
+			elif chapter.damaged():
 				_talk("MAEVE", "Every time I sweep up, I find another bit of chimney. Any word on that flue, %s?" % player_name)
 			elif chapter.step == Chapter.Step.REOPENED:
 				_talk("MAEVE", "There's a loaf in the window and smoke coming out the right end of the chimney. Happy days, %s." % player_name)
@@ -1294,6 +1306,9 @@ func _advance_scene(skip: bool = false) -> void:
 		return
 	if completed in ["council_notice","council_return"]:
 		petition.complete(self,completed)
+		return
+	if completed in ["spare_chair","kitchen_secret"]:
+		_show_notice("20 coins   •   "+("Sunday café orders" if completed=="spare_chair" else "Jam now uses two berries"))
 		return
 	if completed in tape.SCENES:
 		tape.complete(self,completed)
@@ -1503,9 +1518,12 @@ func _chapter_interact(action: String) -> void:
 		"Tell Rosie the news":
 			sound.play("bell")
 			_start_scene("post_run")
-		"Share 1 loaf and 3 berries for tea":
+		"Share 1 loaf and 3 berries for tea", "Share 1 loaf and jam for tea":
 			loaves -= 1
-			berries -= 3
+			if action=="Share 1 loaf and jam for tea":
+				jam-=1
+			else:
+				berries-=3
 			_start_scene("tea")
 		"Watch the weather turn":
 			_start_scene("storm")
@@ -1541,6 +1559,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==sunday.TITLE:
+		return EAST_BERTH if sunday.ready(self) else WEST_BERTH
 	if tracked==catches.TITLE:
 		return catches.route(self)[0]
 	if tracked==tape.TITLE:
@@ -1560,7 +1580,7 @@ func _objective_berth() -> Vector2:
 	if mournes.tracking != "":
 		return WEST_BERTH if mournes.destination(mournes.tracking) == mournes.GULL else EAST_BERTH
 	if book.current(self)=="Tea on Willow Bank" and orders.invitation:
-		return Chapter.BERTH if berries>=3 and loaves>0 else WEST_BERTH
+		return Chapter.BERTH if (jam>0 or berries>=3) and loaves>0 else WEST_BERTH
 	if book.current(self) == "Bread round":
 		return _order_berth()
 	if _mystery() and book.current(self) != "The Friday Post":
@@ -1589,6 +1609,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==sunday.TITLE:
+		return sunday.goal(self)
 	if tracked==catches.TITLE:
 		return catches.route(self)[1]
 	if tracked==tape.TITLE:
@@ -2069,7 +2091,7 @@ func _draw_contents() -> void:
 		if catches.opened:
 			catches.draw(self)
 			return
-		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"),legacy.step>0)
+		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"),legacy.step>0,sunday.recipe())
 		_label(Vector2(685,475),"X   Catch book" if input_hint.begins_with("Stick") else "J   Catch book",16,GOLD)
 		if legacy.step>0:
 			legacy.draw_pocket(self,input_hint.begins_with("Stick"))
@@ -2951,7 +2973,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==catches.TITLE:
+			if tracked==sunday.TITLE:
+				objective=sunday.objective(self)
+			elif tracked==catches.TITLE:
 				objective=catches.objective()
 			elif tracked==tape.TITLE:
 				objective=tape.TASKS[tape.step]
@@ -3177,6 +3201,9 @@ func _draw_cutscene() -> void:
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
 	if cue=="crossing":
 		memory.draw(self,true)
+		return
+	if cue=="cafe_table":
+		sunday.film(self,beat,progress)
 		return
 	if cue=="tape":
 		tape.film(self,beat)
@@ -3405,7 +3432,7 @@ func _pick() -> void:
 	pick_at = bushes[i]
 	pick_time = 0.5
 	berries = mini(Kit.BARROW_LIMIT,berries+(2 if book.close_to("Etta") else 1))
-	_show_notice("Berries %d/20   •   3 for jam by the oven or sell at Niall’s" % berries)
+	_show_notice("Berries %d/20   •   %d for jam by the oven or sell at Niall’s" % [berries,sunday.recipe()])
 
 
 func _chop() -> void:
@@ -3580,6 +3607,8 @@ func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> vo
 
 func _expire_pub_order() -> void:
 	festival.sync(self)
+	if tracked==sunday.TITLE and not sunday.due(self):
+		tracked=""
 	if tracked==Town.SESSION and not Town.order_due(self):
 		tracked=""
 
@@ -3605,8 +3634,11 @@ func _order_target() -> int:
 func _order_action() -> String:
 	var customer := _order_target()
 	var delivering := tracked=="Bread round" and orders.due(2,_day())
-	if customer == 2 and not delivering and orders.invitation and not orders.picnic and berries >= 3 and loaves >= 1:
-		return "Share 1 loaf and 3 berries for tea"
+	if customer == 2 and not delivering and orders.invitation and not orders.picnic and loaves>=1:
+		if berries>=3:
+			return "Share 1 loaf and 3 berries for tea"
+		if jam>0:
+			return "Share 1 loaf and jam for tea"
 	if customer == -1 or not orders.due(customer, _day()):
 		return ""
 	if loaves < 1:
@@ -3630,7 +3662,7 @@ func _fill_order() -> void:
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
 	if orders.remaining(_day()) == 0 and not orders.picnic:
-		line = "That's the last one today. Rosie's putting the kettle on at Willow Bank. Bring a loaf and three lots of berries for jam."
+		line = "That's the last one today. Rosie's putting the kettle on at Willow Bank. Bring a loaf and either jam or three loads of berries."
 	_talk(customer + "  /  +%d COINS" % payment, line)
 
 
@@ -3641,7 +3673,9 @@ func _tea_task() -> String:
 		return "Finish a full day's deliveries."
 	if loaves==0:
 		return "Bake a loaf for Rosie's picnic."
-	if berries<3:
+	if berries<3 and jam==0:
+		if cupboard.stock.get("jam",0)>0 or kitchen.jam_at>=0:
+			return "Collect the jam at home."
 		if not _has_berries(bushes.find(_tea_goal())):
 			return "Rest until the woodland berries ripen."
 		return "Pick blackberries    •    %d / 3 loads" % berries
@@ -3651,8 +3685,14 @@ func _tea_task() -> String:
 func _tea_goal() -> Vector2:
 	if loaves==0:
 		return _bread_source()
-	if berries>=3:
+	if berries>=3 or jam>0:
 		return Chapter.ROSIE
+	if cupboard.stock.get("jam",0)>0 or kitchen.jam_at>=0:
+		return COTTAGE_DOOR
+	return _berry_goal()
+
+
+func _berry_goal() -> Vector2:
 	# These bushes sit beside the woodland paths, away from buildings.
 	var soonest := INF
 	var next := COTTAGE_DOOR
@@ -3711,7 +3751,7 @@ func _round_log() -> void:
 		_label(Vector2(660,y),status,17, Color("#9edacc") if complete else IVORY)
 	var hint := "One loaf per customer each day. Complete a round for a surprise."
 	if orders.invitation and not orders.picnic:
-		hint = "Meet Rosie for tea. Bring 1 loaf and 3 loads of blackberries."
+		hint = "Meet Rosie for tea. Bring a loaf and jam or 3 berries."
 	elif _post_active():
 		hint = "The Friday Post   •   " + post.objective(day)
 	elif orders.picnic:
@@ -3751,6 +3791,9 @@ func _rest_until(morning: float) -> void:
 	_grow_wheat(skipped)
 	woods.tick(skipped, minutes, player, van)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+	if sunday.deliveries>0 and sunday.due(self):
+		_show_notice("Sunday café order   •   One loaf and one jar for Maeve")
+		notice_time=7.0
 	if Calendar.birthday(_day())!="":
 		_show_notice("Today is "+Calendar.birthday(_day())+"'s birthday   •   See Calendar")
 		notice_time=7.0

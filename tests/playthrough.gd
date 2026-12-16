@@ -36,6 +36,7 @@ func test() -> void:
 	festivals()
 	catch_book()
 	preserves()
+	sunday_table()
 	leahs_tape()
 	side_stories()
 	bakery_progression()
@@ -828,6 +829,65 @@ func leahs_tape() -> void:
 	g._advance_scene(true)
 	verify(g.coins==before+5 and t.step==5)
 	print("PASS three-day Leah friendship, Bert and Owen clues, cassette save and replay")
+
+
+func sunday_table() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	var s=g.sunday
+	var money=g.coins
+	verify(not s.available(g))
+	g.book.hearts["Maeve"]=2
+	verify(s.due(g) and s.entry(g) in g.book.quests(g))
+	g.tracked=s.TITLE
+	g.loaves=1
+	verify(g._objective_berth()==g.WEST_BERTH and g._chapter_goal(true) in g.bushes)
+	g.berries=3
+	verify(g._chapter_goal(true)==g.COTTAGE_DOOR)
+	g.loaves=4
+	g.jam=4
+	g._enter(g.Room.CAFE)
+	g.inside=Vector2(240,128)
+	g.chapter.step=g.Chapter.Step.FLUE
+	verify(g._room_action()=="Bring Maeve the flue")
+	g.chapter.step=g.Chapter.Step.REOPENED
+	for day in [0,2,9]:
+		g.minutes=day*1440+510
+		g.tracked=s.TITLE
+		verify(g._objective_berth()==g.EAST_BERTH and g._chapter_goal(true)==g.CAFE_DOOR)
+		verify(g._room_action()==s.SELL)
+		g._interact()
+		if day==2:
+			verify(g.speaker.contains("MAEVE"))
+			g._interact()
+		else:
+			reload_game()
+			finish_scene("spare_chair" if day==0 else "kitchen_secret")
+		verify(not s.due(g) and g.tracked=="" and g._room_action()!=s.SELL)
+		s.sell(g)
+		verify(g.coins==money+20*s.deliveries)
+		g.minutes+=1440
+		verify(not s.due(g))
+	verify(g.loaves==1 and g.jam==1 and s.deliveries==3 and s.recipe()==2)
+	g._enter(g.Room.HOME)
+	g.inside=g.kitchen.POT
+	g._interact()
+	verify(g.berries==1 and g.kitchen.jam_at>0)
+	g.room=g.Room.OUTSIDE
+	g.orders.invitation=true
+	g.tracked="Tea on Willow Bank"
+	g.player=g.Chapter.ROSIE
+	verify(g._tea_goal()==g.player and g._objective_berth()==g.Chapter.BERTH)
+	g._interact()
+	verify(g.chapter.scene=="tea" and g.loaves==0 and g.jam==0 and g.berries==1)
+	g._advance_scene(true)
+	g._apply_game_state(g.new_game_state)
+	verify(s.deliveries==0 and s.recipe()==3)
+	print("PASS Maeve café orders, Sunday limits, jam recipe, story priority and Willow picnic")
 
 
 func preserves() -> void:

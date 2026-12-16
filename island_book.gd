@@ -81,6 +81,8 @@ func card(g) -> void:
 	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
 	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
 	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	if person=="Maeve":
+		g._label(Vector2(314,258),g.sunday.objective(g) if g.sunday.available(g) else "Two hearts unlock The Spare Chair.",17,g.GOLD)
 	if person=="Leah":
 		g._label(Vector2(314,258),g.tape.TASKS[g.tape.step] if n>=3 else "Three hearts unlock The Other Side.",17,g.GOLD)
 	if row>=19:
@@ -109,7 +111,7 @@ func quests(g) -> Array:
 	if open:
 		var remaining: int = g.orders.remaining(day)
 		entries.append(["Bread round","%d of %d deliveries made today." % [g.orders.count_customers()-remaining,g.orders.count_customers()],remaining==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])
-		entries.append(["Tea on Willow Bank",g._tea_task(),g.orders.picnic,"Finn has joined the bread round." if g.orders.picnic else ("Use the wheelbarrow to gather blackberries on Home Island. Take them and a loaf to Rosie." if g.orders.invitation else "Deliver to everyone in the ferry log on the same day. Rosie will put the kettle on.")])
+		entries.append(["Tea on Willow Bank",g._tea_task(),g.orders.picnic,"Finn has joined the bread round." if g.orders.picnic else ("Take Rosie one loaf with a jar of jam or three loads of blackberries." if g.orders.invitation else "Deliver to everyone in the ferry log on the same day. Rosie will put the kettle on.")])
 	if g.orders.picnic:
 		var post: String = g.post.objective(day)
 		entries.append(["The Friday Post",post if post else "Mail service restored. More post on Friday.",post.is_empty(),"Take the weekly mailbag from Willow Bank to Niall."])
@@ -120,6 +122,8 @@ func quests(g) -> Array:
 		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if g.sunday.available(g):
+			entries.append(g.sunday.entry(g))
 		if g.catches.available(g):
 			entries.append(g.catches.entry())
 		if g.tape.available(g):
@@ -138,6 +142,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.sunday.TITLE:
+		return "SUNDAY ORDERS" if g.sunday.deliveries>0 else "FRIENDSHIP    /    MAEVE"
 	if title==g.catches.TITLE:
 		return "FISHING    /    DESSIE"
 	if title==g.tape.TITLE:
@@ -160,6 +166,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.sunday.TITLE:
+		return "Granny’s jam recipe   •   %d / 3 orders"%g.sunday.deliveries if g.sunday.deliveries<3 else "20 coins per Sunday order"
 	if title==g.catches.TITLE:
 		return "Brass reel with a wider green zone" if g.catches.awards==0 else "Two extra coins per trout"
 	if title==g.tape.TITLE:
@@ -209,7 +217,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked in [g.tape.TITLE,g.catches.TITLE] or g.tracked in g.festival.TITLES:
+	if g.tracked in [g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TITLES:
 		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
@@ -320,7 +328,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.tape.TITLE,g.catches.TITLE] or title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

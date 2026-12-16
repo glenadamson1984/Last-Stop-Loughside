@@ -94,7 +94,9 @@ static func visit(g) -> int:
 	var person: int = g.book.PEOPLE.find(birthday(day))
 	var site: String = g.book.VISITS[person] if person>=0 else "Market Square"
 	if person<0 and day not in g.festival.DATES:
-		return -1
+		if day%7!=g.sunday.SUNDAY or g.sunday.deliveries==0:
+			return -1
+		site="Maeve's café"
 	var sites: Array = g._destinations()
 	for i in sites.size():
 		if sites[i][0]==site:
@@ -136,6 +138,8 @@ static func draw(g) -> void:
 			o.draw_set_transform(p+Vector2(38,63),0,Vector2(2,2))
 			g.festival.token(o,Vector2.ZERO,season==3)
 			o.draw_set_transform(Vector2.ZERO)
+		if day%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
+			g.Kit.icon(o,12,Rect2(p+Vector2(4,38),Vector2(18,21)))
 		if g.VillageLife.wet_day(day):
 			for x in 3:
 				var at := p+Vector2(53+x*5,12)
@@ -153,6 +157,9 @@ static func draw(g) -> void:
 	elif name!="":
 		heading=name+"'s birthday"
 		detail="Birthday wishes given!" if b.wishes.get(name,-1)==g._day()-today+focus else "Press "+("Y" if g.input_hint.begins_with("Stick") else "C")+" near "+name+" on the day for an extra heart."
+	elif focus%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
+		heading=g.sunday.TITLE
+		detail="Take Maeve a loaf and a jar of jam for 20 coins." if g.sunday.last!=g._day()-today+focus else "Paid. See you next Sunday."
 	elif focus%7==0:
 		heading="Friday on the lough"
 		detail="Look out for weekly orders and the post run as you restore the route."
@@ -161,6 +168,8 @@ static func draw(g) -> void:
 	if name!="":
 		var person: int = b.PEOPLE.find(name)
 		g._label(Vector2(641,298),b.PLACES[person]+"    •    %d / 10" % b.hearts.get(name,0),16,b.MINT)
+	if name!="" and focus%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
+		g._label(Vector2(641,320),"Café order   •   Bread and jam",15,g.GOLD)
 	g._label(Vector2(641,344),"OUTLOOK",15,g.GOLD)
 	g._label(Vector2(641,374),"Showers 09:00–15:00" if g.VillageLife.wet_day(focus) else ("Cold all day" if season==3 else "Dry"),17,b.MINT)
 	if visit(g)>=0:

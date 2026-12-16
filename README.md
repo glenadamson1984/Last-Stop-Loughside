@@ -70,7 +70,7 @@ Choose **Bakery** on the pause menu or place your construction order at Kelly's.
 
 The cupboard above the rug and the chest left of the burner share 20 spaces, plus 20 per cottage repair. Select an item and press Right to store or Left to take, then E / A for one or J / X for a stack. Berries transfer directly between storage and your wheelbarrow.
 
-Use the pot just left of the kitchen oven to simmer three loads of blackberries for 15 seconds. Collect the jar and sell it to Niall for nine coins. You can also sell fresh berries for two coins each. Cooking uses carried ingredients first and then stored stock. Your delivery van from Eastshore Motors is separate from the staff fleet.
+Use the pot just left of the kitchen oven to simmer three loads of blackberries for 15 seconds. Collect the jar and sell it to Niall for nine coins. You can also sell fresh berries for two coins each. At two hearts, Maeve offers 20 coins for a loaf and a jar of jam. Bring the first order any day and repeat it on Sundays. After three orders, Granny’s recipe reduces the cost to two berry loads per jar. Rosie also accepts a jar instead of three fresh berry loads at the Willow Bank picnic. Cooking uses carried ingredients first and then stored stock. Your delivery van from Eastshore Motors is separate from the staff fleet.
 
 | Level | Upgrade cost including timber | Per batch | Staff places | Fleet vans |
 | --- | ---: | ---: | ---: | ---: |
