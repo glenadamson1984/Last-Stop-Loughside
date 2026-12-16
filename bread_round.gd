@@ -62,7 +62,7 @@ func deliver(person: int, day: int) -> int:
 
 func objective(day: int) -> String:
 	if invitation and not picnic:
-		return "Bring Rosie 3 berries and 1 loaf"
+		return "Tea with Rosie on Willow Bank"
 	if remaining(day) == 0:
 		return "Today's bread round is done"
 	return "%s bread round    %d / %d" % [DAYS[day % 7], count_customers() - remaining(day), count_customers()]

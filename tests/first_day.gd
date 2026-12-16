@@ -365,6 +365,11 @@ func run() -> void:
 	await follow_scene("return")
 	check(g.chapter.step==g.Chapter.Step.REOPENED and g.coins==31,"Restore Maeve's café and open daily deliveries")
 	await shot("reopened")
+	await tap(KEY_J)
+	check(g.journal_open and g.orders.remaining(g._day())==3 and g._loaf_task()=="Buy yeast from Niall","Plan three deliveries with homegrown flour")
+	await shot("round")
+	await tap(KEY_J)
+	check(not g.journal_open and g._objective_berth()==g.WEST_BERTH,"Follow the shopping route back to Home Island")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

@@ -3101,7 +3101,7 @@ func _draw_hud() -> void:
 			elif book.current(self)=="Tea on Willow Bank":
 				objective=_tea_task()
 			elif book.current(self) == "Bread round":
-				objective = "Bread round    •    %d deliveries left" % orders.remaining(_day())
+				objective = _loaf_task() if loaves==0 else "Bread round    •    %d deliveries left" % orders.remaining(_day())
 			elif _mystery() and book.current(self) != "The Friday Post":
 				objective = _rowan_objective()
 			elif _post_active():
@@ -3790,16 +3790,32 @@ func _fill_order() -> void:
 	_talk(customer + "  /  +%d COINS" % payment, line)
 
 
+func _loaf_task() -> String:
+	if cupboard.stock.get("loaves",0)>0:
+		return "Take bread from the cupboard"
+	if kitchen.batch>0:
+		return kitchen.oven_hint(self)
+	if cupboard.batch(self)>0:
+		return "Bake bread at the cottage"
+	if flour_bags+cupboard.stock.get("flour_bags",0)>0:
+		return "Buy yeast from Niall"
+	if yeast+cupboard.stock.get("yeast",0)>0:
+		return "Mill wheat or buy flour"
+	return "Buy flour and yeast from Niall"
+
+
 func _tea_task() -> String:
 	if orders.picnic:
 		return "You shared tea at Willow Bank."
 	if not orders.invitation:
 		return "Finish a full day's deliveries."
 	if loaves==0:
-		return "Bake a loaf for Rosie's picnic."
+		return _loaf_task()
 	if berries<3 and jam==0:
 		if cupboard.stock.get("jam",0)>0 or kitchen.jam_at>=0:
 			return "Collect the jam at home."
+		if berries+cupboard.stock.get("berries",0)>=3:
+			return "Take berries from the cupboard"
 		if not _has_berries(bushes.find(_tea_goal())):
 			return "Rest until the woodland berries ripen."
 		return "Pick blackberries    •    %d / 3 loads" % berries
@@ -3811,7 +3827,7 @@ func _tea_goal() -> Vector2:
 		return _bread_source()
 	if berries>=3 or jam>0:
 		return Chapter.ROSIE
-	if cupboard.stock.get("jam",0)>0 or kitchen.jam_at>=0:
+	if cupboard.stock.get("jam",0)>0 or kitchen.jam_at>=0 or berries+cupboard.stock.get("berries",0)>=3:
 		return COTTAGE_DOOR
 	return _berry_goal()
 
@@ -3862,7 +3878,10 @@ func _order_goal(berth := Vector2.INF) -> Vector2:
 
 func _round_log() -> void:
 	var day := _day()
-	_label(Vector2(160,155), orders.objective(day), 27)
+	var supply := "Loaves    %d packed    •    %d baking    •    %d stored" % [loaves,kitchen.batch,cupboard.stock.get("loaves",0)]
+	PauseBoard.fit(self,Vector2(450,110),supply,352,16,IVORY)
+	var title := _tea_task() if orders.invitation and not orders.picnic else orders.objective(day)
+	PauseBoard.fit(self,Vector2(160,155),title,636,27,IVORY)
 	_label(Vector2(160,199), "CUSTOMER", 15, GOLD)
 	_label(Vector2(338,199), "DROP-OFF", 15, GOLD)
 	_label(Vector2(660,199), "TODAY", 15, GOLD)

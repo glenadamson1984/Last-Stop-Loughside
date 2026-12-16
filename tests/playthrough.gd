@@ -2381,6 +2381,16 @@ func round_trip() -> void:
 		g._interact()
 	verify(g.orders.sold == 3 and g.coins == 37 and g.orders.invitation)
 	verify(g.book.benefit(g,"Bread round").begins_with("All paid"))
+	g.cupboard.stock["berries"]=2
+	g.berries=1
+	verify(g._tea_goal()==g.COTTAGE_DOOR and "cupboard" in g._tea_task())
+	g.cupboard.stock["berries"]=0
+	g.berries=0
+	g.loaves=0
+	g.cupboard.stock["loaves"]=1
+	verify(g._tea_goal()==g.COTTAGE_DOOR and "cupboard" in g._tea_task())
+	g.cupboard.stock["loaves"]=0
+	g.loaves=1
 	g.equipped=g.Kit.Tool.BARROW
 	for i in 3:
 		verify(g._objective_berth()==g.WEST_BERTH)
