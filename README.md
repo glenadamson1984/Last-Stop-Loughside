@@ -131,6 +131,12 @@ The pause menu has separate music and effects controls shared between slots. The
 
 Use the Steam Deck export preset with the standard Godot Linux x86_64 templates. Extract the test ZIP in Desktop Mode, keep Loughside.pck next to Loughside.x86_64 and mark the executable runnable under Properties → Permissions if needed. Add the executable to Steam as a non-Steam game and use the Gamepad layout in Gaming Mode. Leave forced Proton compatibility off for the native Linux build. Test saves are local to the device.
 
+### Controller playthrough at Deck resolution
+
+Run `godot --resolution 1280x800 --fixed-fps 60 --script res://tests/first_day.gd -- --deck` from the project directory. Set `LOUGHSIDE_TEST_SAVE_PATH` to a new absolute scratch directory for screenshots. With the variable unset the test uses isolated slots and skips captures. The window stays still between captures to speed up the run.
+
+This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
+
 ## Regression playtest
 
 Run the following from the project folder using the Godot editor binary. On Windows the console executable prints the test results.

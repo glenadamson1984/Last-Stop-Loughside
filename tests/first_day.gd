@@ -5,6 +5,14 @@ extends SceneTree
 var g
 var failed := false
 var frames := 0
+# Add -- --deck to drive the whole journey with joypad events.
+var deck := "--deck" in OS.get_cmdline_user_args()
+const BUTTONS := {
+	KEY_E:JOY_BUTTON_A, KEY_B:JOY_BUTTON_B, KEY_J:JOY_BUTTON_X,
+	KEY_DELETE:JOY_BUTTON_X, KEY_ESCAPE:JOY_BUTTON_START,
+	KEY_UP:JOY_BUTTON_DPAD_UP, KEY_DOWN:JOY_BUTTON_DPAD_DOWN,
+	KEY_RIGHT:JOY_BUTTON_DPAD_RIGHT, KEY_M:JOY_BUTTON_BACK, KEY_R:JOY_BUTTON_RIGHT_SHOULDER
+}
 
 
 func _initialize() -> void:
@@ -26,9 +34,14 @@ func frame() -> void:
 
 
 func tap(key := KEY_E) -> void:
-	var event := InputEventKey.new()
-	event.keycode=key
-	event.physical_keycode=key
+	var event
+	if deck:
+		event=InputEventJoypadButton.new()
+		event.button_index=BUTTONS[key]
+	else:
+		event=InputEventKey.new()
+		event.keycode=key
+		event.physical_keycode=key
 	event.pressed=true
 	Input.parse_input_event(event)
 	await frame()
@@ -39,7 +52,26 @@ func tap(key := KEY_E) -> void:
 	await frame()
 
 
+func brake(held: bool) -> void:
+	if deck:
+		var button := InputEventJoypadButton.new()
+		button.button_index=JOY_BUTTON_LEFT_SHOULDER
+		button.pressed=held
+		Input.parse_input_event(button)
+	elif held:
+		Input.action_press("brake")
+	else:
+		Input.action_release("brake")
+
+
 func steer(direction: Vector2) -> void:
+	if deck:
+		for axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+			var motion := InputEventJoypadMotion.new()
+			motion.axis=axis
+			motion.axis_value=direction[axis]
+			Input.parse_input_event(motion)
+		return
 	for key in ["walk_left","walk_right","walk_up","walk_down"]:
 		Input.action_release(key)
 	if direction.x:
@@ -54,10 +86,10 @@ func travel(target: Vector2, sailing := false) -> void:
 		if at.distance_to(target)<(37 if sailing else 2.5):
 			steer(Vector2.ZERO)
 			if sailing:
-				Input.action_press("brake")
+				brake(true)
 				for n in 34:
 					await frame()
-				Input.action_release("brake")
+				brake(false)
 			return
 		steer(at.direction_to(target))
 		await frame()
@@ -71,7 +103,11 @@ func shot(label: String) -> void:
 	RenderingServer.render_loop_enabled=true
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var path=OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH").path_join(label+".png")
+	var folder := OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
+	if folder.is_empty():
+		return
+	DirAccess.make_dir_recursive_absolute(folder)
+	var path=folder.path_join(label+".png")
 	check(root.get_texture().get_image().save_png(path)==OK,"Screenshot "+label)
 	RenderingServer.render_loop_enabled=false
 
@@ -103,8 +139,20 @@ func run() -> void:
 	root.add_child(g)
 	RenderingServer.render_loop_enabled=false
 	await frame()
+	if deck and DisplayServer.get_name()!="headless":
+		print("Deck window ",root.size)
+		check(root.size==Vector2i(1280,800),"Deck display size")
 	await tap()
 	await tap()
+	if deck:
+		await tap()
+		check(g.name_pad.opened,"On-screen keyboard")
+		await shot("deck_name")
+		await tap()
+		await tap(KEY_RIGHT)
+		await tap()
+		await tap(KEY_R)
+		check(not g.name_pad.opened and g.name_field.text=="Ab","Enter name without hardware keyboard")
 	await tap(KEY_UP)
 	await tap()
 	check(g.stage==g.Stage.INTRO and g.screen==g.Screen.PLAY,"New save")
@@ -112,6 +160,22 @@ func run() -> void:
 		await tap()
 	check(g.stage==g.Stage.WALK_TO_PIER,"Opening conversation")
 	await shot("arrival")
+	if deck:
+		check(g.input_hint.begins_with("Stick"),"Controller prompts active")
+		if DisplayServer.get_name()!="headless":
+			check(root.get_texture().get_image().get_size()==Vector2i(1280,720),"Letterboxed 16:9 canvas")
+		await tap(KEY_ESCAPE)
+		for page in ["Map","Quests","Friends","Bakery","Calendar"]:
+			await tap(KEY_R)
+			check(g.book.page==page,"RB opens "+page)
+			await shot("deck_"+page)
+		await tap(KEY_R)
+		await tap(KEY_ESCAPE)
+		check(g.screen==g.Screen.PLAY,"Resume after visiting all tabs")
+		await tap(KEY_M)
+		check(g.map_open or g.book.page=="Map","View opens map")
+		await tap(KEY_B)
+		check(not g.map_open and g.screen==g.Screen.PLAY,"B closes map")
 	await travel(Vector2(120,284))
 	await travel(Vector2(281,281))
 	await tap()

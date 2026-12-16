@@ -3050,7 +3050,7 @@ func _draw_hud() -> void:
 	var controller := input_hint.begins_with("Stick")
 	var clock := "%02d:%02d" % [int(minutes / 60.0) % 24, int(minutes) % 60]
 	if room == Room.OUTSIDE:
-		clock += "   Back Map" if controller else "    M Map"
+		clock += "   View Map" if controller else "    M Map"
 	clock += "   X Log" if controller else "   J Log"
 	_label(Vector2(739,64), clock, 16, GOLD)
 	if tired:
