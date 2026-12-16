@@ -75,6 +75,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
+var penny := preload("res://penny_ferry.gd").new()
 var tape := preload("res://leahs_tape.gd").new()
 var festival := preload("res://festivals.gd").new()
 var petition := preload("res://ferry_petition.gd").new()
@@ -701,7 +702,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -725,6 +726,8 @@ func _apply_game_state(state: Dictionary) -> void:
 			kitchen.restore(state[key])
 		elif key=="catches":
 			catches.restore(state[key])
+		elif key=="penny_step":
+			penny.step=clampi(state[key],0,4)
 		elif key=="tape_step":
 			tape.step=clampi(state[key],0,5)
 		elif key=="festival":
@@ -1143,6 +1146,8 @@ func _room_action() -> String:
 	if inside.distance_to(EXIT) <= 15:
 		return "Go outside"
 	if room==Room.SCHOOL:
+		if penny.school(self)!="":
+			return penny.school(self)
 		var child := Civic.near_child(self)
 		if child>=0 and petition.unsigned(child):
 			return "Ask "+Civic.NAMES[child]+" to sign"
@@ -1200,6 +1205,9 @@ func _inside_interaction() -> void:
 		_bake()
 		return
 	if room==Room.SCHOOL and _room_action()!="Go outside":
+		if penny.school(self)!="":
+			penny.present(self)
+			return
 		var child := Civic.near_child(self)
 		if child>=0 and petition.unsigned(child):
 			petition.sign(self,child)
@@ -1321,6 +1329,9 @@ func _advance_scene(skip: bool = false) -> void:
 		fields.learnt=true
 		_show_notice("West sign   •   Split one wheat into three seed packets")
 		return
+	if completed in penny.SCENES:
+		penny.complete(self,completed)
+		return
 	if completed in tape.SCENES:
 		tape.complete(self,completed)
 		return
@@ -1394,6 +1405,8 @@ func _chapter_action() -> String:
 		var recording := tape.prompt(self)
 		if recording!="":
 			return recording
+		if penny.prompt(self)!="":
+			return penny.prompt(self)
 		var repair := works.prompt(self)
 		if repair!="":
 			return repair
@@ -1468,6 +1481,9 @@ func _chapter_interact(action: String) -> void:
 		return
 	if action!="" and action==tape.prompt(self):
 		tape.meet(self)
+		return
+	if action!="" and action==penny.prompt(self):
+		penny.meet(self)
 		return
 	if action!="" and action==works.prompt(self):
 		works.use(self,action)
@@ -1574,6 +1590,8 @@ func _objective_berth() -> Vector2:
 		return EAST_BERTH if sunday.ready(self) else WEST_BERTH
 	if tracked==catches.TITLE:
 		return catches.route(self)[0]
+	if tracked==penny.TITLE:
+		return WEST_BERTH if penny.step<3 else EAST_BERTH
 	if tracked==tape.TITLE:
 		return tape.berth(self)
 	if book.current(self) in festival.TASKS:
@@ -1624,6 +1642,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return sunday.goal(self)
 	if tracked==catches.TITLE:
 		return catches.route(self)[1]
+	if tracked==penny.TITLE:
+		return penny.goal(self)
 	if tracked==tape.TITLE:
 		return tape.target(self)
 	if book.current(self) in festival.TASKS:
@@ -2016,6 +2036,8 @@ func _draw() -> void:
 	_draw_trees()
 	Town.draw(self)
 	festival.draw(self)
+	if penny.step==2:
+		penny.boat(self,penny.LAUNCH-Vector2(12,5),0.8)
 	Civic.draw(self)
 	Bell.clues(self)
 	_draw_home_island()
@@ -2972,6 +2994,8 @@ func _draw_hud() -> void:
 				objective=sunday.objective(self)
 			elif tracked==catches.TITLE:
 				objective=catches.objective()
+			elif tracked==penny.TITLE:
+				objective=penny.TASKS[penny.step]
 			elif tracked==tape.TITLE:
 				objective=tape.TASKS[tape.step]
 			elif book.current(self) in festival.TASKS:
@@ -3199,6 +3223,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
+		return
+	if cue=="penny":
+		penny.film(self,beat,progress)
 		return
 	if cue=="tape":
 		tape.film(self,beat)

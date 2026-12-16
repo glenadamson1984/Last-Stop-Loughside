@@ -128,6 +128,13 @@ static func classroom(g) -> void:
 		for x in [-20,17]:
 			g.draw_rect(Rect2(at+Vector2(x,8),Vector2(3,4)),Color("#452c25"))
 		g.draw_line(at+Vector2(10,-2),at+Vector2(17,-3),g.GOLD,2)
+	if g.penny.step>=3:
+		g.draw_rect(Rect2(216,68,48,9),Color("#8d5137"))
+		g.draw_rect(Rect2(216,68,48,3),Color("#e6ae6e"))
+		if g.penny.step==4:
+			g.penny.boat(g,Vector2(240,70),1)
+		else:
+			g.draw_circle(Vector2(240,60),4,g.GOLD)
 	g._draw_person(g.inside)
 
 

@@ -64,6 +64,15 @@ const SCENES := {
 		["ERIN","Your grandad taught us this. Said the folk on the late boat deserved a carol too.","festival"],
 		["LUCY","Look at them all flashing their torches back from the pier. Even the man who says he hates Christmas.","festival"]
 	],
+	"penny_burn":[
+		["MILL BURN","The little hull turns in the current. Under the paint, two letters appear. They're your grandad's initials.","penny"],
+		["OWEN","I made him one when I was six. He kept her on the dashboard for forty years. Said he'd need a spare if the big one sank.","penny"]
+	],
+	"penny_school":[
+		["RONAN","Miss, it's the real one! Look, even the wee red stripe goes crooked at the back.","penny"],
+		["ERIN","We'll need a timetable. First sailing after sums. Last one before the school bus.","penny"],
+		["RONAN","Will you tell Owen we've a spare boat now? He can have a lift any time he likes.","penny"]
+	],
 	"paper_bags":[
 		["KATE'S NOTE","Your granny saved her best wheat in three paper bags. She'd make me write the labels because my writing was that bit bigger.","seed_book"],
 		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],

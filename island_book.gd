@@ -159,6 +159,8 @@ func card(g) -> void:
 		g._label(Vector2(314,258),g.sunday.objective(g) if g.sunday.available(g) else "Two hearts unlock The Spare Chair.",17,g.GOLD)
 	if person=="Kate":
 		g._label(Vector2(314,258),g.fields.hint(g),17,g.GOLD)
+	if person=="Owen":
+		g._label(Vector2(314,258),g.penny.TASKS[g.penny.step] if n>=3 else "Three hearts unlock The Penny Ferry.",17,g.GOLD)
 	if person=="Leah":
 		g._label(Vector2(314,258),g.tape.TASKS[g.tape.step] if n>=3 else "Three hearts unlock The Other Side.",17,g.GOLD)
 	if row>=19:
@@ -204,6 +206,8 @@ func quests(g) -> Array:
 			entries.append(g.sunday.entry(g))
 		if g.catches.available(g):
 			entries.append(g.catches.entry())
+		if g.penny.available(g):
+			entries.append(g.penny.entry())
 		if g.tape.available(g):
 			entries.append(g.tape.entry())
 		if hearts.get("Seamus",0)>=2:
@@ -224,6 +228,8 @@ func category(g, title: String) -> String:
 		return "SUNDAY ORDERS" if g.sunday.deliveries>0 else "FRIENDSHIP    /    MAEVE"
 	if title==g.catches.TITLE:
 		return "FISHING    /    DESSIE"
+	if title==g.penny.TITLE:
+		return "FRIENDSHIP    /    OWEN"
 	if title==g.tape.TITLE:
 		return "FRIENDSHIP    /    LEAH"
 	if title in g.festival.TASKS:
@@ -248,6 +254,8 @@ func benefit(g, title: String) -> String:
 		return "Granny’s jam recipe   •   %d / 3 orders"%g.sunday.deliveries if g.sunday.deliveries<3 else "20 coins per Sunday order"
 	if title==g.catches.TITLE:
 		return "Brass reel with a wider green zone" if g.catches.awards==0 else "Two extra coins per trout"
+	if title==g.penny.TITLE:
+		return "A model ferry and daily school announcements"
 	if title==g.tape.TITLE:
 		return "A recording to play at home"
 	if title==g.festival.BELLS:
@@ -297,7 +305,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked in [g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
+	if g.tracked in [g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
 		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
@@ -408,7 +416,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

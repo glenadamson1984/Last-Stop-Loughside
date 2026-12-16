@@ -47,6 +47,7 @@ func test() -> void:
 	await school_bell()
 	restoration()
 	west_fields()
+	penny_ferry()
 	friendships()
 	birthdays()
 	climate()
@@ -463,6 +464,50 @@ func birthdays() -> void:
 	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
 	g._interact()
 	print("PASS birthday dialogue, annual rollover and five-heart bonus")
+
+
+func penny_ferry() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	var p=g.penny
+	verify(not p.available(g))
+	g.book.hearts["Owen"]=3
+	g.minutes=600
+	g.player=p.goal(g)
+	g._interact()
+	verify(p.step==1 and g.tracked==p.TITLE and p.entry() in g.book.quests(g))
+	g._interact()
+	g._interact()
+	verify(p.step==1 and g.wood==0)
+	g._interact()
+	g.wood=1
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(p.step==2 and g.wood==0 and g._chapter_goal(true)==p.LAUNCH)
+	g.player=p.LAUNCH
+	verify(g._can_walk(g.player))
+	g._interact()
+	finish_scene("penny_burn")
+	verify(g._chapter_goal(true)==g.Civic.SCHOOL)
+	g.player=g.Civic.SCHOOL
+	g._interact()
+	g.inside=p.DESK
+	g.minutes=1440+600
+	g._interact()
+	verify(p.step==3 and g.speaker=="EASTSHORE PRIMARY")
+	g._interact()
+	g.minutes=3*1440+600
+	g._interact()
+	finish_scene("penny_school")
+	verify(p.step==4 and g.tracked=="")
+	g._interact()
+	verify(g.conversation==p.REPORT[0])
+	print("PASS Owen, model launch, school hours and the sailing board")
 
 
 func west_fields() -> void:
