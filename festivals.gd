@@ -44,6 +44,29 @@ var played := false
 var date := -1
 var step := 0
 var keepsakes := 0
+var replay := -1
+
+
+func can_replay(g, kind: int) -> bool:
+	return kind>=0 and (keepsakes & (1<<kind))!=0 and not g.chapter.playing()
+
+
+func watch(g, kind: int) -> void:
+	if can_replay(g,kind):
+		replay=kind
+		g.chapter.start(END[kind])
+
+
+func playback(g, delta: float) -> void:
+	g.time+=delta
+	g.chapter.elapsed+=delta
+	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene"):
+		g.chapter.advance(true)
+	elif Input.is_action_just_pressed("interact"):
+		g.chapter.advance(false)
+	if not g.chapter.playing():
+		replay=-1
+	g._redraw()
 
 
 func save() -> Dictionary:
@@ -51,6 +74,7 @@ func save() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	replay=-1
 	start_time=data.get("start_time",-1.0)
 	result=data.get("result",-1.0)
 	best=data.get("best",-1.0)
@@ -328,13 +352,14 @@ func ring(g, delta: float) -> void:
 
 func film(g, beat: Array, pan: float) -> void:
 	var o=g.overlay
-	if today(g)==SUMMER:
+	var kind := replay if replay>=0 else today(g)
+	if kind==SUMMER:
 		race_film(g,beat,pan)
 		return
-	if today(g)==SPRING:
+	if kind==SPRING:
 		tasting(g,beat,pan)
 		return
-	var winter := today(g)==1
+	var winter := kind==1
 	var offset := roundf(40*pan)
 	o.draw_rect(Rect2(0,0,960,540),Color("#14263b" if winter else "#292038"))
 	for i in 3:
@@ -550,4 +575,4 @@ func race_film(g, beat: Array, pan: float) -> void:
 	for i in 10:
 		o.draw_rect(Rect2(hull.x-180+i*6,hull.y+24+i*4,250-i*22,3),Color("#b7ede2"))
 	o.draw_texture_rect_region(g.FERRY_ART,Rect2(hull-Vector2(122,122),Vector2(244,216)),Rect2(0,512,512,512))
-	g._draw_story(beat[0],beat[1].replace("{time}",clock(g)).replace("{best}","%.1f s"%best))
+	g._draw_story(beat[0],beat[1].replace("{time}","%.1f s"%best if replay==SUMMER else clock(g)).replace("{best}","%.1f s"%best))

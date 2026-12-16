@@ -407,6 +407,8 @@ func _input(event: InputEvent) -> void:
 		deletion.click(self,event.position)
 		_redraw()
 		return
+	if festival.replay>=0:
+		return
 	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in PauseBoard.TABS.size():
 			if PauseBoard.tab_rect(i).has_point(event.position) and i!=PauseBoard.active(self):
@@ -465,6 +467,9 @@ func _physics_process(delta: float) -> void:
 			_redraw()
 		return
 	if screen == Screen.PAUSE:
+		if festival.replay>=0:
+			festival.playback(self,delta)
+			return
 		if book.page=="Controls":
 			if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("controls_help"):
 				book.page = ""
@@ -2088,6 +2093,9 @@ func _draw() -> void:
 
 func _draw_overlay() -> void:
 	_draw_contents()
+	if festival.replay>=0:
+		_draw_cutscene()
+		return
 	if screen==Screen.PAUSE and book.page!="Controls":
 		PauseBoard.tabs(self)
 

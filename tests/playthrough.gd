@@ -1936,6 +1936,21 @@ func menus() -> void:
 	verify(g.book.page=="Map" and g._destinations()[g.chart_row][0]=="Market Square")
 	await key(KEY_ESCAPE)
 	verify(g.book.page=="Calendar" and g.book.row==82)
+	await key(KEY_J)
+	verify(g.festival.replay==-1)
+	g.festival.keepsakes=15
+	var prior_coins=g.coins
+	var prior_time=g.minutes
+	var prior_event=g.festival.save()
+	for kind in 4:
+		g.book.row=g.festival.DATES[kind]
+		await pad(JOY_BUTTON_X)
+		verify(g.festival.replay==kind and g.chapter.scene==g.festival.END[kind])
+		await key(KEY_E)
+		await pad(JOY_BUTTON_B)
+		verify(g.festival.replay==-1 and g.book.page=="Calendar" and not g.chapter.playing())
+		verify(g.minutes==prior_time and g.coins==prior_coins and g.festival.save()==prior_event)
+	g.festival.keepsakes=0
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="")
 	await pad(JOY_BUTTON_B)
