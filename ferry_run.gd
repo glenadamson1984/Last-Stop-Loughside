@@ -1312,6 +1312,10 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in ["spare_chair","kitchen_secret"]:
 		_show_notice("20 coins   •   "+("Sunday café orders" if completed=="spare_chair" else "Jam now uses two berries"))
 		return
+	if completed==fields.SCENE:
+		fields.learnt=true
+		_show_notice("West sign   •   Split one wheat into three seed packets")
+		return
 	if completed in tape.SCENES:
 		tape.complete(self,completed)
 		return
@@ -1771,7 +1775,7 @@ func _interact() -> void:
 				wheat -= 1
 				flour_bags += 1
 				_show_notice("Ground one bag of flour")
-		elif fields.prompt(self) in [fields.INSPECT,fields.CLAIM]:
+		elif fields.prompt(self) in [fields.INSPECT,fields.CLAIM,fields.LESSON,fields.SAVE_SEED]:
 			fields.signpost(self)
 		elif fields.near(self)>=0:
 			fields.tend(self,fields.near(self))
@@ -3187,6 +3191,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="tape":
 		tape.film(self,beat)
+		return
+	if cue=="seed_book":
+		fields.film(self,beat,progress)
 		return
 	if cue=="festival":
 		festival.film(self,beat,progress)

@@ -64,6 +64,11 @@ const SCENES := {
 		["ERIN","Your grandad taught us this. Said the folk on the late boat deserved a carol too.","festival"],
 		["LUCY","Look at them all flashing their torches back from the pier. Even the man who says he hates Christmas.","festival"]
 	],
+	"paper_bags":[
+		["KATE'S NOTE","Your granny saved her best wheat in three paper bags. She'd make me write the labels because my writing was that bit bigger.","seed_book"],
+		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],
+		["KATE'S NOTE","Half the island came up the lane that evening, each with a wee paper bag in their hand. I've left you the book.   — Kate","seed_book"]
+	],
 	"turnip_start":[
 		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],
 		["ERIN","Light them in the order on this wee rhyme. A dog with a sore paw, a hare with a fiddle, a man with a plaster to put on the middle.","festival"]

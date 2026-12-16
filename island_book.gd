@@ -83,6 +83,8 @@ func card(g) -> void:
 	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
 	if person=="Maeve":
 		g._label(Vector2(314,258),g.sunday.objective(g) if g.sunday.available(g) else "Two hearts unlock The Spare Chair.",17,g.GOLD)
+	if person=="Kate":
+		g._label(Vector2(314,258),g.fields.hint(g),17,g.GOLD)
 	if person=="Leah":
 		g._label(Vector2(314,258),g.tape.TASKS[g.tape.step] if n>=3 else "Three hearts unlock The Other Side.",17,g.GOLD)
 	if row>=19:

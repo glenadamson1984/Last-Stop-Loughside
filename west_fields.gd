@@ -9,13 +9,28 @@ const CLAIM := "Take Kate's four seed packets"
 var crops := [0,0,0,0,0]
 var remaining := [0.0,0.0,0.0,0.0,0.0]
 var claimed := false
+var learnt := false
+const LESSON := "Read Granny's seed book"
+const SAVE_SEED := "Split 1 wheat into 3 seed packets"
+const SCENE := "paper_bags"
+
+
+func hint(g) -> String:
+	if learnt:
+		return "Split one wheat into three seed packets at the west sign."
+	if g.book.hearts.get("Kate",0)<2:
+		return "Two hearts unlock Granny's seed book at the west fields."
+	if not g.works.bridge:
+		return "Mend Mill Burn bridge to reach Granny's seed book."
+	return "Read Granny's seed book by the west field sign."
 
 
 func save() -> Dictionary:
-	return {"crops":crops.slice(1),"remaining":remaining.slice(1),"claimed":claimed}
+	return {"crops":crops.slice(1),"remaining":remaining.slice(1),"claimed":claimed,"learnt":learnt}
 
 
 func restore(state: Dictionary) -> void:
+	learnt=state.get("learnt",false)
 	claimed=state.get("claimed",false)
 	var planted: Array = state.get("crops",[])
 	var timers: Array = state.get("remaining",[])
@@ -35,6 +50,11 @@ func near(g) -> int:
 
 func prompt(g) -> String:
 	if g.player.distance_to(SIGN)<18:
+		if claimed and g.works.bridge:
+			if learnt and g.wheat>0:
+				return SAVE_SEED
+			if not learnt and g.book.hearts.get("Kate",0)>=2:
+				return LESSON
 		return CLAIM if g.works.bridge>0 and not claimed else INSPECT
 	var i := near(g)
 	if i<0:
@@ -62,6 +82,20 @@ func signpost(g) -> void:
 		g.seeds+=4
 		g._talk("KATE'S NOTE","Four wee packets to get you going. The rain will start the seeds off, but give the shoots a second drink yourself. I promised your granny I'd keep this field going.")
 	else:
+		match prompt(g):
+			LESSON:
+				g._start_scene(SCENE)
+				return
+			SAVE_SEED:
+				if g._space(2):
+					g.wheat-=1
+					g.seeds+=3
+					g.sound.play("bell",0.5)
+					g._show_notice("Packed three bags of seed")
+				return
+		if learnt:
+			g._talk("GRANNY'S SEED BOOK","Keep one bundle of wheat back from the mill. Bring it here to fill three seed packets.")
+			return
 		g._talk("WEST FIELDS","One seed per bed. Water at sowing and again when the blue drop appears. Follow the road east to the mill.")
 
 
@@ -130,6 +164,30 @@ func bed(g, at: Vector2, i: int) -> void:
 		g.draw_rect(Rect2(marker-Vector2(8,1),Vector2(16*clampf(1-remaining[i]/duration(g),0,1),2)),g.GOLD)
 
 
+func film(g, beat: Array, pan: float) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),Color("#482c31"))
+	for row in 7:
+		o.draw_rect(Rect2(0,78*row,960,75),Color("#845041") if row%2 else Color("#784437"))
+		for i in 12:
+			o.draw_rect(Rect2((i*179+row*23)%960,row*78+i*6,42+i*5,2),Color("#632e3266"))
+	for i in 3:
+		var x := 130+236*i+roundi(26*pan)
+		var y := 76+absi(i-1)*21
+		var active: bool = i==g.chapter.beat
+		if active:
+			y-=16
+		o.draw_rect(Rect2(x+8,y+12,196,226),Color("#38223199"))
+		o.draw_rect(Rect2(x,y,196,226),g.GOLD if active else Color("#c48d5d"))
+		o.draw_rect(Rect2(x+6,y+6,184,214),Color("#ffe7b0") if active else Color("#ddb786"))
+		for n in 10:
+			o.draw_rect(Rect2(x+20+n*16,y+12,8,4),Color("#ae6844"))
+		g.Kit.icon(o,6,Rect2(x+42,y+37,112,112))
+		o.draw_rect(Rect2(x+18,y+165,160,40),Color("#553637"))
+		g._label(Vector2(x+32,y+192),["FOR US","FOR NEXT YEAR","FOR A FRIEND"][i],17,Color("#fff1c1"))
+	g._draw_story(beat[0],beat[1])
+
+
 func draw(g) -> void:
 	if not g._visible_area().intersects(AREA):
 		return
@@ -151,6 +209,6 @@ func draw(g) -> void:
 	g.draw_rect(Rect2(SIGN-Vector2(13,25),Vector2(27,16)),g.INK)
 	g.draw_rect(Rect2(SIGN-Vector2(12,24),Vector2(25,14)),Color("#a46936"))
 	g.Kit.icon(g,6,Rect2(SIGN-Vector2(7,25),Vector2(15,15)))
-	if g.works.bridge and not claimed:
+	if g.works.bridge and (not claimed or (not learnt and g.book.hearts.get("Kate",0)>=2)):
 		g.draw_circle(SIGN-Vector2(0,31),4,g.INK)
 		g.draw_circle(SIGN-Vector2(0,31),3,g.GOLD)

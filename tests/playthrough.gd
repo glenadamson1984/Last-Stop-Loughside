@@ -502,7 +502,21 @@ func west_fields() -> void:
 	g.wood=0
 	g._interact()
 	verify(w.crops[4]==g.Crop.EMPTY and g.wheat==1)
-	print("PASS bridge fields, seed gift, showers, independent crops and harvest")
+	g.player=w.SIGN
+	verify(w.prompt(g)==w.INSPECT)
+	g.book.hearts["Kate"]=2
+	verify(w.prompt(g)==w.LESSON)
+	g._interact()
+	reload_game()
+	finish_scene(w.SCENE)
+	verify(w.learnt and w.prompt(g)==w.SAVE_SEED)
+	g.wood=18
+	g._interact()
+	verify(g.seeds==0 and g.wheat==1)
+	g.wood=17
+	g._interact()
+	verify(g.seeds==3 and g.wheat==0 and w.prompt(g)==w.INSPECT)
+	print("PASS bridge fields, seed gift, showers, independent crops, harvest and seed saving")
 
 
 func friendships() -> void:
