@@ -3,7 +3,7 @@ extends RefCounted
 # Each stop stores foot position and time spent there in game minutes.
 # Zero-duration corners let a walk turn without a stop or a new stride.
 const ROUTES := {
-	1: [Vector3(147,75,8),Vector3(206,75,6),Vector3(251,75,12),Vector3(178,75,7)],
+	1: [Vector3(164,132,9),Vector3(145,149,0),Vector3(83,149,7),Vector3(105,137,0),Vector3(173,137,12)],
 	2: [Vector3(2160,-84,0),Vector3(2160,-63,0),Vector3(2300,-63,18),Vector3(2160,-63,0),Vector3(2160,-84,10)],
 	3: [Vector3(2390,-84,0),Vector3(2390,-44,0),Vector3(2330,-44,9),Vector3(2460,-44,12),Vector3(2390,-44,0),Vector3(2390,-84,6)],
 	4: [Vector3(865,1048,0),Vector3(829,1052,0),Vector3(829,1124,0),Vector3(935,1124,16),Vector3(829,1124,0),Vector3(829,1052,0),Vector3(865,1048,10)],

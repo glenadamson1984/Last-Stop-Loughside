@@ -1106,7 +1106,7 @@ func _room_action() -> String:
 		if visitor==0 and Town.ready(self):
 			return "Sell two loaves for 16 coins"
 		return "Talk to "+Town.NAMES[visitor] if visitor>=0 else ""
-	if room == Room.CAFE and inside.y <= 139 and absf(inside.x - 240) < 132:
+	if room==Room.CAFE and (inside.distance_to(VillageLife.pose(1,minutes)[0])<27 or (inside.y<=139 and absf(inside.x-240)<132)):
 		if orders.picnic and post.step == Post.Step.CAFE:
 			return "Give Maeve the blue letter"
 		if chapter.step == Chapter.Step.FLUE:
@@ -1859,7 +1859,6 @@ func _draw_interior() -> void:
 	draw_texture_rect_region(INTERIORS, Rect2(0, 0, 480, 188), Rect2(0, source_y, 1254, 627))
 	if room == Room.CAFE:
 		_draw_resident(1)
-		draw_texture_rect_region(INTERIORS, Rect2(130, 68, 145, 33), Rect2(340, 854, 379, 110))
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
 	if room==Room.HOME and bell_case==5:
@@ -2910,7 +2909,7 @@ func _draw_hud() -> void:
 			if tired:
 				detail="Walk left to the bed to sleep"
 		if room == Room.CAFE and not cafe_open:
-			detail = "Walk up to the counter"
+			detail = "Talk to Maeve or walk up to the counter"
 
 	if not home_action.is_empty():
 		if home_action == SLEEP_ACTION and _waiting():

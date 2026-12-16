@@ -17,15 +17,15 @@ const BERRIES := [Vector2(-680,64),Vector2(-678,-88),Vector2(-562,-94),Vector2(-
 const NAMES := ["Seamus","Niamh","Hugh","Grace","Rory","Agnes","Dr Dev","Janet","Mabel","Ciaran","Aoife","Owen","Kate","Bert","Leah"]
 const PLACES := ["Copper Hare","Copper Hare","Copper Hare","Eastshore Vets","Eastshore Vets","Eastshore Vets","Harbour Surgery","Harbour Surgery","Harbour Surgery","Market Street","Market Street","Hazel Wood","West fields","West Pier","High Street"]
 const Walk = preload("res://village_life.gd")
-# Keep staff behind the counter and leave the centre aisle clear.
+# Staff work the floor by the counter, leaving the exit aisle clear.
 const SHIFTS := [
-	[Vector3(240,84,10),Vector3(208,84,6),Vector3(275,84,9)],
+	[Vector3(203,143,10),Vector3(192,148,6),Vector3(221,145,9)],
 	[Vector3(88,146,7),Vector3(88,164,0),Vector3(181,164,9),Vector3(88,164,0)],
 	[Vector3(394,146,12),Vector3(394,156,0),Vector3(320,156,7),Vector3(394,156,0)],
-	[Vector3(240,84,14),Vector3(266,84,9),Vector3(216,84,5)],
+	[Vector3(273,147,14),Vector3(293,143,9),Vector3(264,149,5)],
 	[Vector3(88,146,6),Vector3(147,146,12),Vector3(147,164,0),Vector3(88,164,0)],
 	[Vector3(394,146,15),Vector3(336,146,5),Vector3(336,166,0),Vector3(394,166,0)],
-	[Vector3(240,84,8),Vector3(214,84,11),Vector3(271,84,5)],
+	[Vector3(214,145,8),Vector3(193,151,11),Vector3(223,144,5)],
 	[Vector3(88,146,11),Vector3(88,166,0),Vector3(168,166,7),Vector3(168,146,5)],
 	[Vector3(394,146,9),Vector3(394,166,0),Vector3(307,166,8),Vector3(307,146,4)]
 ]
@@ -284,12 +284,16 @@ static func map_icons(g, origin: Vector2, factor: float) -> void:
 
 static func contact(g) -> int:
 	var first: int = (g.room-g.Room.PUB)*3
-	if g.inside.y<=153 and absf(g.inside.x-240)<55:
+	var nearest := -1
+	var closest := 27.0
+	for i in range(first,first+3):
+		var distance: float = g.inside.distance_to(indoor(i,g.minutes)[0])
+		if distance<closest:
+			nearest=i
+			closest=distance
+	if nearest<0 and g.inside.y<=153 and absf(g.inside.x-240)<55:
 		return first
-	for i in [first+1,first+2]:
-		if g.inside.distance_to(indoor(i,g.minutes)[0])<27:
-			return i
-	return -1
+	return nearest
 
 
 static func draw_worker(g, i: int) -> void:
@@ -302,7 +306,6 @@ static func interior(g) -> void:
 	var source := Rect2(3,3+n*467,1116,462)
 	g.draw_texture_rect_region(ROOMS,Rect2(0,0,480,188),source)
 	draw_worker(g,n*3)
-	g.draw_texture_rect_region(ROOMS,Rect2(218,85,44,15),Rect2(source.position+Vector2(218,85)*source.size/Vector2(480,188),Vector2(44,15)*source.size/Vector2(480,188)))
 	draw_worker(g,n*3+1)
 	draw_worker(g,n*3+2)
 	g._draw_person(g.inside)

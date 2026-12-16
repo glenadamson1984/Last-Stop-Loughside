@@ -234,7 +234,9 @@ func routines() -> void:
 		for tick in 640:
 			var pose=g.VillageLife.pose(person,480+tick/8.0)
 			var feet: Vector2 = pose[0]
-			if person!=1 and not g._can_walk(feet):
+			if person==1:
+				verify(feet.y>=119 and feet.y<=180)
+			elif not g._can_walk(feet):
 				print("Blocked waypoint ",person," at ",feet)
 				verify(false)
 				break
