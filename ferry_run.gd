@@ -80,6 +80,7 @@ var tape := preload("res://leahs_tape.gd").new()
 var festival := preload("res://festivals.gd").new()
 var petition := preload("res://ferry_petition.gd").new()
 var bell_case := 0
+var bell_leads := 0
 var statement := Bell.new()
 const Repairs = preload("res://repairs.gd")
 var works := Repairs.new()
@@ -702,7 +703,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -1151,6 +1152,8 @@ func _room_action() -> String:
 		var child := Civic.near_child(self)
 		if child>=0 and petition.unsigned(child):
 			return "Ask "+Civic.NAMES[child]+" to sign"
+		if child>=0 and bell_case in [1,2,3,4]:
+			return "Ask "+Civic.NAMES[child]+" about the bell"
 		return "Talk to "+Civic.NAMES[child] if child>=0 else ""
 	if room>=Room.PUB:
 		var visitor := Town.contact(self)
@@ -1212,7 +1215,7 @@ func _inside_interaction() -> void:
 		if child>=0 and petition.unsigned(child):
 			petition.sign(self,child)
 		elif child>=0:
-			_talk(Civic.NAMES[child].to_upper(),Civic.TALES[child])
+			Bell.interview(self,child)
 		return
 	if room>=Room.PUB and _room_action()!="Go outside":
 		var visitor := Town.contact(self)
@@ -1500,7 +1503,7 @@ func _chapter_interact(action: String) -> void:
 	if action.begins_with("Greet "):
 		var child := Civic.near_child(self)
 		if child>=0:
-			_talk(Civic.NAMES[child].to_upper(),Civic.TALES[child])
+			Bell.interview(self,child)
 		return
 	if action == "Manage bakery":
 		_toggle_pause()

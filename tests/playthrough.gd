@@ -145,6 +145,24 @@ func school_bell() -> void:
 	verify(g.player==school.SCHOOL and g.room==g.Room.OUTSIDE)
 	var before=g.coins
 	for step in 5:
+		if step==1:
+			g.player=school.SCHOOL
+			g._interact()
+			for i in 6:
+				g.inside=school.DESKS[i]+Vector2(0,19)
+				verify("about the bell" in g._room_action())
+				g._interact()
+				verify(g.conversation==g.Bell.WITNESSES[i])
+				g._interact()
+				verify(g.Bell.lead_count(g)==1+floori(i/2.0))
+			g.inside=g.EXIT
+			g._interact()
+			reload_game()
+			verify(g.bell_leads==7)
+		if step==2:
+			g.minutes=82*1440+600
+			g.festival.sync(g)
+			verify(g.festival.today(g)==0)
 		g.player=g.Bell.target(step)
 		verify(g._can_walk(g.player))
 		g._interact()

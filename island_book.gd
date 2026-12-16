@@ -212,7 +212,7 @@ func quests(g) -> Array:
 			entries.append(g.tape.entry())
 		if hearts.get("Seamus",0)>=2:
 			entries.append(Town.session_quest(g))
-		entries.append([g.Bell.TITLE,g.Bell.TASKS[g.bell_case],g.bell_case==5,g.Bell.HINTS[g.bell_case]])
+		entries.append(g.Bell.entry(g))
 		var m = g.mournes
 		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"At three hearts Etta will lend you her camera." if m.giant==4 else m.HINTS[m.giant]])
 		if m.giant==4 and (hearts.get("Etta",0)>=3 or m.frame>0):
@@ -284,7 +284,7 @@ func benefit(g, title: String) -> String:
 	if title==Town.SESSION:
 		return "16 coins for two loaves"
 	if title==g.Bell.TITLE:
-		return "Community medal    •    25 coins"
+		return "Witness tips %d/3   •   Medal and 25 coins"%g.Bell.lead_count(g) if g.bell_case in [1,2,3,4] else "Community medal    •    25 coins"
 	if title==g.mournes.GIANT:
 		return "12 coins    •    A lead on a photograph"
 	if title==g.mournes.FILM:
