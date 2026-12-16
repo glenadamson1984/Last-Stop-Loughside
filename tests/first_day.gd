@@ -177,7 +177,11 @@ func run() -> void:
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()
-	await create_timer(0.35).timeout
+	# Fixed FPS can run ahead of the audio thread. Give it real time to drain.
+	var deadline := Time.get_ticks_msec()+400
+	while Time.get_ticks_msec()<deadline:
+		OS.delay_msec(8)
+		await process_frame
 	g.queue_free()
 	await create_timer(0.25).timeout
 	quit(1 if failed else 0)

@@ -69,6 +69,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
+var festival := preload("res://festivals.gd").new()
 var petition := preload("res://ferry_petition.gd").new()
 var bell_case := 0
 var statement := Bell.new()
@@ -670,7 +671,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -686,6 +687,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="festival":
+			festival.restore(state[key])
 		elif key=="petition":
 			petition.restore(state[key])
 		elif key=="works":
@@ -1107,6 +1110,8 @@ func _room_action() -> String:
 		return "Talk to "+Civic.NAMES[child] if child>=0 else ""
 	if room>=Room.PUB:
 		var visitor := Town.contact(self)
+		if festival.delivery(self,visitor):
+			return festival.objective(self)
 		if visitor==0 and Town.ready(self):
 			return "Sell two loaves for 16 coins"
 		return "Talk to "+Town.NAMES[visitor] if visitor>=0 else ""
@@ -1157,7 +1162,9 @@ func _inside_interaction() -> void:
 		return
 	if room>=Room.PUB and _room_action()!="Go outside":
 		var visitor := Town.contact(self)
-		if visitor>=0:
+		if festival.delivery(self,visitor):
+			festival.give(self,visitor)
+		elif visitor>=0:
 			Town.speak(self,visitor)
 		return
 	match _room_action():
@@ -1257,6 +1264,9 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in ["council_notice","council_return"]:
 		petition.complete(self,completed)
 		return
+	if completed in festival.OPEN or completed in festival.END:
+		festival.complete(self,completed)
+		return
 	if completed=="pub_reel":
 		_show_notice("16 coins    •    Friday orders at the Copper Hare")
 		return
@@ -1318,6 +1328,9 @@ func _chapter_action() -> String:
 	if legacy.pending():
 		return ""
 	if cafe_open:
+		var fest := festival.prompt(self)
+		if fest!="":
+			return fest
 		var repair := works.prompt(self)
 		if repair!="":
 			return repair
@@ -1382,6 +1395,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action!="" and action==festival.prompt(self):
+		festival.interact(self)
+		return
 	if action!="" and action==works.prompt(self):
 		works.use(self,action)
 		return
@@ -1480,6 +1496,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if book.current(self) in festival.TITLES:
+		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
@@ -1522,6 +1540,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if book.current(self) in festival.TITLES:
+		return festival.target(self)
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
@@ -1865,6 +1885,13 @@ func _draw_interior() -> void:
 		_draw_resident(1)
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
+	if room==Room.HOME:
+		for i in 2:
+			if festival.keepsakes & (1<<i):
+				var shelf := Vector2(165+i*56,54)
+				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,3)),Color("#452632"))
+				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,1)),Color("#cc854b"))
+				festival.token(self,shelf,i==1)
 	if room==Room.HOME and bell_case==5:
 		draw_rect(Rect2(190,24,8,11),Color("#257869"))
 		draw_circle(Vector2(194,37),6,GOLD)
@@ -1915,6 +1942,7 @@ func _draw() -> void:
 	_draw_village()
 	_draw_trees()
 	Town.draw(self)
+	festival.draw(self)
 	Civic.draw(self)
 	Bell.clues(self)
 	_draw_home_island()
@@ -2856,7 +2884,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if book.current(self)==petition.TITLE:
+			if book.current(self) in festival.TITLES:
+				objective=festival.objective(self)
+			elif book.current(self)==petition.TITLE:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
@@ -2904,7 +2934,7 @@ func _draw_hud() -> void:
 		detail = "Walk to the red mat to leave"
 		if room==Room.SCHOOL:
 			objective=Civic.TITLES[0]
-			detail="Weekdays   09:00 to 15:00   •   Exit on red mat"
+			detail="School holiday   •   Exit on red mat" if festival.today(self)>=0 else "Weekdays   09:00 to 15:00   •   Exit on red mat"
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
@@ -3068,6 +3098,9 @@ func _draw_cutscene() -> void:
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
 	if cue=="crossing":
 		memory.draw(self,true)
+		return
+	if cue=="festival":
+		festival.film(self,beat,progress)
 		return
 	if chapter.scene=="pub_reel":
 		Town.performance(self,beat,progress)
@@ -3448,6 +3481,7 @@ func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> vo
 	_draw_avatar(feet, facing, fraction * offset.length() if fraction < 1.0 else 0.0, self, villager)
 
 func _expire_pub_order() -> void:
+	festival.sync(self)
 	if tracked==Town.SESSION and not Town.order_due(self):
 		tracked=""
 
@@ -3620,6 +3654,9 @@ func _rest_until(morning: float) -> void:
 	woods.tick(skipped, minutes, player, van)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
 	works.morning(self)
+	if festival.today(self)>=0:
+		_show_notice(festival.TITLES[festival.today(self)]+" today at Eastshore Market Square")
+		notice_time=9.0
 
 func _toggle_bike() -> void:
 	if not bike_owned:

@@ -97,6 +97,8 @@ func quests(g) -> Array:
 	if g.legacy.pending():
 		entries.append([g.legacy.NAME,g.legacy.GOALS[g.legacy.step],false,g.legacy.HINTS[g.legacy.step]])
 		return entries
+	if g.festival.today(g)>=0:
+		entries.append(g.festival.entry(g))
 	if g.cafe_open:
 		entries.append(["The Fourth Stop","The café is open. Grandad’s route is back on the timetable." if open else g.chapter.objective(),open,"Chimney repairs and Grandad's missing ferry route."])
 	if open:
@@ -127,6 +129,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title in g.festival.TITLES:
+		return "FESTIVAL"
 	match title:
 		"First crossing", "The cottage key": return "MAIN STORY    /    CHAPTER 1"
 		"The Fourth Stop", "Tea on Willow Bank": return "MAIN STORY    /    CHAPTER 2"
@@ -143,6 +147,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title in g.festival.TITLES:
+		return "12 coins and a cottage keepsake"
 	match title:
 		"First crossing": return "Maeve has a message from Grandad."
 		"The cottage key": return "Home Island    •    Cottage and oven"
@@ -186,6 +192,8 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
+	if g.tracked in g.festival.TITLES:
+		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
@@ -289,7 +297,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

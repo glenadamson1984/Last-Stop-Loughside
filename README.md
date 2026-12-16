@@ -4,6 +4,10 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 ![Last Stop, Loughside](art/morning.png)
 
+## Eastshore festivals
+
+After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. Both school holidays return every year.
+
 ## First crossing
 
 Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glenn.

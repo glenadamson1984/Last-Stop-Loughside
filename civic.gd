@@ -40,7 +40,7 @@ static func reserved(p: Vector2) -> bool:
 
 static func weekday(day: int) -> bool:
 	# Day zero is Friday.
-	return day%7 not in [1,2]
+	return day%7 not in [1,2] and day%112 not in preload("res://festivals.gd").DATES
 
 
 static func in_class(minutes: float) -> bool:

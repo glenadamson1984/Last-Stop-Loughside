@@ -33,6 +33,7 @@ func test() -> void:
 	friday_post()
 	lost_island()
 	morning_ferry()
+	festivals()
 	side_stories()
 	bakery_progression()
 	routines()
@@ -727,6 +728,65 @@ func lost_island() -> void:
 	g._interact()
 	verify(g.coins == balance+14 and g.loaves == 0)
 	print("PASS Lost Island and school delivery")
+
+
+func festivals() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.docked_berth=g.EAST_BERTH
+	g.ferry=g.EAST_BERTH
+	var f=g.festival
+	var before=g.coins
+	for kind in 2:
+		g._rest_until(f.DATES[kind]*1440.0+510)
+		g.player=f.SQUARE
+		verify(f.today(g)==kind and g._can_walk(g.player))
+		verify(not g.Civic.in_class(g.minutes+90))
+		verify(g.book.quests(g)[1][0]==f.TITLES[kind])
+		g._interact()
+		reload_game()
+		finish_scene(f.OPEN[kind])
+		verify(g.book.current(g)==f.TITLES[kind])
+		if kind==0:
+			g.player=f.LAMPS[0]
+			g._interact()
+			verify(f.step==1 and g.speaker=="ERIN")
+			g._interact()
+		for i in 3:
+			g.player=g._chapter_goal(true)
+			verify(g.player==f.target(g) and g._can_walk(g.player))
+			g._interact()
+			if kind==1:
+				verify(g.room==g.Room.PUB+2-i)
+				g.inside=g.Town.indoor(f.RECIPIENTS[i],g.minutes)[0]
+				verify(g._room_action()==f.LABELS[i])
+				g._interact()
+			verify(f.step==i+2 and g.conversation!="")
+			g._interact()
+			if kind==1:
+				g.inside=g.EXIT
+				g._interact()
+				verify(g.room==g.Room.OUTSIDE)
+			reload_game()
+		g.player=f.SQUARE
+		g._interact()
+		finish_scene(f.END[kind])
+		verify(f.step==5 and g.tracked=="" and f.prompt(g)=="")
+		verify(g.coins==before+12*(kind+1))
+	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
+	g._rest_until((112+82)*1440.0+500)
+	verify(f.step==0 and f.today(g)==0)
+	g.player=f.SQUARE
+	g._interact()
+	g._advance_scene(true)
+	verify(f.step==1)
+	g._rest_until((112+83)*1440.0+500)
+	verify(g.tracked=="" and f.today(g)==-1 and f.keepsakes==3)
+	print("PASS seasonal clues, gifts, cutscenes, keepsakes, reload and annual reset")
 
 
 func morning_ferry() -> void:

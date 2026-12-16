@@ -32,6 +32,24 @@ const SCENES := {
 		["{name}","I did, Grandad. And this time I'm steering.","crossing"],
 		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"]
 	],
+	"turnip_start":[
+		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],
+		["ERIN","Light them in the order on this wee rhyme. A dog with a sore paw, a hare with a fiddle, a man with a plaster to put on the middle.","festival"]
+	],
+	"turnip_end":[
+		["ERIN","Count them. Three up the street and one at your feet. Who lit that last one?","festival"],
+		["CONOR","I saw a big hand come over the roof. Smelled of turf smoke. Left a thumbprint the size of my dinner plate.","festival"],
+		["ERIN","Best take it home. If the giant comes asking for it, tell him Conor's away to his granny's.","festival"]
+	],
+	"parcel_start":[
+		["ERIN","Every Christmas your grandad took a parcel round to the folk who'd be working while we opened ours.","festival"],
+		["ERIN","We've got a hat for Dr Dev, a blanket for Grace and biscuits for Seamus. Will you do his round? I'll wait by the fountain.","festival"]
+	],
+	"parcel_end":[
+		["ERIN","There's writing inside the tin. 'For the one doing the delivering.' That's you!","festival"],
+		["GRANDAD'S HANDWRITING","I was always last in for Christmas dinner. Your granny kept mine warm and sat down for a second helping so I'd have company.","festival"],
+		["ERIN","Mam says there's a plate for you at ours. And if you're late, I'll have two dinners. It's tradition.","festival"]
+	],
 	"pub_reel":[
 		["SEAMUS","Two loaves and a pound of butter. That'll keep the band going till half ten. Sixteen coins for yourself.","reel"],
 		["NIAMH","Your grandad used to whistle this coming in through the fog. Never did hear the last bar. The ferry horn always drowned him out.","reel"],
