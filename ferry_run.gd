@@ -1567,7 +1567,7 @@ func _objective_berth() -> Vector2:
 		return catches.route(self)[0]
 	if tracked==tape.TITLE:
 		return tape.berth(self)
-	if book.current(self) in festival.TITLES:
+	if book.current(self) in festival.TASKS:
 		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[0]
@@ -1617,7 +1617,7 @@ func _chapter_goal(remote := false) -> Vector2:
 		return catches.route(self)[1]
 	if tracked==tape.TITLE:
 		return tape.target(self)
-	if book.current(self) in festival.TITLES:
+	if book.current(self) in festival.TASKS:
 		return festival.target(self)
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[1]
@@ -2959,7 +2959,7 @@ func _draw_hud() -> void:
 				objective=catches.objective()
 			elif tracked==tape.TITLE:
 				objective=tape.TASKS[tape.step]
-			elif book.current(self) in festival.TITLES:
+			elif book.current(self) in festival.TASKS:
 				objective=festival.objective(self)
 			elif book.current(self)==petition.TITLE:
 				objective=petition.objective(self)

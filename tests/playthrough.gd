@@ -1111,6 +1111,9 @@ func festivals() -> void:
 		verify(f.step==5 and g.tracked=="" and f.prompt(g)=="")
 		verify(g.coins==before+12*(kind+1)+5*kind)
 		verify(f.voices==0 and not f.played)
+		verify(g.book.quests(g)[2]==f.choir_entry(g))
+		g.tracked=f.BELLS
+		verify(g.book.current(g)==f.BELLS and g._chapter_goal(true)==f.SQUARE+f.CHOIR[0])
 		for index in [2,0,2,4,3,1]:
 			g.player=f.SQUARE+f.CHOIR[index]
 			verify(g._can_walk(g.player))
@@ -1118,11 +1121,11 @@ func festivals() -> void:
 			verify(g.speaker==g.Civic.NAMES[index+1].to_upper())
 			g._interact()
 			reload_game()
-		verify(f.voices==31)
+		verify(f.voices==31 and g._chapter_goal(true)==f.SQUARE and "Erin" in f.objective(g))
 		g.player=f.SQUARE
 		g._interact()
 		finish_scene(f.ENCORE[kind])
-		verify(f.played and f.prompt(g)=="")
+		verify(f.played and f.prompt(g)=="" and g.tracked=="" and g.book.quests(g)[2][2])
 	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
 	g._rest_until((112+82)*1440.0+500)

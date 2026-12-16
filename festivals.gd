@@ -4,6 +4,8 @@ extends RefCounted
 # supply next year's stamps. Keepsakes survive the end of the event.
 const DATES := [82,108]
 const TITLES := ["Turnip Night","The Christmas Parcel"]
+const BELLS := "Five Little Bells"
+const TASKS := [TITLES[0],TITLES[1],BELLS]
 const SQUARE := Vector2(2023,793)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
 const OPEN := ["turnip_start","parcel_start"]
@@ -68,8 +70,30 @@ func sync(g) -> void:
 		voices=0
 		played=false
 		step=0
+	if g.tracked==BELLS and (today(g)<0 or step!=5 or played):
+		g.tracked=""
 	if g.tracked in TITLES and (today(g)!=TITLES.find(g.tracked) or step==5):
 		g.tracked=""
+
+
+func next_bell() -> int:
+	for i in 5:
+		if not (voices & (1<<i)):
+			return i
+	return -1
+
+
+func choir_entry(g) -> Array:
+	var count := 0
+	for i in 5:
+		if voices & (1<<i):
+			count+=1
+	var next := next_bell()
+	var task := "Give Erin the nod at the fountain"
+	if next>=0:
+		task="Find "+g.Civic.NAMES[next+1]+"   •   %d/5 bells"%count
+	var hint := "Meet the pupils with notes over their heads in Market Square. Any order will do. Speak to Erin before midnight."
+	return [BELLS,"The bells rang out across the lough." if played else task,played,hint]
 
 
 func objective(g) -> String:
@@ -78,7 +102,7 @@ func objective(g) -> String:
 	if step==4:
 		return "Return to Market Square"
 	if step==5:
-		return "See you next year!"
+		return choir_entry(g)[1] if g.tracked==BELLS else "See you next year!"
 	return TRAIL[step-1] if today(g)==0 else LABELS[step-1]
 
 
@@ -92,6 +116,8 @@ func entry(g) -> Array:
 
 
 func target(g) -> Vector2:
+	if step==5 and next_bell()>=0:
+		return SQUARE+CHOIR[next_bell()]
 	if step in [1,2,3]:
 		return LAMPS[ORDER[step-1]] if today(g)==0 else g.Town.DOORS[RECIPIENTS[step-1]/3]
 	return SQUARE
@@ -168,6 +194,7 @@ func give(g, visitor: int) -> void:
 func complete(g, scene: String) -> void:
 	if scene in ENCORE and not played:
 		played=true
+		sync(g)
 		g._show_notice("The school bells   •   See you next year!")
 	elif scene in OPEN and step==0:
 		step=1
