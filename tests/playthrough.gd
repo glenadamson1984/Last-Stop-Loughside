@@ -57,6 +57,12 @@ func restoration() -> void:
 	g._interact()
 	var w=g.works
 	verify(w.opened)
+	g.tracked=w.TITLE
+	g.book.open_page(g,"Map")
+	g.book.page=""
+	g.screen=g.Screen.PLAY
+	verify(g.book.current(g)==w.TITLE and g._chart_focus()==g.Civic.MERCHANT)
+	verify(g._objective_berth()==g.EAST_BERTH and w.quest(g) in g.book.quests(g))
 	w.opened=false
 	verify(not w.book(g,0) and g.coins==8)
 	g.coins=1000
@@ -71,19 +77,21 @@ func restoration() -> void:
 		verify(not w.book(g,job))
 		reload_game()
 		verify(w.pending==job and w.tier(g,job)==n)
+		verify(g.tracked==w.TITLE and g._chart_focus()==g.COTTAGE_DOOR and g._objective_berth()==g.WEST_BERTH)
 		g._sleep()
 		verify(w.pending==-1 and w.tier(g,job)==n+1)
 		verify(g.coins==before-cost)
 	verify(g._can_walk(w.BRIDGE) and not g._can_walk(w.BRIDGE+Vector2(0,40)))
 	g.player=w.BRIDGE+Vector2(66,0)
 	walk(w.BRIDGE-Vector2(61,0))
+	verify(g._chart_focus()==w.CACHE and not w.complete())
 	walk(w.CACHE)
 	var before=g.coins
 	g._interact()
 	verify(w.collected and g.coins==before+15 and g.wood==4)
 	g._interact()
 	reload_game()
-	verify(w.collected and w.prompt(g)=="")
+	verify(w.collected and w.prompt(g)=="" and g.tracked=="" and w.quest(g)[2])
 	verify(not w.book(g,0) and not w.book(g,1) and not w.book(g,2))
 	print("PASS builder job queue, three home stages, ferry refit, bridge shortcut and one-time cache")
 

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const TITLE := "Grandad's legacy"
 const BRIDGE := Vector2(-560,662)
 const STREAM := Rect2(-585,428,50,373)
 const PROJECTS := ["Grandad's cottage","Island ferry","Mill Burn bridge","Bakery"]
@@ -58,6 +59,51 @@ func logs(g, i: int) -> int:
 	return 0 if n>=LIMITS[i] else LOGS[i][n]
 
 
+func complete() -> bool:
+	return house==3 and ferry==2 and bridge==1 and collected
+
+
+func next_job(g) -> int:
+	var best := -1
+	for i in 3:
+		if tier(g,i)<LIMITS[i] and (best==-1 or cost(g,i)<cost(g,best)):
+			best=i
+	return best
+
+
+func target(g) -> Vector2:
+	if pending>=0:
+		return g.COTTAGE_DOOR
+	if bridge and not collected:
+		return CACHE
+	return g.Civic.MERCHANT
+
+
+func objective(g) -> String:
+	if complete():
+		return "Cottage, ferry and bridge restored."
+	if pending>=0:
+		return "Sleep at home to finish work on "+PROJECTS[pending]+"."
+	if bridge and not collected:
+		return "Open Grandad's chest across Mill Burn."
+	var job := next_job(g)
+	return "Kelly's yard, Eastshore • "+STAGES[job][tier(g,job)]
+
+
+func quest(g) -> Array:
+	var hint := "%d of 6 repairs finished. " % (house+ferry+bridge)
+	if complete():
+		hint+="Grandad's oak is yours. The ferry runs faster and the cottage holds its heat."
+	elif pending>=0:
+		hint+="Kelly's crew is booked. You've already paid for the work."
+	elif bridge and not collected:
+		hint+="Cross the bridge west of the cottage. Leave room in your bag for four logs."
+	else:
+		var job := next_job(g)
+		hint+="Next suggestion costs %d coins and %d wood. You have %d coins and %d wood. Tackle the repairs in any order." % [cost(g,job),logs(g,job),g.coins,g.wood]
+	return [TITLE,objective(g),complete(),hint]
+
+
 func blocked(g, i: int) -> String:
 	if pending>=0:
 		return "Crew booked for "+PROJECTS[pending]+". Sleep at home to finish."
@@ -95,6 +141,8 @@ func morning(g) -> void:
 		2: bridge=1
 		3: g.bakery.level=mini(5,g.bakery.level+1)
 	pending=-1
+	if complete() and g.tracked==TITLE:
+		g.tracked=""
 	g._show_notice("Work complete   •   "+done)
 	g.sound.play("bell",0.5)
 
@@ -166,7 +214,7 @@ func prompt(g) -> String:
 func use(g, action: String) -> void:
 	match action:
 		"Visit Kelly's builders' yard":
-			row=0
+			row=maxi(0,next_job(g)) if g.tracked==TITLE else 0
 			confirm=false
 			message=""
 			opened=true
@@ -175,6 +223,8 @@ func use(g, action: String) -> void:
 		"Open Grandad's timber chest":
 			if g._space(4):
 				collected=true
+				if complete() and g.tracked==TITLE:
+					g.tracked=""
 				g.wood+=4
 				g.coins+=15
 				g._talk("GRANDAD'S TOOLBOX","Four lengths of seasoned oak, fifteen coins and a pencil note. 'For whoever fixes that blessed bridge.'")

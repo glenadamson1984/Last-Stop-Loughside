@@ -1408,6 +1408,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==works.TITLE:
+		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
 	if tracked==Bell.TITLE:
 		return WEST_BERTH if bell_case==3 else EAST_BERTH
 	if tracked==coast_trip.TITLE:
@@ -1442,6 +1444,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==works.TITLE:
+		return works.target(self)
 	if tracked==Bell.TITLE:
 		return Bell.target(bell_case)
 	if tracked==coast_trip.TITLE:
@@ -2752,7 +2756,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==Bell.TITLE:
+			if tracked==works.TITLE:
+				objective=works.objective(self)
+			elif tracked==Bell.TITLE:
 				objective=Bell.TASKS[bell_case]
 			elif tracked==coast_trip.TITLE:
 				objective = coast_trip.GOALS[coast_trip.step]

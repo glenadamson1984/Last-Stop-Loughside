@@ -96,8 +96,14 @@ static func draw(g) -> void:
 	fit(g,Vector2(477,289),objective,396,23,g.IVORY)
 	g._paragraph(Vector2(477,320),description,395,17)
 	o.draw_line(Vector2(477,371),Vector2(881,371),Color("#39565c"))
-	g._label(Vector2(477,400),"BAKERY    /    LEVEL %d" % g.bakery.level,15,g.GOLD)
-	fit(g,Vector2(477,431),g.bakery.status(g.minutes) if g.bakery.quantity else "%d loaves in bag    •    %d staff" % [g.loaves,g.bakery.staff],396,18,g.IVORY)
+	if g.works.pending>=0:
+		g._label(Vector2(477,400),"KELLY'S CREW    /    BOOKED",15,g.GOLD)
+		var job: int = g.works.pending
+		var phase: int = mini(g.works.tier(g,job),g.works.LIMITS[job]-1)
+		fit(g,Vector2(477,431),g.works.STAGES[job][phase]+"    •    Ready after sleep",396,18,g.IVORY)
+	else:
+		g._label(Vector2(477,400),"BAKERY    /    LEVEL %d" % g.bakery.level,15,g.GOLD)
+		fit(g,Vector2(477,431),g.bakery.status(g.minutes) if g.bakery.quantity else "%d loaves in bag    •    %d staff" % [g.loaves,g.bakery.staff],396,18,g.IVORY)
 	var guide := "D-pad   Choose     •     A   Select     •     B   Resume" if pad else "Arrows   Choose     •     E   Select     •     Esc   Resume"
 	g._label(Vector2(78,486),g.menu_message if g.menu_message else guide,16,g.GOLD if g.menu_message else MINT)
 	g._label(Vector2(730,486),"Y   Controls" if pad else "F1   Controls",17,g.GOLD)
