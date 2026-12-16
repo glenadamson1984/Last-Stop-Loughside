@@ -4,8 +4,8 @@ enum Step { LOCKED, LETTER, KEY, NOTE, HOME }
 const DESK := Vector2(356,114)
 const POCKET := Rect2(93,56,755,54)
 const NAME := "The cottage key"
-const GOALS := ["Take Maeve the flour","B   Open Grandad's envelope","Unlock Grandad's cottage","Read the note on the table","The cottage is yours"]
-const HINTS := ["Maeve is waiting at the café across the lough.","Press B for your backpack. The envelope is in the top pocket. Use E or A to open it.","Sail to West Pier. Follow the road west and turn north to the cottage door.","There is a folded note on the table to the right of the stove.","Keep the ferry running and make a living from Grandad's oven."]
+const GOALS := ["Take Maeve the flour","Grandad's envelope","Unlock Grandad's cottage","Read the note on the table","The cottage is yours"]
+const HINTS := ["Maeve is waiting at the café across the lough.","Press B to open your backpack. Look in the top pocket for Grandad’s envelope.","Sail to West Pier. Follow the road west and turn north to the cottage door.","There is a folded note on the table to the right of the stove.","Keep the ferry running and make a living from Grandad's oven."]
 var step := Step.LOCKED
 var drop := 0.0
 var reading := false
@@ -45,7 +45,7 @@ func draw_pocket(g, pad: bool) -> void:
 	o.draw_rect(Rect2(p,Vector2(44,29)),Color("#f7dca1"))
 	o.draw_polyline(PackedVector2Array([p,p+Vector2(22,16),p+Vector2(44,0)]),Color("#8d543c"),2)
 	o.draw_circle(p+Vector2(22,14),5,Color("#b54438"))
-	var verb := "Open envelope"
+	var verb := "Open Envelope"
 	if step==Step.KEY:
 		verb = "Take key"
 		draw_key(o,Vector2(185,84))
@@ -54,7 +54,11 @@ func draw_pocket(g, pad: bool) -> void:
 	elif step==Step.NOTE:
 		verb = "Find the note"
 	g._label(Vector2(257,90),"Grandad's envelope" if step==Step.LETTER else ("Grandad's letter" if step==Step.HOME else "Cottage key"),20)
-	g._label(Vector2(578,90),("" if step==Step.NOTE else ("A    " if pad else "E    "))+verb,18,g.GOLD)
+	var button := "A" if pad else "E"
+	var prompt := verb if step==Step.NOTE else button+"    "+verb
+	if step==Step.LETTER:
+		prompt="2) "+button+" - "+verb
+	g._label(Vector2(578,90),prompt,18,g.GOLD)
 	if step == Step.KEY:
 		var t := 1.0-drop/0.85
 		o.draw_rect(Rect2(150,160,658,218),g.INK)

@@ -3192,7 +3192,7 @@ func _draw_hud() -> void:
 	if legacy.pending() and stage==Stage.EXPLORE:
 		objective = legacy.GOALS[legacy.step]
 		if legacy.step==legacy.Step.LETTER:
-			detail = "B   Backpack     •     A   Open envelope" if controller else "B   Backpack     •     E   Open envelope"
+			detail = "1) B - Open Backpack"
 		elif legacy.step==legacy.Step.NOTE and room==Room.HOME and home_action.is_empty():
 			detail = "Read the note on the table by the stove"
 	var font := ThemeDB.fallback_font

@@ -198,6 +198,8 @@ func run() -> void:
 	check(g.cafe_open and g.legacy.step==g.legacy.Step.LETTER,"Maeve gives the letter")
 	await shot("letter")
 	await tap(KEY_B)
+	check(g.bag_open and g.legacy.step==g.legacy.Step.LETTER,"B opens backpack with envelope still sealed")
+	await shot("pocket")
 	await tap(KEY_J)
 	check(g.catches.opened and g.catches.needed()==0,"Open the empty catch book")
 	await tap(KEY_B)
