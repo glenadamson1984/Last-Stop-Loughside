@@ -1446,7 +1446,25 @@ func festivals() -> void:
 	g._interact()
 	g._advance_scene(true)
 	verify(f.step==1)
-	g._rest_until((112+83)*1440.0+500)
+	g.player=f.LAMPS[1]
+	g._interact()
+	verify(f.step==1 and "ghost" in g.conversation)
+	g._interact()
+	for route in [[2,1,0],[0,2,1]]:
+		if route[0]==0:
+			g._rest_until((224+82)*1440.0+500)
+			g.player=f.SQUARE
+			g._interact()
+			g._advance_scene(true)
+		for site in route:
+			reload_game()
+			verify(f.target(g)==f.LAMPS[site] and f.riddle(g)==f.entry(g)[3])
+			g.player=f.target(g)
+			g._interact()
+			verify(g.speaker=="THE LANTERN")
+			g._interact()
+		verify(f.step==4 and f.target(g)==f.SQUARE)
+	g._rest_until((224+83)*1440.0+500)
 	verify(g.tracked=="" and f.today(g)==-1 and f.keepsakes==3)
 	print("PASS seasonal clues, gifts, cutscenes, keepsakes, reload and annual reset")
 

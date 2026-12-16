@@ -10,7 +10,6 @@ const SQUARE := Vector2(2023,793)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
 const OPEN := ["turnip_start","parcel_start","tasting_start","regatta_start"]
 const END := ["turnip_end","parcel_end","tasting_end","regatta_end"]
-const TRAIL := ["Follow the paw prints","Find the hare that sings","Find the doctor's light"]
 const CLUES := [
 	"The school lanterns are by the pub, vets and surgery. First up, a dog with a sore paw.",
 	"Follow the music. Which hare has a fiddle and serves a pint?",
@@ -23,7 +22,33 @@ const GIFTS := [
 	"Shortbread! That's your grandad's tin. Bring it back to the square, will ye? There's something under the lining."
 ]
 const RECIPIENTS := [6,3,0]
-const ORDER := [1,0,2]
+# Indexed by venue (pub, vets, surgery). Rotate the first stop every year.
+const ROUTES := [[1,0,2],[2,1,0],[0,2,1]]
+const RHYMES := [
+	"",
+	"Lucy's rhyme this year. A plaster for a ghostly knee, a dog that barks up the wrong tree, a hare that plays a tune for tea.",
+	"Ben's rhyme goes like this. A fiddle by the fire, a doctor in a choir, a cat who keeps on climbing higher."
+]
+const NEW_CLUES := [
+	[],
+	["Listen for a fiddle by the fire. The last light is outside the Copper Hare.","The ghost has his plaster. Now where would you take a dog with a hoarse bark?","The ghost bumped his knee on a gravestone. Find him a plaster on Market Street."],
+	["Follow the music to the pub. Who's playing the fiddle by the fire?","The cat's come down from the tree. Find the lantern where the vet can check her paws.","The doctor sings bass. Follow his voice to the surgery door."]
+]
+
+
+func trail_year(g) -> int:
+	return floori(g._day()/112.0)%ROUTES.size()
+
+
+func lamp(g) -> int:
+	return ROUTES[trail_year(g)][step-1]
+
+
+func riddle(g) -> String:
+	var year := trail_year(g)
+	return CLUES[step-1] if year==0 else NEW_CLUES[year][lamp(g)]
+
+
 const ENCORE := ["hollow_bells","harbour_bells"]
 const CHOIR := [Vector2(-152,45),Vector2(-86,36),Vector2(77,23),Vector2(130,48),Vector2(181,23)]
 const TUNES := [[1.0,1.1892,1.4983,1.0595,1.0],[1.0,1.2599,1.4983,1.6818,1.4983]]
@@ -180,13 +205,15 @@ func objective(g) -> String:
 		return choir_entry(g)[1] if g.tracked==BELLS else "See you next year!"
 	if today(g)==SPRING:
 		return ORDERS[step-1]
-	return TRAIL[step-1] if today(g)==0 else LABELS[step-1]
+	if today(g)==0:
+		return ["Find the singing hare","Follow the paw prints","Find the doctor's light"][lamp(g)]
+	return LABELS[step-1]
 
 
 func entry(g) -> Array:
 	var hint := "Today only. Find the fountain between the pub and vets in Eastshore. Come back before midnight."
 	if step in [1,2,3]:
-		hint="Sail through the red, yellow and mint flags in order. Timing starts at red. Every finisher wins. Return to Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else CLUES[step-1] if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
+		hint="Sail through the red, yellow and mint flags in order. Timing starts at red. Every finisher wins. Return to Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else riddle(g) if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
 		hint="Meet Erin by the fountain for the last surprise."
 	return [TITLES[today(g)],objective(g),step==5,hint]
@@ -202,7 +229,7 @@ func target(g) -> Vector2:
 	if step==5 and next_bell()>=0:
 		return SQUARE+CHOIR[next_bell()]
 	if step in [1,2,3]:
-		return LAMPS[ORDER[step-1]] if today(g)==0 else g.Town.DOORS[RECIPIENTS[step-1]/3]
+		return LAMPS[lamp(g)] if today(g)==0 else g.Town.DOORS[RECIPIENTS[step-1]/3]
 	return SQUARE
 
 
@@ -270,7 +297,7 @@ func interact(g) -> void:
 	if kind==0 and g.player.distance_to(target(g))<22:
 		step+=1
 		g.sound.play("bell",0.5,1.0+step*0.1)
-		g._talk("THE LANTERN",CLUES[step-1] if step<4 else "All three are lit. There's a fourth glow back at the fountain.")
+		g._talk("THE LANTERN",riddle(g) if step<4 else "All three are lit. There's a fourth glow back at the fountain.")
 	else:
 		g._talk("ERIN",entry(g)[3])
 
@@ -374,7 +401,7 @@ func draw(g) -> void:
 		token(g,SQUARE+Vector2(side*19,-10),kind==1)
 	if kind==0:
 		for i in 3:
-			token(g,LAMPS[i],false,step>ORDER.find(i)+1)
+			token(g,LAMPS[i],false,step>ROUTES[trail_year(g)].find(i)+1)
 
 
 func note(o,at: Vector2,tint: Color) -> void:
@@ -443,7 +470,10 @@ func film(g, beat: Array, pan: float) -> void:
 	for x in [-67,0,67]:
 		token(o,Vector2(x,2),winter)
 	o.draw_set_transform(Vector2.ZERO)
-	g._draw_story(beat[0],beat[1])
+	var line: String = beat[1]
+	if g.chapter.scene==OPEN[0] and g.chapter.beat==1 and trail_year(g)>0:
+		line=RHYMES[trail_year(g)]
+	g._draw_story(beat[0],line)
 
 
 const SPRING := 2
