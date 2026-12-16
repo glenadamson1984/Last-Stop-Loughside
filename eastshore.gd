@@ -16,7 +16,19 @@ const TITLES := ["The Copper Hare","Eastshore Vets","Harbour Surgery"]
 const BERRIES := [Vector2(-680,64),Vector2(-678,-88),Vector2(-562,-94),Vector2(-455,-96),Vector2(-788,398),Vector2(-785,509),Vector2(-784,589),Vector2(-604,246)]
 const NAMES := ["Seamus","Niamh","Hugh","Grace","Rory","Agnes","Dr Dev","Janet","Mabel","Ciaran","Aoife","Owen","Kate","Bert","Leah"]
 const PLACES := ["Copper Hare","Copper Hare","Copper Hare","Eastshore Vets","Eastshore Vets","Eastshore Vets","Harbour Surgery","Harbour Surgery","Harbour Surgery","Market Street","Market Street","Hazel Wood","West fields","West Pier","High Street"]
-const STOPS := [Vector2(2270,790),Vector2(1880,790),Vector2(-648,55),Vector2(-808,461),Vector2(230,284),Vector2(2024,822)]
+const Walk = preload("res://village_life.gd")
+# Keep staff behind the counter and leave the centre aisle clear.
+const SHIFTS := [
+	[Vector3(240,84,10),Vector3(208,84,6),Vector3(275,84,9)],
+	[Vector3(88,146,7),Vector3(88,164,0),Vector3(181,164,9),Vector3(88,164,0)],
+	[Vector3(394,146,12),Vector3(394,156,0),Vector3(320,156,7),Vector3(394,156,0)],
+	[Vector3(240,84,14),Vector3(266,84,9),Vector3(216,84,5)],
+	[Vector3(88,146,6),Vector3(147,146,12),Vector3(147,164,0),Vector3(88,164,0)],
+	[Vector3(394,146,15),Vector3(336,146,5),Vector3(336,166,0),Vector3(394,166,0)],
+	[Vector3(240,84,8),Vector3(214,84,11),Vector3(271,84,5)],
+	[Vector3(88,146,11),Vector3(88,166,0),Vector3(168,166,7),Vector3(168,146,5)],
+	[Vector3(394,146,9),Vector3(394,166,0),Vector3(307,166,8),Vector3(307,146,4)]
+]
 const COATS := ["96283e","365c36","29436a","159990","658544","985678","f3ede1","364778","bb8052","304573","dc7380","54713a","345e8a","e5a325","d65f27"]
 const HAIR := ["99908a","bd4f16","cec2a5","392630","d8a44a","eeeece","30252a","e7bb6e","aca6a2","a24420","372534","986446","dfb654","dedbd1","39232b"]
 const LINES := [
@@ -77,9 +89,11 @@ static func reserved(p: Vector2) -> bool:
 static func position(i: int, minutes: float) -> Vector2:
 	if i<9:
 		return DOORS[i/3]
-	var along := Vector2.DOWN if i in [11,12] else Vector2.RIGHT
-	var phase := fposmod(minutes+i*7,60)
-	return STOPS[i-9]+along*roundf((pingpong(phase,30)-15)* (0.8 if i==13 else 2.5))
+	return Walk.pose(i+10,minutes)[0]
+
+
+static func indoor(i: int, minutes: float) -> Array:
+	return Walk.follow(SHIFTS[i],minutes,22.0+i%3,[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT][i%3])
 
 
 static func destinations(g, sites: Array) -> void:
@@ -217,10 +231,14 @@ static func draw(g) -> void:
 		g.draw_rect(Rect2(d+Vector2(26,-1),Vector2(3,13)),Color("#643e30"))
 		g.draw_rect(Rect2(d+Vector2(19,-5),Vector2(18,9)),g.INK)
 		g.draw_string(ThemeDB.fallback_font,d+Vector2(19,2),["PUB","VET","GP"][i],HORIZONTAL_ALIGNMENT_CENTER,18,7,g.GOLD)
+
+
+static func draw_walkers(g) -> void:
+	var view: Rect2 = g._visible_area().grow(40)
 	for i in range(9,15):
-		var p := position(i,g.minutes)
-		if view.has_point(p):
-			g._draw_avatar(p,Vector2.DOWN,g.minutes*2,g,i+10)
+		var pose := Walk.pose(i+10,g.minutes)
+		if view.has_point(pose[0]):
+			g._draw_avatar(pose[0],pose[1],pose[2],g,i+10)
 
 
 static func map_icons(g, origin: Vector2, factor: float) -> void:
@@ -240,19 +258,23 @@ static func contact(g) -> int:
 	var first: int = (g.room-g.Room.PUB)*3
 	if g.inside.y<=153 and absf(g.inside.x-240)<55:
 		return first
-	if g.inside.distance_to(Vector2(88,146))<27:
-		return first+1
-	if g.inside.distance_to(Vector2(394,146))<27:
-		return first+2
+	for i in [first+1,first+2]:
+		if g.inside.distance_to(indoor(i,g.minutes)[0])<27:
+			return i
 	return -1
+
+
+static func draw_worker(g, i: int) -> void:
+	var pose := indoor(i,g.minutes)
+	g._draw_avatar(pose[0],pose[1],pose[2],g,10+i)
 
 
 static func interior(g) -> void:
 	var n: int = g.room-g.Room.PUB
 	var source := Rect2(3,3+n*467,1116,462)
 	g.draw_texture_rect_region(ROOMS,Rect2(0,0,480,188),source)
-	g._draw_avatar(Vector2(240,84),Vector2.DOWN,0,g,10+n*3)
+	draw_worker(g,n*3)
 	g.draw_texture_rect_region(ROOMS,Rect2(218,85,44,15),Rect2(source.position+Vector2(218,85)*source.size/Vector2(480,188),Vector2(44,15)*source.size/Vector2(480,188)))
-	g._draw_avatar(Vector2(88,146),Vector2.RIGHT,0,g,11+n*3)
-	g._draw_avatar(Vector2(394,146),Vector2.LEFT,0,g,12+n*3)
+	draw_worker(g,n*3+1)
+	draw_worker(g,n*3+2)
 	g._draw_person(g.inside)

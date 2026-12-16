@@ -1033,6 +1033,13 @@ func _dock_ready() -> bool:
 	return ferry.distance_to(_destination()) <= 31.0 and velocity.length() <= 42.0
 
 
+func _at_cottage_door() -> bool:
+	# Include the doorstep and the junction with the lane on the first visit.
+	if legacy.step<legacy.Step.KEY:
+		return Rect2(COTTAGE_DOOR-Vector2(39,7),Vector2(78,49)).has_point(player)
+	return player.distance_to(COTTAGE_DOOR)<=23.0
+
+
 func _home_action() -> String:
 	if stage != Stage.WALK_TO_PIER and stage != Stage.READY_TO_BOARD and stage != Stage.EXPLORE:
 		return ""
@@ -1053,11 +1060,11 @@ func _home_action() -> String:
 				return "Wheat growing (%ds)" % ceili(growth_time)
 	if player.distance_to(WOODPILE) <= 23.0:
 		return "Split a log" if wood_remaining > 0 else "No logs left in the woodlot"
-	if player.distance_to(COTTAGE_DOOR) <= 23.0:
+	if _at_cottage_door():
 		if legacy.step < legacy.Step.KEY:
 			return "Try locked cottage"
 		return "Unlock cottage" if legacy.step == legacy.Step.KEY else "Enter cottage"
-	if player.distance_to(SHOP_DOOR) <= 23.0:
+	if _near_resident(8,SHOP_DOOR,23):
 		return "Trade with Niall"
 	return ""
 
@@ -1281,7 +1288,7 @@ func _chapter_action() -> String:
 	var shore: String = coast_trip.action(self)
 	if cafe_open and shore!="":
 		return shore
-	var side: String = mournes.prompt(player)
+	var side: String = mournes.prompt(player,minutes)
 	if cafe_open and not side.is_empty():
 		return side
 	match chapter.step:
@@ -1354,7 +1361,7 @@ func _chapter_interact(action: String) -> void:
 	if action==coast_trip.action(self):
 		coast_trip.interact(self,action)
 		return
-	if action == mournes.prompt(player):
+	if action == mournes.prompt(player,minutes):
 		mournes.interact(self,action)
 		return
 	if not action.is_empty() and action == _rowan_action():
@@ -1510,6 +1517,11 @@ func _local_action() -> String:
 		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or _near_resident(2, SALES, 33) or _near_resident(3, GARAGE, 33):
 			return "Move clear to park"
 		return "Park the van"
+	if room==Room.OUTSIDE and stage in [Stage.WALK_TO_PIER,Stage.READY_TO_BOARD,Stage.EXPLORE]:
+		if _at_cottage_door():
+			return ""
+		if stage!=Stage.EXPLORE and player.distance_to(Town.position(13,minutes))<20 and player.distance_to(FLOUR)>28 and _home_action()=="":
+			return "Talk to Bert"
 	if room==Room.OUTSIDE and stage==Stage.EXPLORE:
 		var greeting := Town.prompt(self)
 		if greeting!="":
@@ -1612,15 +1624,15 @@ func _interact() -> void:
 				wood += 1
 				swing_time = 0.25
 				_show_notice("Split a log")
-		elif player.distance_to(COTTAGE_DOOR) <= 23.0:
+		elif _at_cottage_door():
 			if legacy.step < legacy.Step.KEY:
-				_talk("THE COTTAGE","Locked. Maybe Maeve knows where Grandad put the key." if legacy.step==legacy.Step.LOCKED else "That envelope Maeve gave me feels heavy. I should open my backpack with B.")
+				_talk("THE COTTAGE","The cottage seems locked. I wonder how we get inside." if legacy.step==legacy.Step.LOCKED else "That envelope Maeve gave me feels heavy. I should open my backpack with B.")
 				return
 			if legacy.step == legacy.Step.KEY:
 				legacy.step = legacy.Step.NOTE
 				sound.play("bell",0.35)
 			_enter(Room.HOME)
-		elif player.distance_to(SHOP_DOOR) <= 23.0:
+		elif _near_resident(8,SHOP_DOOR,23):
 			return_stage = stage
 			shop_selection = 0
 			notice_time = 0.0
@@ -1848,9 +1860,11 @@ func _draw() -> void:
 	Civic.draw(self)
 	Bell.clues(self)
 	_draw_home_island()
+	_draw_resident(8)
 	works.cottage(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
+	Town.draw_walkers(self)
 	_draw_ferry()
 	if chapter.scene == "storm" and chapter.current()[2] in ["rope","hand"]:
 		var end := ferry + Vector2(-172, 40)
@@ -2340,6 +2354,11 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	elif villager>=10:
 		hair = Color(Town.HAIR[villager-10])
 		top = Color(Town.COATS[villager-10])
+		trousers = TROUSER_COLORS[0]
+		shoes = Color("#503830")
+	elif villager in [8,9]:
+		hair = Color("#65453a") if villager==8 else Color("#bcaca0")
+		top = Color("#7d4738") if villager==8 else Color("#55723b")
 		trousers = TROUSER_COLORS[0]
 		shoes = Color("#503830")
 	elif villager > 0:

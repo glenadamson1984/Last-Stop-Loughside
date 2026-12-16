@@ -62,10 +62,11 @@ func objective(day: int) -> String:
 	return TASKS[giant] if tracking == GIANT else MEALS[lunch]
 
 
-func prompt(at: Vector2) -> String:
-	if at.distance_to(TENT) < 30:
+func prompt(at: Vector2, minutes := 480.0) -> String:
+	const Walk = preload("res://village_life.gd")
+	if at.distance_to(TENT) < 30 or at.distance_to(Walk.pose(6,minutes)[0])<22:
 		return "Talk to Etta"
-	if at.distance_to(PIER) < 23:
+	if at.distance_to(PIER) < 23 or at.distance_to(Walk.pose(7,minutes)[0])<22:
 		return "Talk to Dessie"
 	if giant == 1 and at.distance_to(PRINT) < 23:
 		return "Measure the print"
@@ -232,9 +233,9 @@ func draw(g) -> void:
 			g.draw_rect(Rect2(at,Vector2(9,10)),Color("#855834"))
 			for dx in 6:
 				g.draw_rect(Rect2(at+Vector2(12+dx*2,-1+abs(dx-3)),Vector2(2,13-abs(dx-3)*2)),Color("#77452f" if dx%2 else "#a16b3d"))
-		g._draw_avatar(TENT+Vector2(-23,4),Vector2.DOWN,0,g,6)
+		g._draw_resident(6)
 		if giant == 3:
 			g.draw_circle(CAIRN+Vector2(0,-38),4,Color("#ffc55c"))
-	g._draw_avatar(PIER,Vector2.DOWN,0,g,7)
+	g._draw_resident(7)
 	if lunch == 1:
 		g._sprite_pixels(g,GULL-Vector2(8,10),["..........###...",".........#wwb#..",".........#wwwyyy","........#www#...","##gggggggwww#...","..#gggggwwww#...","...#wwwwwww#....","....#######.....","......y..y......",".....yy.yy......"],{"#":Color("#40364a"),"w":Color.WHITE,"b":Color.BLACK,"g":Color("#b3bace"),"y":Color.ORANGE},false)

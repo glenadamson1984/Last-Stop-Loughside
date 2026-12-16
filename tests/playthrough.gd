@@ -32,6 +32,7 @@ func test() -> void:
 	lost_island()
 	side_stories()
 	bakery_progression()
+	routines()
 	eastshore()
 	pub_session()
 	await school_bell()
@@ -216,6 +217,49 @@ func pub_session() -> void:
 	g._physics_process(0.1)
 	verify(g.tracked=="" and not g.Town.order_due(g))
 	print("PASS Copper Hare reel, friendship unlock, standing Friday order and save isolation")
+
+
+func routines() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.WALK_TO_PIER
+	for person in g.VillageLife.ROUTES:
+		var previous: Vector2 = g.VillageLife.pose(person,480)[0]
+		var facing: Vector2 = g.VillageLife.pose(person,480)[1]
+		var moved := false
+		var rested := false
+		for tick in 640:
+			var pose=g.VillageLife.pose(person,480+tick/8.0)
+			var feet: Vector2 = pose[0]
+			if person!=1 and not g._can_walk(feet):
+				print("Blocked waypoint ",person," at ",feet)
+				verify(false)
+				break
+			if feet!=previous:
+				moved=true
+				verify(feet.distance_to(previous)<6.1)
+				if pose[1]==facing and pose[2]>0:
+					verify(previous.direction_to(feet).dot(facing)>0.85)
+			elif pose[2]==0:
+				rested=true
+			previous=feet
+			facing=pose[1]
+		verify(moved and rested)
+	verify(g.VillageLife.pose(23,481)[0]!=g.VillageLife.pose(23,721)[0])
+	verify(g._can_walk(g.coast_trip.BOARD))
+	for i in 9:
+		var a=g.Town.indoor(i,480)[0]
+		verify(g.Town.indoor(i,480+g.Town.SHIFTS[i][0].z+1)[0]!=a)
+	g.minutes=485
+	g.player=g.Town.position(13,g.minutes)
+	g._interact()
+	verify(g.speaker=="BERT")
+	g._interact()
+	g.player=Vector2(-510,284)
+	g._interact()
+	verify(g.speaker=="THE COTTAGE" and g.conversation.contains("I wonder how we get inside") and g.room==g.Room.OUTSIDE)
+	g._interact()
+	print("PASS morning routes, facing, stops, first dock greeting and locked cottage from lane")
 
 
 func eastshore() -> void:

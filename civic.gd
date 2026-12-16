@@ -49,15 +49,19 @@ static func in_class(minutes: float) -> bool:
 
 
 static func pupil(i: int, minutes: float) -> Vector2:
+	return commute(i,minutes)[0]
+
+
+static func commute(i: int, minutes: float) -> Array:
 	if not weekday(floori(minutes/1440)):
-		return Vector2.INF
+		return [Vector2.INF,Vector2.DOWN,0.0]
 	var clock := fposmod(minutes,1440)
 	var start := 480+i*2
 	var trip := (clock-start)/48.0
 	if clock>=900:
 		trip = 1.0-(clock-900-i*2)/48.0
 	if trip<0 or trip>1:
-		return Vector2.INF
+		return [Vector2.INF,Vector2.DOWN,0.0]
 	var home: Vector2 = HOMES[i]
 	var path := PackedVector2Array([home])
 	if i>=3:
@@ -75,14 +79,15 @@ static func pupil(i: int, minutes: float) -> Vector2:
 	for k in range(1,path.size()):
 		var segment := path[k-1].distance_to(path[k])
 		if left<=segment:
-			return path[k-1].move_toward(path[k],left).round()
+			var facing := path[k-1].direction_to(path[k])
+			return [path[k-1].move_toward(path[k],left).round(),-facing if clock>=900 else facing,length*trip]
 		left-=segment
-	return SCHOOL
+	return [SCHOOL,Vector2.UP,0.0]
 
 
-static func child(g, i: int, at: Vector2, direction: Vector2) -> void:
+static func child(g, i: int, at: Vector2, direction: Vector2, stride := 0.0) -> void:
 	g.draw_set_transform(at,0,Vector2(0.76,0.76))
-	g._draw_avatar(Vector2.ZERO,direction,g.minutes*7 if direction!=Vector2.DOWN else 0,g,25+i)
+	g._draw_avatar(Vector2.ZERO,direction,stride,g,25+i)
 	g.draw_rect(Rect2(-5,-14,10,2),g.GOLD)
 	g.draw_set_transform(Vector2.ZERO)
 
@@ -99,10 +104,9 @@ static func draw(g) -> void:
 			for side in [-1,1]:
 				g._draw_hedge(door+Vector2(side*82,-1))
 	for i in 6:
-		var at := pupil(i,g.minutes)
-		if at.is_finite() and view.has_point(at):
-			var next := pupil(i,g.minutes+0.25)
-			child(g,i,at,at.direction_to(next) if next.is_finite() else Vector2.UP)
+		var pose := commute(i,g.minutes)
+		if pose[0].is_finite() and view.has_point(pose[0]):
+			child(g,i,pose[0],pose[1],pose[2])
 
 
 static func classroom(g) -> void:
