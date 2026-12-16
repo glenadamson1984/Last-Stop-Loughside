@@ -33,6 +33,7 @@ func test() -> void:
 	side_stories()
 	bakery_progression()
 	eastshore()
+	school_bell()
 	friendships()
 	climate()
 	bedtime()
@@ -43,6 +44,60 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func school_bell() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.ferry=g.EAST_BERTH
+	g.docked_berth=g.EAST_BERTH
+	var school=g.Civic
+	for i in 6:
+		verify(not school.pupil(i,1440+500).is_finite())
+		verify(not school.pupil(i,2880+500).is_finite())
+		for t in range(49):
+			var at = school.pupil(i,480+i*2+t)
+			verify(g._can_walk(at))
+			verify(at==school.pupil(i,948+i*2-t))
+		verify(school.pupil(i,528+i*2)==school.SCHOOL)
+	g.minutes=600
+	g.player=Vector2(1954,280)
+	walk(Vector2(2640,280))
+	walk(school.SCHOOL)
+	g._interact()
+	verify(g.room==g.Room.SCHOOL)
+	reload_game()
+	walk(Vector2(240,100))
+	walk(Vector2(157,100))
+	g._interact()
+	verify(g.speaker=="CONOR")
+	g._interact()
+	walk(Vector2(240,100))
+	walk(g.EXIT)
+	g._interact()
+	verify(g.player==school.SCHOOL and g.room==g.Room.OUTSIDE)
+	var before=g.coins
+	for step in 5:
+		g.player=g.Bell.target(step)
+		verify(g._can_walk(g.player))
+		g._interact()
+		reload_game()
+		if step in [1,2]:
+			verify(not g.conversation.is_empty())
+			g._interact()
+		else:
+			finish_scene({0:"bell_theft",3:"bell_found",4:"bell_award"}[step])
+		verify(g.bell_case==step+1)
+		if step<4:
+			verify(g._chapter_goal(true)==g.Bell.target(step+1))
+	verify(g.coins==before+25 and g.tracked=="")
+	g._interact()
+	g._interact()
+	verify(g.coins==before+25)
+	print("PASS six weekday school runs, classroom, clue saves, recovered bell and police medal")
 
 
 func eastshore() -> void:

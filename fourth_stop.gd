@@ -19,6 +19,20 @@ const TITLE := "The Fourth Stop"
 
 # A beat holds the speaker, their line, and an optional camera or artwork cue.
 const SCENES := {
+	"bell_theft":[
+		["CONSTABLE KERR","The school bell's gone, {name}. Brass, two stone, last heard at three yesterday. Half the town slept in.","theft"],
+		["CONSTABLE KERR","Your grandad knew every bit of rope on the lough. Would ye have a look at the blue bit by the school gate?","theft"]
+	],
+	"bell_found":[
+		["WEST PIER  /  THE NET SHED","A corner of tarpaulin lifts. There's the bell, with the school crest on it. The blue rope fits the cut end at the gate.","theft"],
+		["A MAN IN A FLAT CAP","I paid good money for that haddock. I mean... ah, away on.","theft"],
+		["THE SKIPPER","That's Davy Cole from the scrap yard. Best let Constable Kerr know before the next sailing.","theft"]
+	],
+	"bell_award":[
+		["CONSTABLE KERR","We caught up with Davy. Said he was only borrowing it. The year's worth of brass polish was a brave giveaway.","theft"],
+		["EASTSHORE PRIMARY","The children take turns ringing the bell. By the sixth go, half the village is outside with their coats on.","theft"],
+		["CONSTABLE KERR","For service to the islands, {name}. Your grandad would be proud. There's a wee something towards the repairs as well.","theft"]
+	],
 	"rowan_log": [
 		["WEST PIER", "The plank under the flour sacks rocks on one nail. Beneath it, wrapped in oilcloth, is Grandad's first ferry log.", "log"],
 		["GRANDAD'S LOG  /  SPRING", "Rowan Bank. Last evacuation. Twenty-three aboard. Twenty-two ashore.", "log"],

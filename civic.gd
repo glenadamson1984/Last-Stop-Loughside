@@ -1,0 +1,151 @@
+extends RefCounted
+
+const ART := preload("res://art/civic.png")
+const CLASSROOM := preload("res://art/classroom.png")
+const SCHOOL := Vector2(2640,208)
+const MERCHANT := Vector2(1744,-34)
+const STATION := Vector2(2690,542)
+const DOORS := [SCHOOL,MERCHANT,STATION]
+const TITLES := ["Eastshore Primary","Builders' merchants","Police station"]
+const REGIONS := [Rect2(0,170,514,728),Rect2(516,250,521,649),Rect2(1045,224,490,680)]
+const ROADS := [Rect2(2628,202,24,74),Rect2(1729,-41,235,32),Rect2(2677,531,25,54)]
+const NAMES := ["Erin","Conor","Lucy","Tara","Ben","Ronan"]
+const TALES := [
+	"Miss says you can tell the time by the ferry. Does that mean it's always ten past the pier?",
+	"Me da says he's walked to school uphill both ways. I've checked. He's telling stories.",
+	"I drew the ferry in art. Miss put it on the wall upside down, so it's a submarine now.",
+	"I've got a conker in my pocket that's won fourteen matches. Two of them were fair.",
+	"There's a gull that knows the dinner bell. He gets in the queue ahead of me.",
+	"Grandad said the bridge had a troll. Turns out it's just Owen looking for his glasses."
+]
+const HOMES := [Vector2(1793,207),Vector2(2065,207),Vector2(2362,207),Vector2(1864,546),Vector2(2144,546),Vector2(2583,546)]
+const DESKS := [Vector2(94,79),Vector2(157,79),Vector2(323,79),Vector2(386,79),Vector2(125,129),Vector2(355,129)]
+
+
+static func blocked(p: Vector2) -> bool:
+	if Rect2(48,176,66,33).has_point(p):
+		return true
+	for door: Vector2 in DOORS:
+		if Rect2(door-Vector2(69,80),Vector2(138,71)).has_point(p):
+			return true
+	return false
+
+
+static func reserved(p: Vector2) -> bool:
+	for door: Vector2 in DOORS:
+		if p.distance_to(door)<110:
+			return true
+	return false
+
+
+static func weekday(day: int) -> bool:
+	# Day zero is Friday.
+	return day%7 not in [1,2]
+
+
+static func in_class(minutes: float) -> bool:
+	var clock := fposmod(minutes,1440)
+	return weekday(floori(minutes/1440)) and clock>=540 and clock<900
+
+
+static func pupil(i: int, minutes: float) -> Vector2:
+	if not weekday(floori(minutes/1440)):
+		return Vector2.INF
+	var clock := fposmod(minutes,1440)
+	var start := 480+i*2
+	var trip := (clock-start)/48.0
+	if clock>=900:
+		trip = 1.0-(clock-900-i*2)/48.0
+	if trip<0 or trip>1:
+		return Vector2.INF
+	var home: Vector2 = HOMES[i]
+	var path := PackedVector2Array([home])
+	if i>=3:
+		path.append(Vector2(home.x,578+i))
+		path.append(Vector2(1950+i,578+i))
+		path.append(Vector2(1950+i,271+4*i))
+	else:
+		path.append(Vector2(home.x,271+4*i))
+	path.append(Vector2(2634+2*i,271+4*i))
+	path.append(SCHOOL)
+	var length := 0.0
+	for k in range(1,path.size()):
+		length += path[k-1].distance_to(path[k])
+	var left := length*trip
+	for k in range(1,path.size()):
+		var segment := path[k-1].distance_to(path[k])
+		if left<=segment:
+			return path[k-1].move_toward(path[k],left).round()
+		left-=segment
+	return SCHOOL
+
+
+static func child(g, i: int, at: Vector2, direction: Vector2) -> void:
+	g.draw_set_transform(at,0,Vector2(0.76,0.76))
+	g._draw_avatar(Vector2.ZERO,direction,g.minutes*7 if direction!=Vector2.DOWN else 0,g,25+i)
+	g.draw_rect(Rect2(-5,-14,10,2),g.GOLD)
+	g.draw_set_transform(Vector2.ZERO)
+
+
+static func draw(g) -> void:
+	var view: Rect2 = g._visible_area().grow(155)
+	for i in 3:
+		var door: Vector2 = DOORS[i]
+		if view.has_point(door):
+			g.draw_texture_rect_region(ART,Rect2(door-Vector2(73,147),Vector2(146,141)),REGIONS[i])
+			if i==0 and g.bell_case in [1,2,3,4]:
+				g.draw_rect(Rect2(door-Vector2(8,123),Vector2(16,14)),Color("#281e1c"))
+				g.draw_line(door-Vector2(0,123),door-Vector2(0,118),Color("#b09274"),2)
+			for side in [-1,1]:
+				g._draw_hedge(door+Vector2(side*82,-1))
+	for i in 6:
+		var at := pupil(i,g.minutes)
+		if at.is_finite() and view.has_point(at):
+			var next := pupil(i,g.minutes+0.25)
+			child(g,i,at,at.direction_to(next) if next.is_finite() else Vector2.UP)
+
+
+static func classroom(g) -> void:
+	g.draw_texture_rect(CLASSROOM,Rect2(0,0,480,188),false)
+	for i in 6:
+		var at: Vector2 = DESKS[i]
+		if in_class(g.minutes):
+			child(g,i,at,Vector2.DOWN)
+		g.draw_rect(Rect2(at-Vector2(22,6),Vector2(44,15)),Color("#613e31"))
+		g.draw_rect(Rect2(at-Vector2(21,5),Vector2(42,8)),Color("#cb8952"))
+		g.draw_rect(Rect2(at-Vector2(10,4),Vector2(16,6)),g.IVORY)
+		g.draw_line(at-Vector2(2,4),at+Vector2(-2,1),Color("#c7ac83"))
+		for x in [-20,17]:
+			g.draw_rect(Rect2(at+Vector2(x,8),Vector2(3,4)),Color("#452c25"))
+		g.draw_line(at+Vector2(10,-2),at+Vector2(17,-3),g.GOLD,2)
+	g._draw_person(g.inside)
+
+
+static func obstacle(at: Vector2) -> bool:
+	for desk: Vector2 in DESKS:
+		if absf(desk.x-at.x)<25 and absf(desk.y-at.y)<13:
+			return true
+	return false
+
+
+static func near_child(g) -> int:
+	if g.room==g.Room.SCHOOL and not in_class(g.minutes):
+		return -1
+	for i in 6:
+		if g.room==g.Room.SCHOOL:
+			if g.inside.distance_to(DESKS[i])<30:
+				return i
+		elif g.player.distance_to(pupil(i,g.minutes))<17:
+			return i
+	return -1
+
+
+static func destinations(g, sites: Array) -> void:
+	for i in 3:
+		sites.append([TITLES[i],DOORS[i],g.EAST_BERTH])
+
+
+static func icons(g,origin: Vector2,factor: float) -> void:
+	for i in 3:
+		var h: float = [15,28,42,54][g.zoom_level]
+		g.overlay.draw_texture_rect_region(ART,Rect2(origin+DOORS[i]*factor-Vector2(h*0.5,h),Vector2(h,h)),REGIONS[i])

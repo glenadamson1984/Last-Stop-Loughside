@@ -107,6 +107,7 @@ func quests(g) -> Array:
 		var done: bool = g.lost.step == g.Lost.Step.HOME
 		entries.append(["The Lost Island","The breakfast club is open." if done else g._rowan_objective(),done,"Deliver bread to the school." if done else ("Use T / Y by the bed to wait for the next season." if g._waiting() else g.Lost.HINTS[g.lost.step])])
 	if g.cafe_open:
+		entries.append([g.Bell.TITLE,g.Bell.TASKS[g.bell_case],g.bell_case==5,g.Bell.HINTS[g.bell_case]])
 		var m = g.mournes
 		entries.append([m.GIANT,"Etta has her proof." if m.giant == 4 else m.TASKS[m.giant],m.giant==4,"At three hearts Etta will lend you her camera." if m.giant==4 else m.HINTS[m.giant]])
 		if m.giant==4 and (hearts.get("Etta",0)>=3 or m.frame>0):
@@ -126,7 +127,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked == g.coast_trip.TITLE:
+	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
@@ -225,7 +226,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE] else ""
+			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true
@@ -273,8 +274,9 @@ func draw(g) -> void:
 		var list := quests(g)
 		var choice: Array = list[row]
 		var active := current(g)
-		for i in list.size():
-			var y := 111+39*i
+		var first := clampi(row-5,0,maxi(0,list.size()-10))
+		for i in range(first,mini(list.size(),first+10)):
+			var y := 111+39*(i-first)
 			if row == i:
 				o.draw_rect(Rect2(44,y-27,368,38),Color("#365b5e"))
 			g._label(Vector2(57,y),list[i][0],18,g.GOLD if row==i else g.IVORY)
