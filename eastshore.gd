@@ -93,7 +93,7 @@ static func position(i: int, minutes: float) -> Vector2:
 
 
 static func indoor(i: int, minutes: float) -> Array:
-	return Walk.follow(SHIFTS[i],minutes,22.0+i%3,[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT][i%3])
+	return Walk.follow(SHIFTS[i],minutes,39.0+i%3,[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT][i%3])
 
 
 static func destinations(g, sites: Array) -> void:
@@ -110,7 +110,7 @@ static func prompt(g) -> String:
 		if g.player.distance_to(DOORS[i])<23:
 			return "Enter "+TITLES[i]
 	for i in range(9,15):
-		if g.player.distance_to(position(i,g.minutes))<19:
+		if g.player.distance_to(position(i,g.minutes))<28:
 			return "Talk to "+NAMES[i]
 	return ""
 
@@ -150,8 +150,8 @@ const WET_LINES := [
 ]
 
 
-static func speak(g, i: int) -> void:
-	if i==0 and ready(g):
+static func speak(g, i: int, chat_only := false) -> void:
+	if not chat_only and i==0 and ready(g):
 		var first: bool = g.pub_day<0
 		g.loaves-=2
 		g.coins+=16
@@ -250,7 +250,7 @@ static func draw_walkers(g) -> void:
 	for i in range(9,15):
 		var pose := Walk.pose(i+10,g.minutes)
 		if view.has_point(pose[0]):
-			g._draw_avatar(pose[0],pose[1],pose[2],g,i+10)
+			g._resident_pose(pose,i+10)
 			if g._shower():
 				umbrella(g,pose[0],Color(COATS[i]))
 
@@ -298,7 +298,7 @@ static func contact(g) -> int:
 
 static func draw_worker(g, i: int) -> void:
 	var pose := indoor(i,g.minutes)
-	g._draw_avatar(pose[0],pose[1],pose[2],g,10+i)
+	g._resident_pose(pose,i+10)
 
 
 static func interior(g) -> void:

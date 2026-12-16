@@ -21,7 +21,7 @@ const ROUTES := {
 		Vector3(190,283,0),Vector3(122,283,0),Vector3(115,353,7),Vector3(122,328,0),Vector3(122,294,0),Vector3(253,294,6),Vector3(255,278,4)],
 	24: [Vector3(2024,822,0),Vector3(2114,822,0),Vector3(2114,779,10),Vector3(2114,822,0),Vector3(1955,822,0),Vector3(1955,742,8),Vector3(1955,822,0)]
 }
-const SPEED := 32.0
+const SPEED := 51.0
 
 
 # Outings begin and end at the same spot as the ordinary circuit.
@@ -110,7 +110,7 @@ static func follow(route: Array, minutes: float, speed: float, rest_facing := Ve
 
 
 static func pose(person: int, minutes: float) -> Array:
-	var speed := SPEED + float(person%5-2)*2.0
+	var speed := 39.0 if person==1 else SPEED + float(person%5-2)*2.0
 	var day := floori(minutes/1440.0)
 	var clock := fposmod(minutes,1440.0)
 	if RAIN_ROUTES.has(person) and wet_day(day):

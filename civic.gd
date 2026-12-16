@@ -75,12 +75,15 @@ static func commute(i: int, minutes: float) -> Array:
 	var length := 0.0
 	for k in range(1,path.size()):
 		length += path[k-1].distance_to(path[k])
-	var left := length*trip
+	var travelled := maxf(0.0,length-(1.0-trip)*48*42.0)
+	if travelled==0:
+		return [home,Vector2.DOWN,0.0]
+	var left := travelled
 	for k in range(1,path.size()):
 		var segment := path[k-1].distance_to(path[k])
 		if left<=segment:
 			var facing := path[k-1].direction_to(path[k])
-			return [path[k-1].move_toward(path[k],left).round(),-facing if clock>=900 else facing,length*trip]
+			return [path[k-1].move_toward(path[k],left).round(),-facing if clock>=900 else facing,travelled]
 		left-=segment
 	return [SCHOOL,Vector2.UP,0.0]
 

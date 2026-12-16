@@ -333,6 +333,7 @@ func _ready() -> void:
 	_register_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_register_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)
 	_register_axis("move_down", JOY_AXIS_LEFT_Y, 1.0)
+	_register_action("chat", [KEY_C], [JOY_BUTTON_Y])
 	_register_action("interact", [KEY_E, KEY_SPACE], [JOY_BUTTON_A])
 	_register_action("brake", [KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER])
 	_register_action("pause_game", [KEY_ESCAPE], [JOY_BUTTON_START])
@@ -603,7 +604,10 @@ func _physics_process(delta: float) -> void:
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
-	if Input.is_action_just_pressed("interact"):
+	var target := _chat_target() if Input.is_action_just_pressed("chat") else -1
+	if target>=0:
+		_chat(target)
+	elif Input.is_action_just_pressed("interact"):
 		_interact()
 	_update_camera(delta)
 	_redraw()
@@ -1574,7 +1578,7 @@ func _local_action() -> String:
 	if room==Room.OUTSIDE and stage in [Stage.WALK_TO_PIER,Stage.READY_TO_BOARD,Stage.EXPLORE]:
 		if _at_cottage_door():
 			return ""
-		if stage!=Stage.EXPLORE and player.distance_to(Town.position(13,minutes))<20 and player.distance_to(FLOUR)>28 and _home_action()=="":
+		if stage!=Stage.EXPLORE and player.distance_to(Town.position(13,minutes))<28 and player.distance_to(FLOUR)>28 and _home_action()=="":
 			return "Talk to Bert"
 	if room==Room.OUTSIDE and stage==Stage.EXPLORE:
 		var greeting := Town.prompt(self)
@@ -2942,7 +2946,9 @@ func _draw_hud() -> void:
 		_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
 		overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
 		overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
-	overlay.draw_string(font, Vector2(28, 495 if notice_time > 0 else 510), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, IVORY)
+	if _chat_target()>=0:
+		detail += "    Y  Chat" if controller else "    C  Chat"
+	PauseBoard.fit(self,Vector2(28,495 if notice_time>0 else 510),detail,500,19,IVORY)
 
 
 func _draw_title() -> void:
@@ -3360,9 +3366,60 @@ func _water_level() -> float:
 	return 1.0
 
 
+const NEIGHBOURS := ["","Maeve","Finn","Bríd","Rosie","Una","Etta","Dessie","Niall","Malachy"]
+const SMALL_TALK := [
+	[],
+	["Your grandad took the heel of every loaf. Said it was the only slice with a roof.","I keep a wee chair by the window for anyone who's missed the ferry. Sit a while."],
+	["That van's had one careful owner. The other three were cousins of mine.","If Bríd asks, the squeak's gone. I've turned the radio up."],
+	["Finn's after asking if I can mend a radio. I can hear the van from here.","Your grandad taught me engines. First lesson was how to make the tea."],
+	["See a blue envelope about the place? I've checked both pockets twice.","We used to time the Friday post by the smell of Maeve's bread."],
+	["There's a light out on Beacon even on a clear day. Keep an eye on it.","I still look for your grandad's cap when that boat comes in."],
+	["Mind the big hollow up by the tent. That's no puddle, it's a footprint.","I packed a second flask in case the big fella's about. Might need a bucket."],
+	["Fish are taking their time today. They've the right idea.","Watch the ripples off the pier. There's one there would feed the whole street."],
+	["I put the flour on the bottom shelf. Learned that one the hard way.","First loaf your grandad sold me, I ate it on the walk home. I lived upstairs."],
+	["You can smell the malt halfway down the coast when the wind's right.","The oldest cask here has a name scratched underneath. Recognise the writing?"]
+]
+
+
+func _chat_target() -> int:
+	if stage==Stage.SAILING or driving or riding or cast_time>=0 or _dialogue_open():
+		return -1
+	if room==Room.CAFE and inside.distance_to(VillageLife.pose(1,minutes)[0])<30:
+		return 1
+	if room in [Room.PUB,Room.VET,Room.GP]:
+		var visitor := Town.contact(self)
+		return visitor+10 if visitor>=0 else -1
+	if room!=Room.OUTSIDE:
+		return -1
+	var nearest := -1
+	var reach := 31.0
+	for person in [2,3,4,5,6,7,8,9,19,20,21,22,23,24]:
+		var distance := player.distance_to(VillageLife.pose(person,minutes)[0])
+		if distance<reach:
+			nearest=person
+			reach=distance
+	return nearest
+
+
+func _chat(person: int) -> void:
+	if person>=10:
+		Town.speak(self,person-10,true)
+	else:
+		_talk(NEIGHBOURS[person].to_upper(),SMALL_TALK[person][_day()%2])
+
+
+func _resident_pose(pose: Array, person: int) -> void:
+	var who: String = NEIGHBOURS[person] if person<10 else Town.NAMES[person-10]
+	if not conversation.is_empty() and speaker.get_slice("  /",0)==who.to_upper():
+		var feet: Vector2 = pose[0]
+		_draw_avatar(feet,feet.direction_to(player if room==Room.OUTSIDE else inside),0,self,person)
+	else:
+		_draw_avatar(pose[0],pose[1],pose[2],self,person)
+
+
 func _draw_resident(person: int) -> void:
 	var pose := VillageLife.pose(person, minutes)
-	_draw_avatar(pose[0], pose[1], pose[2], self, person)
+	_resident_pose(pose,person)
 	if person!=1 and _shower():
 		Town.umbrella(self,pose[0],Color(Town.COATS[person]))
 

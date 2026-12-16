@@ -24,6 +24,7 @@ If a previous save already has the café open, interact at the café entrance or
 | Equip or stow axe | Down | D-pad down |
 | Equip or stow fishing rod | Left | D-pad left |
 | Equip or stow wheelbarrow | Right | D-pad right |
+| Casual chat near a neighbour | C | Y |
 | Backpack | B or I | B |
 | Ferry chart outdoors | M | Back |
 | Ferry log | J | X |

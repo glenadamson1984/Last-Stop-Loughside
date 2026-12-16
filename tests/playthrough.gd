@@ -24,6 +24,7 @@ func test() -> void:
 	await full_backpack()
 	g._apply_game_state(g.new_game_state)
 	await fieldwork()
+	await casual_chat()
 	g.set_physics_process(false)
 	g._apply_game_state(g.new_game_state)
 	story()
@@ -222,6 +223,37 @@ func pub_session() -> void:
 	print("PASS Copper Hare reel, friendship unlock, standing Friday order and save isolation")
 
 
+func casual_chat() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.WALK_TO_PIER
+	g.minutes=485
+	g.player=g.Town.position(13,g.minutes)
+	g.set_physics_process(true)
+	await key(KEY_C)
+	verify(g.speaker=="BERT" and g.book.hearts.get("Bert")==1)
+	var paused_at: float = g.minutes
+	await physics_frame
+	verify(g.minutes==paused_at)
+	await key(KEY_E)
+	await pad(JOY_BUTTON_Y)
+	verify(g.speaker=="BERT" and g.book.hearts.get("Bert")==1)
+	await pad(JOY_BUTTON_A)
+	g.stage=g.Stage.EXPLORE
+	g.room=g.Room.PUB
+	g.inside=g.Town.indoor(0,g.minutes)[0]
+	g.book.hearts["Seamus"]=2
+	g.book.last["Seamus"]=g._day()
+	g.loaves=2
+	await pad(JOY_BUTTON_Y)
+	verify(g.speaker=="SEAMUS" and g.loaves==2 and g.pub_day<0)
+	await pad(JOY_BUTTON_A)
+	verify(g._room_action()=="Sell two loaves for 16 coins")
+	g.room=g.Room.SCHOOL
+	verify(g._chat_target()==-1)
+	print("PASS moving neighbour, chat pauses time, controller chat without trading")
+
+
 func routines() -> void:
 	g._apply_game_state(g.new_game_state)
 	g.screen=g.Screen.PLAY
@@ -242,7 +274,7 @@ func routines() -> void:
 				break
 			if feet!=previous:
 				moved=true
-				verify(feet.distance_to(previous)<6.1)
+				verify(feet.distance_to(previous)<8.1)
 				if pose[1]==facing and pose[2]>0:
 					verify(previous.direction_to(feet).dot(facing)>0.85)
 			elif pose[2]==0:
@@ -287,7 +319,7 @@ func outings() -> void:
 			for tick in range(-1,361):
 				g.minutes=day*1440+start+tick*0.25
 				var feet=g.Town.position(i,g.minutes)
-				if previous.distance_to(feet)>10 or not g._can_walk(feet):
+				if previous.distance_to(feet)>15 or not g._can_walk(feet):
 					print("Blocked outing ",day," ",i," ",previous," to ",feet)
 					verify(false)
 					break
