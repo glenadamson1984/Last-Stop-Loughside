@@ -1970,7 +1970,7 @@ func menus() -> void:
 	await key(KEY_E)
 	await key(KEY_UP)
 	await key(KEY_E)
-	verify(g.active_slot == 1 and g.player_name == "Glenn" and g.stage == g.Stage.INTRO)
+	verify(g.active_slot == 1 and g.player_name == "Glen" and g.stage == g.Stage.INTRO)
 	verify(g.saves.read_slot(0, g.new_game_state).player_name == "Orla")
 	verify(g.saves.read_slot(0, g.new_game_state).stage == g.Stage.WALK_TO_PIER)
 	g.cafe_open = true

@@ -49,7 +49,7 @@ var swing_time := 0.0
 
 const SaveSlots = preload("res://save_slots.gd")
 
-const DEFAULT_NAME := "Glenn"
+const DEFAULT_NAME := "Glen"
 const CHARACTER_FIELDS := ["Name", "Character", "Hair", "Top", "Trousers", "Footwear", "Start game"]
 const CHARACTER_OPTIONS := [
 	["Girl", "Boy"],

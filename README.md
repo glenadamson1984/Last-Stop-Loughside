@@ -20,7 +20,7 @@ After reading Grandad's note, meet Erin by the Market Square fountain on Autumn 
 
 ## First crossing
 
-Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glenn.
+Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glen.
 
 The opening memory takes place in 1974. The present day is spring 1992. Press E or A to advance and X or Y to skip.
 
