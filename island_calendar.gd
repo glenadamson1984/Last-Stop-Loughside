@@ -92,6 +92,10 @@ static func handle(g) -> void:
 		book.row=g._day()%112
 
 
+static func mail(g, day: int) -> String:
+	return g.post.calendar(g._day()-g._day()%112+day,g._day())
+
+
 static func visit(g) -> int:
 	if not g.cafe_open or g.legacy.pending():
 		return -1
@@ -99,9 +103,14 @@ static func visit(g) -> int:
 	var person: int = g.book.PEOPLE.find(birthday(day))
 	var site: String = g.book.VISITS[person] if person>=0 else "Market Square"
 	if person<0 and day not in g.festival.DATES:
-		if day%7!=g.sunday.SUNDAY or g.sunday.deliveries==0:
+		if day%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
+			site="Maeve's café"
+		elif mail(g,day)=="Mailbag aboard":
+			site="Niall's shop"
+		elif mail(g,day)=="Friday post":
+			site="Red postbox"
+		else:
 			return -1
-		site="Maeve's café"
 	var sites: Array = g._destinations()
 	for i in sites.size():
 		if sites[i][0]==site:
@@ -150,6 +159,14 @@ static func draw(g) -> void:
 			o.draw_set_transform(Vector2.ZERO)
 		if day%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
 			g.Kit.icon(o,12,Rect2(p+Vector2(4,38),Vector2(18,21)))
+		var post := mail(g,day)
+		if post!="":
+			var corner := p+Vector2(54,47)
+			o.draw_rect(Rect2(corner-Vector2.ONE,Vector2(19,14)),g.INK)
+			o.draw_rect(Rect2(corner,Vector2(17,12)),b.MINT if post=="Post delivered" else g.IVORY)
+			for side in [0,16]:
+				o.draw_line(corner+Vector2(side,1),corner+Vector2(8,7),Color("#ad5443"),2)
+			o.draw_rect(Rect2(corner+Vector2(7,6),Vector2(4,4)),Color("#ad5443"))
 		if g.VillageLife.wet_day(day):
 			for x in 3:
 				var at := p+Vector2(53+x*5,12)
@@ -179,6 +196,16 @@ static func draw(g) -> void:
 	elif focus%7==0:
 		heading="Friday on the lough"
 		detail="Look out for weekly orders and the post run as you restore the route."
+	var postage := mail(g,focus)
+	if postage!="" and name=="" and festival<0 and not (focus%7==g.sunday.SUNDAY and g.sunday.deliveries>0):
+		heading=postage
+		detail="Collect at the red postbox on Willow Bank and take the bag to Niall. You can deliver it another day."
+		if postage=="Mailbag aboard":
+			detail="Take the mailbag to Niall's shop on Home Island. It stays aboard overnight."
+		elif postage=="Post delivered":
+			detail="Niall has the letters. The next bag goes out on Friday."
+	elif postage!="" and festival<0:
+		g._label(Vector2(641,402),postage,15,g.GOLD)
 	g.PauseBoard.fit(g,Vector2(641,174),heading,260,20,accent)
 	g._paragraph(Vector2(641,208),detail,254,17)
 	if name!="":

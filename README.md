@@ -95,7 +95,7 @@ Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and ex
 
 ## The Friday Post
 
-After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Bank. Trace the missing letters through Niall's shop and Maeve's café, then return to the shelter bell. This restores the weekly mail service. On subsequent Fridays, collect the post from the red box and take it to Niall for eight coins. You can finish a collection on a later day.
+After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Bank. Trace the missing letters through Niall's shop and Maeve's café, then return to the shelter bell. This restores the weekly mail service. On subsequent Fridays, collect the post from the red box and take it to Niall for eight coins. You can finish a collection on a later day. Look for envelopes on the Calendar and use M / View to locate the box or Niall’s shop on a clear date. Niall shares a different tale each week.
 
 Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accept bread along their walking routes and at their usual drop-offs. Finn at Eastshore Motors is a different character from Finn McCool.
 

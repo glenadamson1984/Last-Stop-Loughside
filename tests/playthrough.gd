@@ -1510,16 +1510,27 @@ func friday_post() -> void:
 	g.player = g.Chapter.BELL
 	g._interact()
 	finish_scene("post_run")
+	g.book.row=7
+	verify(g.Calendar.mail(g,7)=="Friday post")
+	verify(g._destinations()[g.Calendar.visit(g)][0]=="Red postbox")
+	var first_receipt=g.post.receipt(8)
 	verify(g.coins == starting_coins + 8 and not g.post.available(0))
 	g.minutes = 7 * 1440 + 500
 	g.player = g.Chapter.POSTBOX
 	g._interact()
 	reload_game()
 	verify(g.post.collected and g._objective_berth() == g.WEST_BERTH)
+	g.book.row=7
+	verify(g.Calendar.mail(g,7)=="Mailbag aboard")
+	verify(g._destinations()[g.Calendar.visit(g)][0]=="Niall's shop")
+	g.minutes+=1440
+	verify(g.Calendar.mail(g,8)=="Mailbag aboard")
 	g.player = g.SHOP_DOOR
 	g._interact()
 	verify(g.coins == starting_coins + 16 and not g.post.available(7))
 	verify(g.post.hand_in() == 0 and g.post.available(14))
+	verify(g.Calendar.mail(g,7)=="Post delivered" and g.Calendar.mail(g,8)=="")
+	verify(first_receipt!=g.post.receipt(8))
 	print("PASS moving customers, postal route and weekly pay")
 
 

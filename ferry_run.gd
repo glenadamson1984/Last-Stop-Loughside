@@ -1596,7 +1596,7 @@ func _chapter_interact(action: String) -> void:
 			elif post.collected:
 				var paid := post.hand_in() + (2 if book.close_to("Rosie") else 0)
 				coins += paid
-				_talk("NIALL","That's the lot delivered. %d coins for your trouble, skipper." % paid)
+				_talk("NIALL",post.receipt(paid))
 		"Tell Rosie the news":
 			sound.play("bell")
 			_start_scene("post_run")

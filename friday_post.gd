@@ -6,6 +6,32 @@ const GOALS := ["Check the Willow Bank postbox","Take the mailbag to Niall","Giv
 const COLLECT := "Collect the Friday post"
 const HAND_IN := "Give Niall the Friday post"
 const FEE := 8
+const POSTBAG := [
+	"Rosie's sent back my crossword. She's put 'harbour' in seven across and drawn a wee ferry in the margin.",
+	"A postcard for the surgery cat. No stamp, just a paw print. I'll put it on Dr Dev's account.",
+	"Here's one for the lighthouse keeper, care of the red phone. If you hear it ringing, will you answer it?",
+	"There's a letter here addressed to the tallest man in the Mournes. I'll need a longer ladder.",
+	"Erin's sent me a drawing of your boat. That's twice the council's counted me as a passenger and I've never left the shop.",
+	"Another envelope full of seeds for Aoife. The postman's satchel was in bloom by the time it got here.",
+	"A parcel for Bríd. It rattled the whole way over. She'll know which van it belongs to.",
+	"Your grandad used to bring the post in a bread tin. For years I thought the smell of a warm loaf meant the electric bill was in."
+]
+
+
+func receipt(paid: int) -> String:
+	return "%d coins for the run. "%paid+POSTBAG[posmod(floori(last_week/7.0),POSTBAG.size())]
+
+
+func calendar(day: int, today: int) -> String:
+	if step!=Step.REGULAR:
+		return ""
+	if day==today and collected:
+		return "Mailbag aboard"
+	if day%7!=0 or day<today and day!=last_week:
+		return ""
+	if day==last_week:
+		return "Mailbag aboard" if collected else "Post delivered"
+	return "Friday post"
 
 var step := Step.BOX
 var collected := false
