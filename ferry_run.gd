@@ -2066,7 +2066,11 @@ func _draw_tree(point: Vector2) -> void:
 	var rowan := Woodland.ROWANS.find(point)
 	var size := 46 + posmod(int(point.x), 24)
 	var tint := Color.WHITE
-	if woods.felled.has(point):
+	var scale_factor := woods.growth(point,minutes)
+	if scale_factor>0.0 and scale_factor<1.0:
+		draw_set_transform(point,0,Vector2.ONE*scale_factor)
+		point = Vector2.ZERO
+	elif scale_factor==0.0:
 		_sprite_pixels(self,point-Vector2(9,5),[
 			"....##########....",
 			"...#yyyyyyyyyy#...",
@@ -2095,7 +2099,7 @@ func _draw_tree(point: Vector2) -> void:
 	else:
 		var base := point + Vector2(0, 11)
 		draw_texture_rect_region(HARBOUR, Rect2(base - Vector2(size * 0.5, size), Vector2(size, size)), TREE_ART, tint)
-	if tint.a < 1 or woods.fall_time > 0:
+	if scale_factor<1.0 or tint.a < 1 or woods.fall_time > 0:
 		draw_set_transform(Vector2.ZERO)
 
 

@@ -864,14 +864,23 @@ func fieldwork() -> void:
 	verify(not g._can_walk(tree) and g.berries == 0 and g.wood == 0)
 	g._apply_game_state(g.saves.read_slot(0, g.new_game_state))
 	verify(g.wood == 1 and g._can_walk(tree) and g.equipped == 1 and g.berries == 19)
-	g.minutes += 4400
+	var cut_time = g.minutes
+	var height = 0.0
+	verify(g.woods.growth(tree,g.minutes)==height)
+	for days in [2,7,14,21]:
+		g.minutes=cut_time+days*1440
+		g.woods.tick(1,g.minutes,g.START,g.van)
+		reload_game()
+		verify(g.woods.growth(tree,g.minutes)>height and g._can_walk(tree))
+		height=g.woods.growth(tree,g.minutes)
+	g.minutes = cut_time+28*1440
 	g.woods.tick(1, g.minutes, tree, g.van)
 	verify(g._can_walk(tree))
 	g.woods.tick(1, g.minutes, g.START, tree)
 	verify(g._can_walk(tree))
 	g.woods.tick(1, g.minutes, g.START, g.van)
 	verify(not g._can_walk(tree))
-	print("PASS trees and saves")
+	print("PASS tree collision, four sapling stages, full season and saves")
 	g.player = Vector2(303, 285)
 	g.equipped = 2
 	g._interact()

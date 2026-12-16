@@ -4,7 +4,7 @@ const SWINGS := 5
 var hits := {}
 const CELL := 48
 const REACH := 26.0
-const REGROW_MINUTES := 3 * 1440
+const REGROW_MINUTES := 28 * 1440
 const WILLOWS := [Vector2(683,1056),Vector2(1046,1127),Vector2(696,905)]
 const ROWANS := [Vector2(-123,-839),Vector2(-289,-772)]
 const HOME := [Vector2(50,169),Vector2(90,151),Vector2(121,154),Vector2(44,370),Vector2(206,434)]
@@ -64,6 +64,22 @@ func swing(tree: Vector2, minutes: float) -> bool:
 	falling = tree
 	fall_time = 0.38
 	return true
+
+
+# Deadlines stay absolute so old saves keep the regrowth date they already earned.
+func growth(point: Vector2, minutes: float) -> float:
+	if not felled.has(point):
+		return 1.0
+	var age := 28.0-(float(felled[point])-minutes)/1440.0
+	if age<2:
+		return 0.0
+	if age<7:
+		return 0.23
+	if age<14:
+		return 0.42
+	if age<21:
+		return 0.6
+	return 0.8
 
 
 func tick(delta: float, minutes: float, player: Vector2, van: Vector2) -> void:
