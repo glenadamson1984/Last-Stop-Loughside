@@ -7,6 +7,7 @@ enum Screen { TITLE, SLOTS, PLAY, PAUSE, CHARACTER }
 const Lost = preload("res://lost_island.gd")
 var lost := Lost.new()
 var season_prompt := false
+var sleep_prompt := false
 const Post = preload("res://friday_post.gd")
 var post := Post.new()
 const VillageLife = preload("res://village_life.gd")
@@ -758,6 +759,7 @@ func _apply_game_state(state: Dictionary) -> void:
 	reel_hits = clampi(reel_hits,0,2) if cast_time>=bite_at else 0
 	memory.elapsed = 0.0
 	memory.shot = 0.0
+	sleep_prompt = false
 	wake_fade = 0.0
 	# Old saves have no fatigue flag. A player awake at night still needs sleep.
 	var clock_minutes := fposmod(minutes, 1440.0)
@@ -1220,7 +1222,8 @@ func _inside_interaction() -> void:
 		"Give Maeve the blue letter":
 			_start_scene("blue_letter")
 		SLEEP_ACTION:
-			_sleep()
+			if wake_fade<=0:
+				sleep_prompt=true
 		"Bring Maeve the flue":
 			_start_scene("return")
 		"Go outside":
@@ -2067,6 +2070,9 @@ func _draw_contents() -> void:
 		return
 	if room == Room.OUTSIDE and screen == Screen.PLAY:
 		_atmosphere()
+	if sleep_prompt:
+		_draw_sleep_prompt()
+		return
 	if season_prompt:
 		_draw_season_prompt()
 		return
@@ -3759,6 +3765,7 @@ func _round_log() -> void:
 
 
 func _sleep() -> void:
+	sleep_prompt=false
 	var morning := _day() * 1440.0 + WAKE_TIME
 	if morning <= minutes:
 		morning += 1440.0
@@ -4023,6 +4030,14 @@ func _rowan_catch() -> bool:
 
 
 func _season_input() -> bool:
+	if sleep_prompt:
+		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
+			sleep_prompt=false
+		elif Input.is_action_just_pressed("interact"):
+			sleep_prompt=false
+			_sleep()
+		_redraw()
+		return true
 	if season_prompt:
 		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
 			season_prompt = false
@@ -4036,6 +4051,40 @@ func _season_input() -> bool:
 		_redraw()
 		return true
 	return false
+
+
+func _sleep_note(day: int) -> String:
+	var event := festival.today(self)
+	if day>_day() and event>=0:
+		if festival.step<5:
+			return "Last chance today   •   "+festival.TITLES[event]
+		if not festival.played:
+			return "Last chance today   •   "+festival.BELLS
+	var next_event := festival.DATES.find(day%112)
+	if next_event>=0 and cafe_open and not legacy.pending():
+		return festival.TITLES[next_event]+"   •   Eastshore Market Square"
+	var friend := Calendar.birthday(day)
+	if friend!="":
+		return friend+"'s birthday   •   Say hello for an extra heart"
+	if works.pending>=0:
+		return "Kelly's crew will finish work on "+works.PROJECTS[works.pending]+"."
+	if _cold() and burn_time<=0:
+		return "Light the stove before sleeping to recover health."
+	return "Your wheat will keep growing while you sleep." if Crop.SPROUTING in fields.crops or Crop.RIPENING in fields.crops else "Rest up for the morning crossing."
+
+
+func _draw_sleep_prompt() -> void:
+	var day := _day()+(1 if fposmod(minutes,1440)>=WAKE_TIME else 0)
+	var season := floori((day%112)/28.0)
+	var weather := "Showers 09:00–15:00" if VillageLife.wet_day(day) else ("Cold all day" if season==3 else "Dry")
+	overlay.draw_rect(Rect2(0,0,960,540),Color("#08182680"))
+	overlay.draw_rect(Rect2(110,135,740,270),INK)
+	overlay.draw_rect(Rect2(110,135,740,270),GOLD,false,2)
+	_label(Vector2(148,185),"Sleep until 07:00?",27,GOLD)
+	_label(Vector2(148,229),"%s   •   %s   Day %d   Year %d"%[RoundBook.DAYS[day%7],SEASONS[season],day%112+1,1+floori(day/112.0)],21,IVORY)
+	_label(Vector2(148,263),"Forecast   /   "+weather,18,IVORY)
+	_paragraph(Vector2(148,310),_sleep_note(day),660,19)
+	_label(Vector2(148,369),"E / A   Sleep        Esc / B   Stay up",18,GOLD)
 
 
 func _draw_season_prompt() -> void:

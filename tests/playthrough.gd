@@ -1094,6 +1094,7 @@ func festivals() -> void:
 		g._rest_until(f.DATES[kind]*1440.0+510)
 		g.player=f.SQUARE
 		verify(f.today(g)==kind and g._can_walk(g.player))
+		verify(f.TITLES[kind] in g._sleep_note(g._day()+1))
 		verify(not g.Civic.in_class(g.minutes+90))
 		verify(g.book.quests(g)[1][0]==f.TITLES[kind])
 		g._interact()
@@ -1128,6 +1129,7 @@ func festivals() -> void:
 		verify(g.coins==before+12*(kind+1)+5*kind)
 		verify(f.voices==0 and not f.played)
 		verify(g.book.quests(g)[2]==f.choir_entry(g))
+		verify(f.BELLS in g._sleep_note(g._day()+1))
 		g.tracked=f.BELLS
 		verify(g.book.current(g)==f.BELLS and g._chapter_goal(true)==f.SQUARE+f.CHOIR[0])
 		for index in [2,0,2,4,3,1]:
@@ -1142,6 +1144,7 @@ func festivals() -> void:
 		g._interact()
 		finish_scene(f.ENCORE[kind])
 		verify(f.played and f.prompt(g)=="" and g.tracked=="" and g.book.quests(g)[2][2])
+		verify("Last chance" not in g._sleep_note(g._day()+1))
 	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
 	g._rest_until((112+82)*1440.0+500)
@@ -1286,6 +1289,8 @@ func bedtime() -> void:
 	walk(Vector2(70, 170))
 	verify(g._room_action() == g.SLEEP_ACTION)
 	g._interact()
+	verify(g.sleep_prompt)
+	g._sleep()
 	verify(not g.tired and g.minutes == 1440 + 420)
 	reload_game()
 	verify(not g.tired)
@@ -1293,6 +1298,8 @@ func bedtime() -> void:
 	g._physics_process(0.1)
 	verify(g.tired)
 	g._interact()
+	verify(g.sleep_prompt)
+	g._sleep()
 	verify(not g.tired and g.minutes == 2 * 1440 + 420)
 	print("PASS bedtime, morning and overnight saves")
 
@@ -2086,6 +2093,8 @@ func round_trip() -> void:
 	g._enter(g.Room.HOME)
 	g.inside = Vector2(70, 170)
 	g._interact()
+	verify(g.sleep_prompt)
+	g._sleep()
 	verify(g._day() == 1 and g.orders.remaining(g._day()) == 4)
 	print("PASS round, picnic, save, bike and sleep")
 
