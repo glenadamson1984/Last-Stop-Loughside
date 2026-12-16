@@ -1387,6 +1387,11 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed==fog.SCENE:
 		fog.finish(self)
 		return
+	if completed=="may_letter":
+		if letters.step==3:
+			letters.step=4
+			_show_notice("Take the drawing to Aoife in Eastshore")
+		return
 	if completed in penny.SCENES:
 		penny.complete(self,completed)
 		return
@@ -3333,6 +3338,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="fog":
 		fog.film(self,beat,progress)
+		return
+	if cue=="may":
+		letters.film(self,beat,progress)
 		return
 	if cue=="penny":
 		penny.film(self,beat,progress)

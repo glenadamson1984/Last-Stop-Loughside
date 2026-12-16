@@ -61,19 +61,24 @@ func prompt(g) -> String:
 		var i := garden(g)
 		if i<0:
 			return ""
-		return "Take Aoife's wheat seed" if taken[i]!=floori(g._day()/7.0) else "Read the garden sign"
+		return "Take Aoife's wheat seed" if taken[i]!=floori(g._day()/7.0) else ("Read May’s letter again" if i==1 else "Read the garden sign")
 	if g.player.distance_to(goal(g))>=23:
 		return ""
 	return ["Ask about the blue envelope","Open the biscuit tin","Show Ciaran the label","Unfold the pressed flower","Give Aoife the reply"][step]
 
 
 func meet(g) -> void:
+	if step==3:
+		g._start_scene("may_letter")
+		return
 	if step==5:
 		var i := garden(g)
 		var week := floori(g._day()/7.0)
 		if i<0:
 			return
-		if taken[i]==week:
+		if taken[i]==week and i==1:
+			g.chapter.start("may_letter")
+		elif taken[i]==week:
 			g._talk("THE SEED POST","One packet per garden. Fresh on Fridays. If a sparrow tells you otherwise, he's had his.")
 		elif g._space():
 			taken[i]=week
@@ -87,7 +92,7 @@ func meet(g) -> void:
 		"Mam used to post me pansy seeds in blue envelopes. I found one she never sent. It says 'Start at the tin by West Pier.' Will you look?",
 		"A blue ribbon round a rusty tin. Inside, a label in pencil. 'To May, from your wee Aoife.' There's a postmark over a child's drawing of a flower.",
 		"That's my first stamp! May had me post every drawing back to her wee girl. Only your man here forgot the last one. Try under the willow opposite the postbox.",
-		"A pressed pansy, wrapped in a drawing. On the back, 'You were right, pet. The purple ones DO have wee faces. I grew a whole crowd to wave you home. Mam.'",
+		"", # The drawing plays as a scene.
 		"I was away at college. Every time I came off the boat she stood there waving like mad. We'll grow a crowd at both stops. I'll leave wheat seed there on Fridays."
 	][step]
 	if step==0:
@@ -139,3 +144,73 @@ func draw(g) -> void:
 						g.draw_rect(Rect2(f+d-Vector2.ONE,Vector2(2,2)),petal.lightened(0.35 if d.y<0 else 0.1))
 					g.draw_rect(Rect2(f,Vector2(1,1)),Color("#ffdd5d"))
 		g.draw_set_transform(Vector2.ZERO)
+
+
+# Aoife's drawing uses a coarse crayon grid on ruled paper.
+func pansy(o, at: Vector2, hat: bool, shade: Color, phase: float) -> void:
+	o.draw_set_transform(at)
+	var ink := Color("#56396b")
+	var leaf := Color("#43875c")
+	o.draw_rect(Rect2(-3,6,6,41),leaf)
+	for side in [-1,1]:
+		var wave := roundf(6*sin(phase+side))
+		o.draw_line(Vector2(0,40),Vector2(side*22,29+wave),leaf,5)
+		o.draw_rect(Rect2(18*side-6,23+wave,12,8),leaf)
+	for offset in [Vector2(-10,-8),Vector2(10,-8),Vector2(-14,6),Vector2(14,6),Vector2(0,13)]:
+		o.draw_rect(Rect2(offset-Vector2(12,10),Vector2(24,20)),ink)
+		o.draw_rect(Rect2(offset-Vector2(9,8),Vector2(18,16)),shade)
+		o.draw_rect(Rect2(offset-Vector2(7,6),Vector2(5,3)),shade.lightened(0.35))
+	o.draw_rect(Rect2(-12,-7,24,21),Color("#ffe79a"))
+	for eye in [-6,6]:
+		o.draw_rect(Rect2(eye-2,-3,4,5),ink)
+	o.draw_rect(Rect2(-4,8,8,2),ink)
+	for cheek in [-6,4]:
+		o.draw_rect(Rect2(cheek,5,2,3),ink)
+	if hat:
+		o.draw_rect(Rect2(-31,-16,62,7),Color("#ce7a32"))
+		o.draw_rect(Rect2(-17,-31,34,19),Color("#e9ab30"))
+		o.draw_rect(Rect2(-31,-19,62,6),Color("#ffdb50"))
+		o.draw_rect(Rect2(-16,-23,32,4),Color("#c3574a"))
+	o.draw_set_transform(Vector2.ZERO)
+
+
+func film(g, beat: Array, pan: float) -> void:
+	var o=g.overlay
+	var n: int = g.chapter.beat
+	var t: float = g.time
+	o.draw_rect(Rect2(0,0,960,540),Color("#233646"))
+	o.draw_rect(Rect2(84,23,804,335),Color("#162833"))
+	o.draw_rect(Rect2(76,15,804,335),Color("#ffedbc"))
+	for row in 13:
+		o.draw_rect(Rect2(76,37+row*24,804,2),Color("#68989d42"))
+	o.draw_rect(Rect2(116,15,2,335),Color("#b75b5155"))
+	for i in 6:
+		o.draw_circle(Vector2(94,47+i*54),6,Color("#283649"))
+	o.draw_circle(Vector2(779,93),39,Color("#ffca4b"))
+	for ray in 12:
+		var v := Vector2.RIGHT.rotated(ray*PI/6)
+		o.draw_line(Vector2(779,93)+v*45,Vector2(779,93)+v*55,Color("#efab46"),4)
+	for i in 5:
+		var x := 173+i*89
+		var y := 77+(i*37)%57
+		for side in [-1,1]:
+			o.draw_line(Vector2(x,y),Vector2(x+side*14,y-6-sin(t*4+i)*4),Color("#626281"),4)
+	for i in 6:
+		for j in 12:
+			var x := 131+j*60+roundf(9*sin(t+i))
+			var y := 244+i*15
+			o.draw_line(Vector2(x,y),Vector2(x+48,y+4),Color("#4193a6"),5)
+	var boat := Vector2(247+roundf(81*(mini(n,2)+(pan if n<2 else 0.0))),211+roundf(4*sin(t*3)))
+	o.draw_rect(Rect2(boat+Vector2(-98,-80),Vector2(16,87)),Color("#74436c"))
+	o.draw_rect(Rect2(boat+Vector2(-104,-81),Vector2(28,11)),Color("#c35343"))
+	for i in 3:
+		pansy(o,boat+Vector2(-51+i*56,-42),false,Color("#aa79c9"),t*4+i)
+	for i in 6:
+		o.draw_rect(Rect2(boat+Vector2(-125+i*6,i*7),Vector2(250-i*12,7)),Color("#b64f42" if i!=1 else "#fff6cf"))
+	for i in 4:
+		o.draw_circle(boat+Vector2(-74+49*i,23),7,Color("#643c54"))
+	o.draw_rect(Rect2(583,233,285,23),Color("#599952"))
+	for i in 5:
+		var at := Vector2(612+i*55,187+(i%2)*6)
+		pansy(o,at,i==3 and n>=2,Color("#8663bc") if i%2 else Color("#bc82c4"),t*4+i)
+	g._draw_story(beat[0],beat[1])

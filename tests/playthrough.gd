@@ -570,8 +570,14 @@ func seed_letters() -> void:
 		if n>0:
 			verify(g._chapter_goal(true)==g.player and g._objective_berth()==story.berth(g))
 		g._interact()
+		if n==3:
+			g._interact()
+			reload_game()
+			verify(g.chapter.beat==1 and story.step==3)
+			finish_scene("may_letter")
 		verify(story.step==n+1)
-		g._interact()
+		if n!=3:
+			g._interact()
 		reload_game()
 	verify(g.tracked=="" and story.entry()[2])
 	g.player=story.HOME
@@ -585,7 +591,9 @@ func seed_letters() -> void:
 		reload_game()
 		g._interact()
 		g._interact()
-	verify(g.seeds==2)
+	verify(g.chapter.scene=="may_letter")
+	g._advance_scene(true)
+	verify(g.seeds==2 and story.step==5)
 	g.minutes+=7*1440
 	g._interact()
 	verify(g.seeds==3)

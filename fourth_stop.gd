@@ -71,6 +71,12 @@ const SCENES := {
 		["GRANNY'S HANDWRITING","I sewed a yellow stripe through it, {name}. There are seven red boats on this lough and I've waved at every blessed one of them.","fog"],
 		["THE FOG LINE","As the flag goes up, three lights appear in the cottage window across the water. One. Two. Three.","fog"]
 	],
+	"may_letter":[
+		["WILLOW BANK","A pansy falls from the folded paper. Behind it, in purple crayon, a ferry full of little faces.","may"],
+		["AOIFE’S DRAWING  /  AGE SIX","Dear Mam, I put the pansies on the boat. They want to see where you work. Please mind nobody picks them.","may"],
+		["MAY  /  MANY YEARS LATER","You were right, pet. The purple ones DO have wee faces. I grew a whole crowd to wave you home.","may"],
+		["MAY","Look for me at the back. I'm the one with the big yellow hat. All my love, Mam.","may"]
+	],
 	"penny_burn":[
 		["MILL BURN","The little hull turns in the current. Under the paint, two letters appear. They're your grandad's initials.","penny"],
 		["OWEN","I made him one when I was six. He kept her on the dashboard for forty years. Said he'd need a spare if the big one sank.","penny"]

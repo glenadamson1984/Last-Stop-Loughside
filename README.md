@@ -6,7 +6,7 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 ## The Other Side
 
-At two hearts with Aoife, ask her about a blue envelope on Market Street. Follow The Letter That Grew through West Pier and Willow Bank with Ciaran. Both gardens offer one packet of wheat seed each Friday, available all week.
+At two hearts with Aoife, ask her about a blue envelope on Market Street. Follow The Letter That Grew through West Pier and Willow Bank with Ciaran. Both gardens offer one packet of wheat seed each Friday, available all week. After collecting the Willow Bank packet, interact again to revisit May's illustrated letter.
 
 Get to know Leah on Eastshore over three different days. Once her third heart fills, ask her about the cassette. Bert and Owen remember how it was made. You can play the recording again at your cottage after completing the story.
 
