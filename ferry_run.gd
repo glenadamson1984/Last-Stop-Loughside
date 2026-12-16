@@ -29,6 +29,9 @@ var woods := Woodland.new()
 var equipped := int(Kit.Tool.NONE)
 var bag_open := false
 var cupboard := preload("res://cupboard.gd").new()
+var kitchen := preload("res://kitchen.gd").new()
+var storage_seen := false
+var jam := 0
 var fish := 0
 var catches := preload("res://catch_book.gd").new()
 var cast_time := -1.0
@@ -584,6 +587,7 @@ func _physics_process(delta: float) -> void:
 		minutes += delta * 2.0
 		_expire_pub_order()
 		bakery.tick(self)
+		kitchen.tick(self)
 		wake_fade = maxf(0.0, wake_fade - delta)
 		burn_time = maxf(0.0, burn_time - delta)
 		_warmth(delta)
@@ -611,9 +615,9 @@ func _physics_process(delta: float) -> void:
 				spare_item = wrapi(spare_item+1,0,SPARES.size())
 				notice_time = 0
 		if Input.is_action_just_pressed("move_up"):
-			shop_selection = wrapi(shop_selection - 1, 0, 10)
+			shop_selection = wrapi(shop_selection - 1, 0, 11)
 		if Input.is_action_just_pressed("move_down"):
-			shop_selection = wrapi(shop_selection + 1, 0, 10)
+			shop_selection = wrapi(shop_selection + 1, 0, 11)
 	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
 	_advance_fishing(delta, direction)
 	if stage == Stage.SAILING:
@@ -685,7 +689,7 @@ func _game_state() -> Dictionary:
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
-		"catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
+		"kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
 		"cupboard":cupboard.stock.duplicate(), "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
@@ -702,6 +706,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="kitchen":
+			kitchen.restore(state[key])
 		elif key=="catches":
 			catches.restore(state[key])
 		elif key=="tape_step":
@@ -1088,6 +1094,8 @@ func _home_action() -> String:
 	if stage != Stage.WALK_TO_PIER and stage != Stage.READY_TO_BOARD and stage != Stage.EXPLORE:
 		return ""
 	if player.distance_to(OVEN) <= 19.0:
+		if kitchen.batch>0:
+			return kitchen.oven_hint(self)
 		var count := mini(mini(flour_bags,yeast),bakery.capacity())
 		return ("Bake one loaf" if count==1 else "Bake %d loaves" % count) if count>0 else "Oven recipe: 1 flour + 1 yeast"
 	if player.distance_to(QUERN) <= 19.0:
@@ -1147,6 +1155,10 @@ func _room_action() -> String:
 			return "Read Grandad's note"
 		if inside.x < 96 and inside.y >= 138:
 			return SLEEP_ACTION
+		if inside.distance_to(kitchen.BIN)<24:
+			return "Open storage bin"
+		if inside.distance_to(kitchen.POT)<21:
+			return kitchen.jam_hint(self)
 		if inside.distance_to(cupboard.DOOR)<29:
 			return cupboard.OPEN
 		if inside.distance_to(Vector2(200, 128)) < 27:
@@ -1154,26 +1166,25 @@ func _room_action() -> String:
 				return cupboard.FEED
 			return "Feed the burner"
 		if inside.distance_to(Vector2(450, 134)) < 26:
-			return cupboard.oven_action(self)
+			return kitchen.oven_hint(self) if kitchen.batch>0 else cupboard.oven_action(self)
 	return ""
 
 
 func _bread_source() -> Vector2:
-	return COTTAGE_DOOR if cupboard.batch(self)>0 or cupboard.stock.get("loaves",0)>0 else SHOP_DOOR
+	return COTTAGE_DOOR if kitchen.batch>0 or cupboard.batch(self)>0 or cupboard.stock.get("loaves",0)>0 else SHOP_DOOR
 
 
 func _bake() -> void:
-	var count := mini(mini(flour_bags,yeast),bakery.capacity())
-	if count>0:
-		flour_bags -= count
-		yeast -= count
-		loaves += count
-		_show_notice("Baked one loaf" if count==1 else "Baked %d loaves" % count)
-	else:
-		_show_notice("Bring 1 flour and 1 yeast")
+	kitchen.oven(self)
 
 
 func _inside_interaction() -> void:
+	if room==Room.HOME and inside.distance_to(kitchen.POT)<21:
+		kitchen.preserve(self)
+		return
+	if room==Room.HOME and inside.distance_to(Vector2(450,134))<26:
+		_bake()
+		return
 	if room==Room.SCHOOL and _room_action()!="Go outside":
 		var child := Civic.near_child(self)
 		if child>=0 and petition.unsigned(child):
@@ -1227,7 +1238,7 @@ func _inside_interaction() -> void:
 				_talk("MAEVE", "There's a loaf in the window and smoke coming out the right end of the chimney. Happy days, %s." % player_name)
 			else:
 				_talk("MAEVE", "How's the form, %s? The kettle's on." % player_name)
-		cupboard.OPEN:
+		cupboard.OPEN, "Open storage bin":
 			cupboard.open(self)
 		"Feed the burner", cupboard.FEED:
 			if wood>0 or cupboard.stock.get("wood",0)>0:
@@ -1239,10 +1250,6 @@ func _inside_interaction() -> void:
 				_show_notice("The fire is going nicely")
 			else:
 				_show_notice("Bring split wood")
-		"Bake bread":
-			_bake()
-		"Bake with cupboard supplies":
-			cupboard.bake(self)
 
 
 func _has_berries(index: int) -> bool:
@@ -1857,6 +1864,8 @@ func _trade() -> void:
 				bike_owned = true
 				_show_notice("Bike bought   •   R / RB to ride")
 		9:
+			_sell("jam","blackberry jam",kitchen.JAM_PRICE)
+		10:
 			notice_time = 0.0
 			stage = return_stage
 
@@ -1945,6 +1954,8 @@ func _draw_interior() -> void:
 		draw_rect(Rect2(190,24,8,11),Color("#257869"))
 		draw_circle(Vector2(194,37),6,GOLD)
 		draw_circle(Vector2(194,37),3,IVORY)
+	if room==Room.HOME:
+		kitchen.draw(self)
 	if room==Room.HOME and tape.step>=4:
 		tape.desk(self)
 	if room==Room.HOME and legacy.step==legacy.Step.NOTE:
@@ -2430,19 +2441,20 @@ func _draw_shop_menu() -> void:
 		"Sell wood  ·  +1 coin  (%d)" % wood,
 		"Sell  ‹ %s ›  ·  +1 coin  (%d)" % [SPARE_NAMES[spare_item], get(SPARES[spare_item])],
 		"Basket bike   •   Owned" if bike_owned else "Buy basket bike   ·   24 coins",
+		"Sell blackberry jam  ·  +%d coins  (%d)" % [kitchen.JAM_PRICE,jam],
 		"Leave shop"
 	]
 	for i in items.size():
-		var y := 176 + i * 25
+		var y := 176 + i * 22
 		if i == shop_selection:
-			overlay.draw_rect(Rect2(278, y - 18, 404, 25), Color("#3d5757"))
+			overlay.draw_rect(Rect2(278, y - 18, 404, 22), Color("#3d5757"))
 		overlay.draw_string(font, Vector2(288, y), items[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, IVORY)
 	var guide := "Up / Down to choose   •   Interact to confirm"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
 	if notice_time > 0.0:
 		guide = notice
-	overlay.draw_string(font, Vector2(284, 429), guide, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	PauseBoard.fit(self,Vector2(284,429),guide,398,16,GOLD)
 
 
 func _draw_ferry() -> void:
@@ -2973,7 +2985,7 @@ func _draw_hud() -> void:
 	if screen == Screen.PLAY and not _dialogue_open():
 		Kit.toolbar(overlay, equipped, _used(), controller)
 		if notice_time > 0.0:
-			_label(Vector2(28,524), notice, 16, GOLD)
+			PauseBoard.fit(self,Vector2(28,524),notice,500,16,GOLD)
 	var home_action := _home_action()
 	var local := _local_action()
 	if not local.is_empty():
@@ -2999,6 +3011,12 @@ func _draw_hud() -> void:
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
 		if room==Room.HOME:
 			detail="Cupboard    %d / %d    •    Above the rug" % [cupboard.used(),cupboard.capacity(self)]
+			if not storage_seen:
+				detail="Store supplies in the cupboard above the rug"
+			elif kitchen.batch>0 or kitchen.jam_at>=0:
+				detail=kitchen.oven_hint(self)
+				if kitchen.jam_at>=0:
+					detail+=("    •    " if detail!="" else "")+kitchen.jam_hint(self)
 			if tired:
 				detail="Walk left to the bed to sleep"
 		if room == Room.CAFE and not cafe_open:
@@ -3250,11 +3268,11 @@ func _draw_story(title: String, line: String) -> void:
 	overlay.draw_set_transform(Vector2.ZERO)
 
 func _items() -> Array:
-	return [flour_bags, yeast, seeds, wheat, loaves, wood, fish]
+	return [flour_bags, yeast, seeds, wheat, loaves, wood, fish, jam]
 
 
 func _used() -> int:
-	return flour_bags + yeast + seeds + wheat + loaves + wood + fish
+	return flour_bags + yeast + seeds + wheat + loaves + wood + fish + jam
 
 
 func _space(count := 1) -> bool:
@@ -3387,7 +3405,7 @@ func _pick() -> void:
 	pick_at = bushes[i]
 	pick_time = 0.5
 	berries = mini(Kit.BARROW_LIMIT,berries+(2 if book.close_to("Etta") else 1))
-	_show_notice("Berries in barrow   %d / 20" % berries)
+	_show_notice("Berries %d/20   •   3 for jam by the oven or sell at Niall’s" % berries)
 
 
 func _chop() -> void:

@@ -35,6 +35,7 @@ func test() -> void:
 	morning_ferry()
 	festivals()
 	catch_book()
+	preserves()
 	leahs_tape()
 	side_stories()
 	bakery_progression()
@@ -523,6 +524,9 @@ func bakery_progression() -> void:
 		g.yeast = 5
 		g.loaves = 0
 		g._bake()
+		verify(g.loaves==0 and g.kitchen.batch==level)
+		g.minutes=g.kitchen.bread_at
+		g._bake()
 		verify(g.loaves == level and g.yeast == 5-level and g.flour_bags == 6-level)
 		while b.staff < b.LIMIT[level-1]:
 			b.row = 1
@@ -824,6 +828,72 @@ func leahs_tape() -> void:
 	g._advance_scene(true)
 	verify(g.coins==before+5 and t.step==5)
 	print("PASS three-day Leah friendship, Bert and Owen clues, cassette save and replay")
+
+
+func preserves() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g._enter(g.Room.HOME)
+	var c=g.cupboard
+	var k=g.kitchen
+	g.berries=6
+	g.inside=k.BIN
+	verify(not g.storage_seen and g._room_action()=="Open storage bin")
+	g._interact()
+	verify(c.opened and g.storage_seen and c.GOODS[c.row]=="berries")
+	c.transfer(g,true)
+	verify(c.stock.berries==6 and g.berries==0)
+	c.opened=false
+	reload_game()
+	g.inside=c.DOOR
+	g._interact()
+	verify(g.storage_seen and c.opened and c.taking)
+	g.berries=19
+	c.transfer(g,true)
+	verify(g.berries==20 and c.stock.berries==5)
+	g.berries=1
+	c.opened=false
+	g.inside=k.POT
+	g._interact()
+	var end=k.jam_at
+	g._interact()
+	verify(g.jam==0 and k.jam_at==end and g.berries==0 and c.stock.berries==3)
+	g.flour_bags=1
+	g.yeast=1
+	g.inside=Vector2(450,132)
+	g._interact()
+	g._interact()
+	verify(k.batch==1 and g.loaves==0 and k.bread_at<end)
+	reload_game()
+	g._sleep()
+	g.inside=k.POT
+	g.fish=20
+	g._interact()
+	verify(g.jam==0 and k.jam_at==end)
+	g.fish=0
+	g._interact()
+	verify(g.jam==1 and g._used()==1 and k.jam_at<0)
+	g.inside=Vector2(450,132)
+	g._interact()
+	verify(g.loaves==1 and k.batch==0)
+	g.inside=c.DOOR
+	g._interact()
+	c.row=c.GOODS.find("jam")
+	c.transfer(g,true)
+	verify(g.jam==0 and c.stock.jam==1)
+	c.taking=true
+	c.transfer(g,true)
+	c.opened=false
+	var coins=g.coins
+	g.shop_selection=9
+	g._trade()
+	verify(g.coins==coins+k.JAM_PRICE and g.jam==0)
+	g._apply_game_state(g.new_game_state)
+	verify(c.used()==0 and k.batch==0 and k.jam_at<0 and not g.storage_seen)
+	print("PASS berry storage, barrow limits, timed cooking, sleeping, jam storage and sale")
 
 
 func catch_book() -> void:
@@ -1198,12 +1268,29 @@ func cottage_cupboard() -> void:
 	g.fish=17
 	g.yeast=1
 	await pad(JOY_BUTTON_A)
+	verify(g.loaves==0 and g.kitchen.batch==3)
+	reload_game()
+	g.minutes=g.kitchen.bread_at
+	await pad(JOY_BUTTON_A)
 	verify(g.loaves==3 and g._used()==20 and g.yeast==0)
 	verify(c.stock.flour_bags==2 and c.stock.yeast==3)
 	reload_game()
 	verify(c.stock.yeast==3 and g.loaves==3)
 	g._apply_game_state(g.new_game_state)
 	verify(c.used()==0 and c.capacity(g)==20)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g._enter(g.Room.HOME)
+	g.inside=c.DOOR
+	g.berries=4
+	await pad(JOY_BUTTON_A)
+	verify(c.opened and c.GOODS[c.row]=="berries")
+	await pad(JOY_BUTTON_X)
+	verify(g.berries==0 and c.stock.berries==4)
+	await key(KEY_LEFT)
+	await key(KEY_E)
+	verify(g.berries==1 and c.stock.berries==3)
+	await key(KEY_ESCAPE)
 	print("PASS cupboard controller and keyboard, limits, stored fuel, saves and new games")
 
 
@@ -1734,6 +1821,9 @@ func story() -> void:
 	g._interact()
 	walk(Vector2(450, 120))
 	g._interact()
+	verify(g.kitchen.batch==1 and g.loaves==0)
+	g.minutes=g.kitchen.bread_at
+	g._interact()
 	verify(g.loaves == 1)
 	walk(g.EXIT)
 	g._interact()
@@ -1837,7 +1927,7 @@ func round_trip() -> void:
 	g._interact()
 	g._interact()
 	verify(g.bike_owned and g.coins == 25)
-	g.shop_selection = 9
+	g.shop_selection = 10
 	g._interact()
 	g._toggle_bike()
 	verify(g.riding)

@@ -6,7 +6,7 @@ const BARROW_LIMIT := 20
 const TOOLS := ["Watering can", "Axe", "Fishing rod", "Wheelbarrow"]
 const KEYS := ["↑", "↓", "←", "→"]
 const ACTIONS := ["tool_can", "tool_axe", "tool_rod", "tool_barrow"]
-const ITEMS := ["Flour", "Yeast", "Seed", "Wheat", "Loaf", "Wood", "Trout"]
+const ITEMS := ["Flour", "Yeast", "Seed", "Wheat", "Loaf", "Wood", "Trout", "Jam"]
 const SHEET := preload("res://art/kit.png")
 const ICONS := [
 	Rect2(10,15,365,350), Rect2(370,12,355,350), Rect2(721,12,344,350), Rect2(1069,15,365,350),
@@ -21,6 +21,11 @@ const TILE := Color("#28424a")
 
 
 static func icon(target: Node2D, index: int, box: Rect2) -> void:
+	if index==12:
+		var unit := box.size/16.0
+		for stripe in [[3,3,10,12,"30283d"],[4,4,8,10,"9e2956"],[5,4,1,9,"e77690"],[4,7,8,5,"ffedc5"],[7,8,3,3,"85234e"],[2,1,12,3,"472135"],[3,1,10,2,"e9a249"],[3,2,10,1,"feda73"]]:
+			target.draw_rect(Rect2(box.position+Vector2(stripe[0],stripe[1])*unit,Vector2(stripe[2],stripe[3])*unit),Color(stripe[4]))
+		return
 	target.draw_texture_rect_region(SHEET, box, ICONS[index])
 
 
@@ -50,7 +55,7 @@ static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int
 	for i in amounts.size():
 		used += amounts[i]
 		for n in mini(amounts[i], CAPACITY - contents.size()):
-			contents.append(4 + i)
+			contents.append(12 if i==7 else 4+i)
 	if not pocket:
 		label(target, 100, 91, "Backpack", 30)
 		label(target, 382, 90, "%d / %d" % [used,CAPACITY], 21, GOLD)
@@ -76,7 +81,7 @@ static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int
 			label(target, 767, y + 31, "IN USE", 14, MINT)
 	icon(target, 11, Rect2(500,325,66,66))
 	label(target, 576, 351, "Blackberries     %d / %d" % [berries, BARROW_LIMIT], 18)
-	label(target, 576, 376, "Stored in the wheelbarrow", 15, MINT)
+	label(target, 576, 376, "3 for jam at home • Sell at Niall’s", 15, MINT)
 	var counts := PackedStringArray()
 	for i in ITEMS.size():
 		counts.append(ITEMS[i] + " " + str(amounts[i]))

@@ -154,7 +154,18 @@ func run() -> void:
 	await tap()
 	await travel(Vector2(450,132))
 	await tap()
-	check(g.loaves==1 and g.legacy.step==g.legacy.Step.HOME,"Read note and bake")
+	check(g.loaves==0 and g.kitchen.batch==1,"Start baking")
+	await travel(g.kitchen.BIN)
+	await tap()
+	check(g.cupboard.opened,"Find cottage storage while bread bakes")
+	await tap(KEY_B)
+	await travel(Vector2(450,132))
+	for i in 800:
+		if g.minutes>=g.kitchen.bread_at:
+			break
+		await frame()
+	await tap()
+	check(g.loaves==1 and g.legacy.step==g.legacy.Step.HOME,"Collect first loaf")
 	await travel(Vector2(240,174))
 	await tap()
 	await travel(Vector2(-510,284))

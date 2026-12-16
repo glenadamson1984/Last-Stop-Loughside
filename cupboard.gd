@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Kit := preload("res://field_kit.gd")
-const GOODS := ["flour_bags","yeast","seeds","wheat","loaves","wood","fish"]
+const GOODS := ["flour_bags","yeast","seeds","wheat","loaves","wood","fish","jam","berries"]
 const DOOR := Vector2(283,107)
 const OPEN := "Open cottage cupboard"
 const FEED := "Burn a log from the cupboard"
@@ -44,27 +44,11 @@ func oven_action(g) -> String:
 	return "Bake bread"
 
 
-func bake(g) -> void:
-	var count := batch(g)
-	# Ingredients in the bag are used first, making space for the baked loaves.
-	var room: int = Kit.CAPACITY-g._used()+g.flour_bags+g.yeast
-	count=mini(room,count)
-	if count<=0:
-		g._show_notice("Make space in the backpack first.")
-		return
-	for key in ["flour_bags","yeast"]:
-		var bag: int = g.get(key)
-		var carried := mini(count,bag)
-		g.set(key,bag-carried)
-		stock[key]=stock.get(key,0)-(count-carried)
-	g.loaves+=count
-	g._show_notice("Baked one loaf" if count==1 else "Baked %d loaves" % count)
-
-
 func open(g) -> void:
+	g.storage_seen=true
 	opened=true
 	message=""
-	taking=g._used()==0 and used()>0
+	taking=g._used()==0 and g.berries==0 and used()>0
 	row=0
 	for i in GOODS.size():
 		if (stock.get(GOODS[i],0) if taking else g.get(GOODS[i]))>0:
@@ -77,12 +61,13 @@ func transfer(g, stack: bool) -> void:
 	var bag: int = g.get(key)
 	var shelf: int = stock.get(key,0)
 	var source := shelf if taking else bag
-	var space: int = Kit.CAPACITY-g._used() if taking else capacity(g)-used()
+	var free: int = Kit.BARROW_LIMIT-g.berries if key=="berries" else Kit.CAPACITY-g._used()
+	var space: int = free if taking else capacity(g)-used()
 	if source<=0:
-		message="None in the cupboard." if taking else "None in your backpack."
+		message="None in the cupboard." if taking else ("Barrow empty." if key=="berries" else "None in your backpack.")
 		return
 	if space<=0:
-		message="Your backpack is full." if taking else "The cupboard is full."
+		message=("Barrow full." if key=="berries" else "Your backpack is full.") if taking else "The cupboard is full."
 		return
 	var count := mini(space,source) if stack else 1
 	var change := count if taking else -count
@@ -115,19 +100,19 @@ func draw(g) -> void:
 	o.draw_rect(Rect2(86,24,788,492),Kit.INK)
 	o.draw_rect(Rect2(86,24,788,492),Kit.GOLD,false,2)
 	g._label(Vector2(118,67),"Cottage cupboard",26,Kit.GOLD)
-	g._label(Vector2(474,65),"Each cottage repair adds 20 spaces.",17,Kit.MINT)
+	g._label(Vector2(474,65),"Berries go to and from the barrow.",17,Kit.MINT)
 	g._label(Vector2(123,111),"SUPPLIES",16,Kit.MINT)
 	g._label(Vector2(319,111),"BAG    %d / %d" % [g._used(),Kit.CAPACITY],16,Kit.MINT)
 	g._label(Vector2(638,111),"CUPBOARD    %d / %d" % [used(),capacity(g)],16,Kit.MINT)
 	for i in GOODS.size():
-		var y := 146+i*39
+		var y := 139+i*31
 		var key: String = GOODS[i]
 		var selected := i==row
 		if selected or i%2==0:
-			o.draw_rect(Rect2(114,y-26,732,38),Color("#3b6162") if selected else Kit.TILE)
-		Kit.icon(o,4+i,Rect2(120,y-25,35,35))
-		g._label(Vector2(169,y),Kit.ITEMS[i],18,Kit.GOLD if selected else Kit.LIGHT)
-		g._label(Vector2(363,y),str(g.get(key)),18)
+			o.draw_rect(Rect2(114,y-21,732,30),Color("#3b6162") if selected else Kit.TILE)
+		Kit.icon(o,11 if key=="berries" else (12 if key=="jam" else 4+i),Rect2(120,y-20,28,28))
+		g._label(Vector2(169,y),"Berries" if key=="berries" else Kit.ITEMS[i],17,Kit.GOLD if selected else Kit.LIGHT)
+		g._label(Vector2(363,y),str(g.get(key))+(" in barrow" if key=="berries" else ""),16)
 		g._label(Vector2(712,y),str(stock.get(key,0)),18)
 		if selected:
 			g._label(Vector2(482,y),"←   TAKE" if taking else "STORE   →",17,Kit.GOLD)
