@@ -1,0 +1,183 @@
+extends SceneTree
+
+# Input-only smoke test. Use --headless --fixed-fps 60 --script res://tests/first_day.gd.
+# A separate directory is assigned before the scene enters the tree.
+var g
+var failed := false
+var frames := 0
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func check(ok: bool, label: String) -> void:
+	if ok:
+		print("PASS ",label," at ",frames," ticks")
+	elif not failed:
+		failed=true
+		push_error("BLOCKED "+label+" screen="+str(g.screen)+" stage="+str(g.stage)+" position="+str(g.player)+" ferry="+str(g.ferry)+" interior="+str(g.inside)+" dialogue="+g.conversation)
+		quit(1)
+
+
+func frame() -> void:
+	await physics_frame
+	frames+=1
+
+
+func tap(key := KEY_E) -> void:
+	var event := InputEventKey.new()
+	event.keycode=key
+	event.physical_keycode=key
+	event.pressed=true
+	Input.parse_input_event(event)
+	await frame()
+	await frame()
+	event=event.duplicate()
+	event.pressed=false
+	Input.parse_input_event(event)
+	await frame()
+
+
+func steer(direction: Vector2) -> void:
+	for key in ["walk_left","walk_right","walk_up","walk_down"]:
+		Input.action_release(key)
+	if direction.x:
+		Input.action_press("walk_left" if direction.x<0 else "walk_right",absf(direction.x))
+	if direction.y:
+		Input.action_press("walk_up" if direction.y<0 else "walk_down",absf(direction.y))
+
+
+func travel(target: Vector2, sailing := false) -> void:
+	for tick in 780:
+		var at: Vector2 = g.ferry if sailing else (g.player if g.room==g.Room.OUTSIDE else g.inside)
+		if at.distance_to(target)<(37 if sailing else 2.5):
+			steer(Vector2.ZERO)
+			if sailing:
+				Input.action_press("brake")
+				for n in 34:
+					await frame()
+				Input.action_release("brake")
+			return
+		steer(at.direction_to(target))
+		await frame()
+	steer(Vector2.ZERO)
+	check(false,"Travel to "+str(target))
+
+
+func shot(label: String) -> void:
+	if DisplayServer.get_name()=="headless" or not OS.has_environment("LOUGHSIDE_TEST_SAVE_PATH"):
+		return
+	RenderingServer.render_loop_enabled=true
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var path=OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH").path_join(label+".png")
+	check(root.get_texture().get_image().save_png(path)==OK,"Screenshot "+label)
+	RenderingServer.render_loop_enabled=false
+
+
+func run() -> void:
+	g=load("res://ferry_run.tscn").instantiate()
+	var base := OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
+	if base.is_empty():
+		base="user://playtest"
+	g.saves.directory=base.path_join("journey_"+str(Time.get_ticks_usec()))
+	root.add_child(g)
+	RenderingServer.render_loop_enabled=false
+	await frame()
+	await tap()
+	await tap()
+	await tap(KEY_UP)
+	await tap()
+	check(g.stage==g.Stage.INTRO and g.screen==g.Screen.PLAY,"New save")
+	for n in g.INTRO_LINES.size()+g.memory.LINE_COUNT:
+		await tap()
+	check(g.stage==g.Stage.WALK_TO_PIER,"Opening conversation")
+	await shot("arrival")
+	await travel(Vector2(120,284))
+	await travel(Vector2(281,281))
+	await tap()
+	check(g.stage==g.Stage.READY_TO_BOARD,"Collect the flour")
+	await travel(Vector2(316,289))
+	await tap()
+	check(g.stage==g.Stage.SAILING,"Board ferry")
+	await travel(Vector2(1304,264),true)
+	await shot("landing")
+	await tap()
+	check(g.stage==g.Stage.WALK_TO_CAFE,"Land on Eastshore")
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1500,266))
+	await tap()
+	await travel(Vector2(240,124))
+	await tap()
+	for n in g.CAFE_LINES.size():
+		await tap()
+	check(g.cafe_open and g.legacy.step==g.legacy.Step.LETTER,"Maeve gives the letter")
+	await shot("letter")
+	await tap(KEY_B)
+	await tap()
+	await shot("key")
+	await tap()
+	check(g.legacy.step==g.legacy.Step.KEY and not g.bag_open,"Get the key")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1322,221))
+	await tap()
+	await travel(Vector2(324,327),true)
+	await tap()
+	check(g.stage==g.Stage.EXPLORE and g.docked_berth==g.WEST_BERTH,"Return to West Pier")
+	await travel(Vector2(190,284))
+	await travel(Vector2(190,208))
+	await tap()
+	for n in g.SHOP_LINES.size():
+		await tap()
+	await tap()
+	await tap(KEY_DOWN)
+	await tap()
+	await tap(KEY_B)
+	check(g.coins==4 and g.flour_bags==1 and g.yeast==1,"Buy flour and yeast")
+	await travel(Vector2(190,284))
+	await travel(Vector2(-510,284))
+	await travel(Vector2(-510,252))
+	await tap()
+	check(g.room==g.Room.HOME,"Unlock the cottage")
+	await travel(Vector2(356,114))
+	await tap()
+	await shot("grandad")
+	await tap()
+	await travel(Vector2(450,132))
+	await tap()
+	check(g.loaves==1 and g.legacy.step==g.legacy.Step.HOME,"Read note and bake")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(190,284))
+	await travel(Vector2(190,208))
+	await tap()
+	for n in 3:
+		await tap(KEY_DOWN)
+	await tap()
+	await shot("sale")
+	await tap(KEY_B)
+	check(g.coins==11 and g.loaves==0,"First sale with three coins profit")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_DOWN)
+	await tap(KEY_DOWN)
+	await tap()
+	check(g.screen==g.Screen.SLOTS,"Save and return to slots")
+	await shot("slots")
+	await tap(KEY_DELETE)
+	await shot("confirm")
+	await tap(KEY_ESCAPE)
+	await tap()
+	check(g.screen==g.Screen.PLAY and g.coins==11 and g.active_slot==0,"Cancel delete and resume")
+	RenderingServer.render_loop_enabled=true
+	g.set_physics_process(false)
+	g.sound.stop_all()
+	await create_timer(0.35).timeout
+	g.queue_free()
+	await create_timer(0.25).timeout
+	quit(1 if failed else 0)

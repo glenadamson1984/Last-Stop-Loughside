@@ -1010,6 +1010,49 @@ func full_backpack() -> void:
 	print("PASS full backpack, controller and mouse key, letter and reread")
 
 
+func delete_saves() -> void:
+	var state=g.new_game_state.duplicate(true)
+	state.player_name="Test save"
+	verify(g.saves.write_slot(2,state)==OK)
+	g._refresh_slots()
+	g.menu_row=2
+	await key(KEY_DELETE)
+	verify(g.deletion.slot==2 and not g.deletion.confirm)
+	await key(KEY_E)
+	verify(g.deletion.slot==-1 and g.saves.has_slot(2))
+	await pad(JOY_BUTTON_X)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_B)
+	verify(g.screen==g.Screen.SLOTS and g.saves.has_slot(2))
+	await key(KEY_DELETE)
+	state.coins=777
+	verify(g.saves.write_slot(2,state)==OK)
+	await key(KEY_RIGHT)
+	await key(KEY_E)
+	verify(g.saves.read_slot(2,g.new_game_state).coins==777)
+	await pad(JOY_BUTTON_X)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_A)
+	verify(not g.saves.has_slot(2) and g.slot_labels[2]=="New game")
+	await key(KEY_DELETE)
+	verify(g.deletion.slot==-1)
+	verify(g.saves.write_slot(2,state)==OK)
+	g._refresh_slots()
+	var click:=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.pressed=true
+	click.position=g.deletion.button(2).get_center()
+	g._input(click)
+	verify(g.deletion.slot==2)
+	click.position=g.deletion.REMOVE.get_center()
+	g._input(click)
+	verify(not g.saves.has_slot(2) and g.saves.read_slot(0,g.new_game_state).player_name=="Orla")
+	verify(g.saves.delete_slot(-1,"x")==ERR_INVALID_PARAMETER)
+	verify(g.saves.delete_slot(4,"x")==ERR_INVALID_PARAMETER)
+	g.menu_row=0
+	print("PASS save deletion, cancel, changed file, empty slot, mouse and controller")
+
+
 func menus() -> void:
 	verify(g.screen == g.Screen.TITLE)
 	await key(KEY_E)
@@ -1079,6 +1122,7 @@ func menus() -> void:
 	await key(KEY_UP)
 	await key(KEY_E)
 	verify(g.screen == g.Screen.SLOTS)
+	await delete_saves()
 	await key(KEY_DOWN)
 	await key(KEY_E)
 	await key(KEY_UP)

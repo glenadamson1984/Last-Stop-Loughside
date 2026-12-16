@@ -147,6 +147,7 @@ const SHOP_LINES := [
 var saves := SaveSlots.new()
 var screen := Screen.TITLE
 var menu_row := 0
+var deletion := preload("res://slot_delete.gd").new()
 var active_slot := -1
 var menu_message := ""
 var slot_labels: Array[String] = []
@@ -321,6 +322,7 @@ func _ready() -> void:
 	_register_axis("walk_up", JOY_AXIS_LEFT_Y, -1.0)
 	_register_axis("walk_down", JOY_AXIS_LEFT_Y, 1.0)
 	_register_action("skip_scene", [KEY_X], [JOY_BUTTON_Y])
+	_register_action("delete_save", [KEY_DELETE], [JOY_BUTTON_X])
 	_register_action("journal", [KEY_J], [JOY_BUTTON_X])
 	_register_action("chart", [KEY_M], [JOY_BUTTON_BACK])
 	_register_action("move_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
@@ -383,6 +385,10 @@ func _pause_tab(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if screen==Screen.SLOTS and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		deletion.click(self,event.position)
+		_redraw()
+		return
 	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in PauseBoard.TABS.size():
 			if PauseBoard.tab_rect(i).has_point(event.position) and i!=PauseBoard.active(self):
@@ -505,6 +511,9 @@ func _physics_process(delta: float) -> void:
 			screen = Screen.SLOTS
 			menu_row = 0
 			menu_message = ""
+		_redraw()
+		return
+	if screen==Screen.SLOTS and deletion.handle(self):
 		_redraw()
 		return
 	if screen == Screen.SLOTS and (Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag")):
@@ -1850,7 +1859,7 @@ func _draw_interior() -> void:
 	draw_texture_rect_region(INTERIORS, Rect2(0, 0, 480, 188), Rect2(0, source_y, 1254, 627))
 	if room == Room.CAFE:
 		_draw_resident(1)
-		draw_texture_rect_region(INTERIORS, Rect2(130, 69, 42, 32), Rect2(340, 857, 110, 107))
+		draw_texture_rect_region(INTERIORS, Rect2(130, 68, 145, 33), Rect2(340, 854, 379, 110))
 	elif burn_time <= 0:
 		draw_rect(Rect2(180, 59, 29, 15), Color("#251c20e5"))
 	if room==Room.HOME and bell_case==5:
@@ -2953,9 +2962,8 @@ func _draw_game_menu() -> void:
 		var y := 184+i*56
 		overlay.draw_rect(Rect2(152,y-30,656,46),PauseBoard.SELECTED if i==menu_row else PauseBoard.PANEL)
 		_label(Vector2(166,y),"Slot %d" % (i+1),18,GOLD)
-		PauseBoard.fit(self,Vector2(238,y),slot_labels[i],553,18,IVORY)
-	var guide := "D-pad   Choose    •    A   Open    •    B   Back" if input_hint.begins_with("Stick") else "Arrows   Choose    •    E   Open    •    Esc   Back"
-	_label(Vector2(156,428),menu_message if menu_message else guide,17,GOLD)
+		PauseBoard.fit(self,Vector2(238,y),slot_labels[i],447,18,IVORY)
+	deletion.draw(self)
 
 
 func _draw_character_setup() -> void:

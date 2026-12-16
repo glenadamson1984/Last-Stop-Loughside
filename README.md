@@ -93,6 +93,8 @@ Clues stay available after their season starts. When waiting for a clue, press *
 
 Use **Save game** or **Save & return to slots** on the pause menu. Progress after creating a slot is saved manually. Each slot stores the current story beat, tools, stock, vehicles, orders, health, regrowth and location. Existing inventories above the new limits are preserved. Spend or sell excess items to make room.
 
+On the save slots screen, select an occupied slot and press **Delete** on a keyboard or **X** on a controller, or click its Delete button. The prompt starts on **Keep save**. Choose **Delete save** and confirm with E or A to permanently clear just that slot. Esc or B cancels.
+
 The pause menu has separate music and effects controls shared between slots. The original daytime theme *Two for Tea* fades into *The Last Light* at dusk. Waves change with shoreline distance and ferry speed. The soundtrack and effects are included as WAVs. To regenerate them from the original score and synthesis code, run `node tools/soundscape.cjs` from the project folder. This is optional.
 
 ## Steam Deck test build

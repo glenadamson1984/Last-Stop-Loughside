@@ -48,5 +48,19 @@ func write_slot(slot: int, state: Dictionary) -> Error:
 	return DirAccess.rename_absolute(pending, path)
 
 
+func fingerprint(slot: int) -> String:
+	if slot<0 or slot>=SLOT_COUNT or not has_slot(slot):
+		return ""
+	return FileAccess.get_sha256(_slot_path(slot))
+
+
+func delete_slot(slot: int, expected: String) -> Error:
+	if slot<0 or slot>=SLOT_COUNT or expected.is_empty():
+		return ERR_INVALID_PARAMETER
+	if fingerprint(slot)!=expected:
+		return ERR_BUSY
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(_slot_path(slot)))
+
+
 func _slot_path(slot: int) -> String:
 	return directory.path_join("slot_%d.cfg" % (slot + 1))
