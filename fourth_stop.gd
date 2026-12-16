@@ -207,7 +207,7 @@ const SCENES := {
 		["THE FERRY LOG", "Below the three names you pencil in a fourth. Finn McCool. One loaf, cut thick.", "tea"]
 	],
 	"storm": [
-		["EASTSHORE  /  THAT EVENING", "A warm loaf under your arm. The first few drops of rain. Then the ferry bell rings all by itself.", "westward"],
+		["EASTSHORE  /  THE CAFÉ", "A drop of rain lands on your nose. Maeve reaches for the washing. Then the ferry bell rings all by itself.", "westward"],
 		["MAEVE", "That's no way to tie a boat, %s. Where's the other end of your rope?", "rope"],
 		["THE LOUGH", "The rope goes tight. A hand the size of a hay shed comes up out of the water.", "hand"],
 		["FINN McCOOL", "Easy there, wee boat. I've got ye.", "catch"],
