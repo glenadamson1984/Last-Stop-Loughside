@@ -28,18 +28,20 @@ const ROSE := Color("#ff807a")
 const PAPER := Color("#203d45")
 var hearts := {}
 var last := {}
+var wishes := {}
 var page := ""
 var row := 0
 var prior := []
 
 
 func save() -> Dictionary:
-	return {"hearts":hearts.duplicate(),"last":last.duplicate()}
+	return {"hearts":hearts.duplicate(),"last":last.duplicate(),"wishes":wishes.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
 	hearts = state.get("hearts",{}).duplicate()
 	last = state.get("last",{}).duplicate()
+	wishes = state.get("wishes",{}).duplicate()
 	page = ""
 	prior.clear()
 	row = 0
@@ -85,6 +87,7 @@ func card(g) -> void:
 		g._label(Vector2(314,293),Town.Walk.schedule(row,g.minutes),17,MINT)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
 	g._paragraph(Vector2(314,378),PERKS[row] if row<10 else "A one-off gift of five coins for the ferry fund.",556,18)
+	g._label(Vector2(314,433),g.Calendar.birthday_label(g,person),16,MINT)
 	g._label(Vector2(44,507),"Up / Down   Change neighbour     •     "+visit_hint(g),16,MINT)
 
 
@@ -226,7 +229,9 @@ func current(g) -> String:
 func open_page(g, title: String) -> void:
 	page = title
 	row = 0
-	if page == "Map":
+	if page=="Calendar":
+		row=g._day()%112
+	elif page == "Map":
 		g.preview_quest = false
 		g.chart.offset=Vector2.ZERO
 		g.chart_row = g.pin
@@ -280,13 +285,17 @@ func handle(g) -> void:
 		g._chart_input()
 	elif Input.is_action_just_pressed("chart"):
 		var site := visit_index(g) if page in ["Friends","Postcards"] else -1
+		if page=="Calendar":
+			site=g.Calendar.visit(g)
 		if site>=0:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			open_page(g,"Map")
 			g.chart_row = site
 			g.zoom_level = 2
-		elif page not in ["Friends","Postcards"]:
+		elif page not in ["Friends","Postcards","Calendar"]:
 			open_page(g,"Map")
+	elif page=="Calendar":
+		g.Calendar.handle(g)
 	elif page in ["Friends","Postcards"]:
 		if Input.is_action_just_pressed("move_up"):
 			row = wrapi(row-1,0,PEOPLE.size())
@@ -313,13 +322,16 @@ func handle(g) -> void:
 
 
 func draw(g) -> void:
+	if page=="Calendar":
+		g.Calendar.draw(g)
+		return
 	if page == "Map":
 		g._draw_chart()
 		return
 	var o = g.overlay
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
 	g._label(Vector2(44,62),page.to_upper(),14,g.GOLD)
-	g._label(Vector2(749,62),"DAY %d     •     YEAR %d" % [g._day()+1,1+floori(g._day()/112.0)],15,MINT)
+	g._label(Vector2(749,62),"DAY %d     •     YEAR %d" % [g._day()%112+1,1+floori(g._day()/112.0)],15,MINT)
 	o.draw_line(Vector2(44,68),Vector2(916,68),Color("#43616a"),2)
 	if page == "Postcards":
 		card(g)

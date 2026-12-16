@@ -47,11 +47,13 @@ Press a direction to equip a tool, then interact to use it. Press the same direc
 
 ## Pause and explore
 
-Press **Esc / Start** to pause. Click the Game, Map, Quests, Friends or Bakery tab, or switch with **Q / R** or **LB / RB**. Press **B** on a controller to go back. Choose an active quest with **E / A** to preview its destination and confirm again to resume. On the chart, select landmarks with up and down, then zoom with left and right, minus / equals or the mouse wheel. There are four zoom levels. Press **F / Y** to switch between your location and the selected goal without changing the route. Edge arrows point towards off-screen markers. Pan the zoomed map with the right stick, a mouse drag or Shift plus arrows. Backing out of a quest preview restores the old destination. M / View opens the map outdoors. J / X opens the ferry log.
+Press **Esc / Start** to pause. Click the Game, Map, Quests, Friends, Bakery or Calendar tab, or switch with **Q / R** or **LB / RB**. Press **B** on a controller to go back. Choose an active quest with **E / A** to preview its destination and confirm again to resume. On the chart, select landmarks with up and down, then zoom with left and right, minus / equals or the mouse wheel. There are four zoom levels. Press **F / Y** to switch between your location and the selected goal without changing the route. Edge arrows point towards off-screen markers. Pan the zoomed map with the right stick, a mouse drag or Shift plus arrows. Backing out of a quest preview restores the old destination. M / View opens the map outdoors. J / X opens the ferry log.
 
 The controller name keyboard supports accented vowels. Use the D-pad and A to type, Y to change case, X to delete and RB to finish. B cancels.
 
-The Friends tab has 25 neighbours. Use Up and Down to scroll the list. The fifteen new residents each give five coins towards the ferry on your fifth day of conversation.
+The Friends tab has 25 neighbours. Use Up and Down to scroll the list. The fifteen new residents each give five coins towards the ferry when you reach five hearts.
+
+The **Calendar** shows all 112 days, birthdays, wet mornings and festivals. Use the arrow keys or D-pad to move a day sideways or a week vertically, **E / A** to jump to today, or click the arrows beside the season. **M / View** previews the selected birthday or festival on the map once Grandad's note is read. Visit a neighbour on their birthday and press **C / Y** to give birthday wishes for an extra heart once a year. Finn McCool keeps his birthday a secret.
 
 Follow the road west from Niall's shop to your cottage. The northern trail leads into Hazel Wood and the western loop passes more berry bushes. In Eastshore, turn south at the main crossroads to reach Market Square. Visit The Copper Hare, Eastshore Vets and Harbour Surgery. Approach the counter or visitors and press **E / A**. Dr Dev can restore your health.
 

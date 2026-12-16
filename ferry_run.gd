@@ -227,6 +227,7 @@ var driving := false
 var van := Vector2(2170, -43)
 var mileage := 0.0
 var coast_trip = preload("res://north_coast.gd").new()
+const Calendar = preload("res://island_calendar.gd")
 const PauseBoard = preload("res://pause_board.gd")
 var name_pad = preload("res://name_pad.gd").new()
 var memory = preload("res://crossing.gd").new()
@@ -397,6 +398,9 @@ func _input(event: InputEvent) -> void:
 			if PauseBoard.tab_rect(i).has_point(event.position) and i!=PauseBoard.active(self):
 				_pause_tab(i)
 				return
+		if book.page=="Calendar":
+			Calendar.click(self,event.position)
+			return
 	if bag_open and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
 		legacy.clicked = true
 	if event is InputEventMouseMotion and (map_open or book.page=="Map") and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -3004,8 +3008,10 @@ func _draw_hud() -> void:
 		_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
 		overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
 		overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
-	if _chat_target()>=0:
-		detail += "    Y  Chat" if controller else "    C  Chat"
+	var neighbour := _chat_target()
+	if neighbour>=0:
+		var greeting := "Birthday wishes" if Calendar.due(self,_resident_name(neighbour)) else "Chat"
+		detail += ("    Y  " if controller else "    C  ")+greeting
 	PauseBoard.fit(self,Vector2(28,495 if notice_time>0 else 510),detail,500,19,IVORY)
 
 
@@ -3465,15 +3471,22 @@ func _chat_target() -> int:
 	return nearest
 
 
+func _resident_name(person: int) -> String:
+	return NEIGHBOURS[person] if person<10 else Town.NAMES[person-10]
+
+
 func _chat(person: int) -> void:
-	if person>=10:
+	var who := _resident_name(person)
+	if Calendar.due(self,who):
+		Calendar.wish(self,who)
+	elif person>=10:
 		Town.speak(self,person-10,true)
 	else:
 		_talk(NEIGHBOURS[person].to_upper(),SMALL_TALK[person][_day()%2])
 
 
 func _resident_pose(pose: Array, person: int) -> void:
-	var who: String = NEIGHBOURS[person] if person<10 else Town.NAMES[person-10]
+	var who := _resident_name(person)
 	if not conversation.is_empty() and speaker.get_slice("  /",0)==who.to_upper():
 		var feet: Vector2 = pose[0]
 		_draw_avatar(feet,feet.direction_to(player if room==Room.OUTSIDE else inside),0,self,person)
@@ -3684,6 +3697,9 @@ func _rest_until(morning: float) -> void:
 	_grow_wheat(skipped)
 	woods.tick(skipped, minutes, player, van)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+	if Calendar.birthday(_day())!="":
+		_show_notice("Today is "+Calendar.birthday(_day())+"'s birthday   •   See Calendar")
+		notice_time=7.0
 	works.morning(self)
 	if festival.today(self)>=0:
 		_show_notice(festival.TITLES[festival.today(self)]+" today at Eastshore Market Square")
@@ -3937,4 +3953,9 @@ func _draw_season_prompt() -> void:
 	overlay.draw_rect(Rect2(110,145,740,240),GOLD,false,2)
 	_label(Vector2(148,198),"Rest until " + SEASONS[Lost.SEASON[lost.step]] + "?",27,GOLD)
 	_paragraph(Vector2(148,245),"Wake at 07:00 on day %d. This advances %d calendar days. Daily orders and Friday collections in between will pass." % [lost.ready_day()+1,lost.ready_day()-_day()],660,19)
+	for i in festival.DATES.size():
+		var until := posmod(festival.DATES[i]-_day(),112)
+		if until<lost.ready_day()-_day() and (until>0 or festival.step<5):
+			_label(Vector2(148,310),"You will miss "+festival.TITLES[i]+" this year.",18,GOLD)
+			break
 	_label(Vector2(148,350),"E / A   Confirm        Esc / B   Cancel",18,GOLD)

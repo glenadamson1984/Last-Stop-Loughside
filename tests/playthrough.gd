@@ -44,6 +44,7 @@ func test() -> void:
 	await school_bell()
 	restoration()
 	friendships()
+	birthdays()
 	climate()
 	bedtime()
 	if failures > 0:
@@ -253,6 +254,15 @@ func casual_chat() -> void:
 	verify(g._room_action()=="Sell two loaves for 16 coins")
 	g.room=g.Room.SCHOOL
 	verify(g._chat_target()==-1)
+	g.room=g.Room.OUTSIDE
+	g.minutes=2*1440+485
+	g.player=g.Town.position(13,g.minutes)
+	await pad(JOY_BUTTON_Y)
+	verify(g.book.hearts["Bert"]==3 and g.book.wishes.get("Bert")==2)
+	await key(KEY_E)
+	await key(KEY_C)
+	verify(g.book.hearts["Bert"]==3)
+	await key(KEY_E)
 	print("PASS moving neighbour, chat pauses time, controller chat without trading")
 
 
@@ -401,6 +411,39 @@ func eastshore() -> void:
 	g._apply_game_state(old)
 	verify(g._can_walk(g.player) and g._can_walk(g.van))
 	print("PASS 25 friends, town venues, GP visit, forest trail and moved buildings")
+
+
+func birthdays() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	var seen := []
+	for day in g.Calendar.DAYS:
+		var who=g.Calendar.birthday(day)
+		verify(who in g.book.PEOPLE and who not in seen and day not in g.festival.DATES)
+		seen.append(who)
+		g.minutes=day*1440+600
+		g.book.row=day
+		verify(g.Calendar.due(g,who))
+		g.Calendar.wish(g,who)
+		verify(g.book.hearts[who]==2 and not g.Calendar.due(g,who))
+		g._interact()
+	verify(seen.size()==24)
+	reload_game()
+	g.minutes=2*1440+485
+	verify(not g.Calendar.due(g,"Bert"))
+	g.minutes+=112*1440
+	g.book.hearts["Bert"]=3
+	var balance=g.coins
+	g._chat(23)
+	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
+	g._interact()
+	g._chat(23)
+	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
+	g._interact()
+	print("PASS birthday dialogue, annual rollover and five-heart bonus")
 
 
 func friendships() -> void:
@@ -1236,6 +1279,14 @@ func menus() -> void:
 	await key(KEY_Q)
 	verify(g.book.page=="")
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	verify(g.book.page=="Calendar" and g.book.row==0)
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	verify(g.book.row==111)
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	verify(g.book.row==6)
+	await pad(JOY_BUTTON_A)
+	verify(g.book.row==0 and g.minutes==start_time)
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(g.book.page == "Bakery")
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(g.book.page == "Friends")
@@ -1357,6 +1408,20 @@ func menus() -> void:
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await pad(JOY_BUTTON_B)
 	verify(not g.bakery.accounts and g.book.page=="Bakery")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(g.book.page=="Calendar")
+	click.position=g.Calendar.cell(2).get_center()
+	g._input(click)
+	verify(g.book.row%28==2)
+	click.position=g.Calendar.arrow(true).get_center()
+	var next_season=wrapi(g.book.row+28,0,112)
+	g._input(click)
+	verify(g.book.row==next_season)
+	g.book.row=82
+	await key(KEY_M)
+	verify(g.book.page=="Map" and g._destinations()[g.chart_row][0]=="Market Square")
+	await key(KEY_ESCAPE)
+	verify(g.book.page=="Calendar" and g.book.row==82)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="")
 	await pad(JOY_BUTTON_B)

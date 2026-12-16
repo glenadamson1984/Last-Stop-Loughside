@@ -4,10 +4,11 @@ const MINT := Color("#a3e2cb")
 const PANEL := Color("#203d45")
 const SELECTED := Color("#386060")
 const ROWS := ["Resume","Save game","Save and return to slots","Music","Water and effects"]
-const TABS := ["Game","Map","Quests","Friends","Bakery"]
+const TABS := ["Game","Map","Quests","Friends","Bakery","Calendar"]
 const CONTROLS := [
 	["Walk, steer or drive","Left stick","WASD"],
 	["Interact or confirm","A","E / Space"],
+	["Chat or birthday wishes","Y","C"],
 	["Backpack or back","B","B / Esc"],
 	["Ferry log","X","J"],
 	["Skip a scene","Y","X"],
@@ -27,7 +28,7 @@ static func fit(g, at: Vector2, value: String, width: int, size: int, colour: Co
 
 
 static func tab_rect(i: int) -> Rect2:
-	return Rect2(80+161*i,4,156,38)
+	return Rect2(80+134*i,4,129,38)
 
 
 static func active(g) -> int:
@@ -45,7 +46,7 @@ static func tabs(g) -> void:
 		g.overlay.draw_rect(box,SELECTED if selected else PANEL)
 		if selected:
 			g.overlay.draw_rect(Rect2(box.position.x,39,box.size.x,3),g.GOLD)
-		g.overlay.draw_string(ThemeDB.fallback_font,box.position+Vector2(0,25),TABS[i],HORIZONTAL_ALIGNMENT_CENTER,156,18,g.GOLD if selected else g.IVORY)
+		g.overlay.draw_string(ThemeDB.fallback_font,box.position+Vector2(0,25),TABS[i],HORIZONTAL_ALIGNMENT_CENTER,box.size.x,18,g.GOLD if selected else g.IVORY)
 
 
 static func draw(g) -> void:
@@ -115,7 +116,7 @@ static func controls(g) -> void:
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
 	g._label(Vector2(47,51),"CONTROLS    /    "+("GAMEPAD" if pad else "KEYBOARD"),22,g.GOLD)
 	for i in CONTROLS.size():
-		var y := 99+i*40
+		var y := 96+i*37
 		if i%2==0:
 			o.draw_rect(Rect2(45,y-24,438,37),PANEL)
 		g._label(Vector2(61,y),CONTROLS[i][0],18)
