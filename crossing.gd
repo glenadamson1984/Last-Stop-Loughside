@@ -16,11 +16,13 @@ func advance(g) -> void:
 		g.sound.play("bell",0.55)
 
 
-func draw(g) -> void:
+func draw(g, returning := false) -> void:
 	var o = g.overlay
-	var t := elapsed
-	var line: int = g.dialogue_line
-	var wide := line==0
+	var t: float = g.chapter.elapsed+3.0 if returning else elapsed
+	var line: int = g.chapter.beat if returning else g.dialogue_line
+	var memory_shot := returning and line==2
+	var skipper := returning and not memory_shot
+	var wide := line==0 or (returning and line==4)
 	# Two camera setups. The water, ferry, birds and distant shore move independently.
 	var width := 444.0 if wide else 729.0
 	var left := roundf(-54+359*(1-exp(-t/4))) if wide else roundf(40+32*sin(t*0.19))
@@ -44,18 +46,25 @@ func draw(g) -> void:
 		var p := boat.position+Vector2(width*0.12-93*age,height*0.28-age*48)
 		o.draw_circle(p,3+age*10,Color(0.39,0.27,0.38,0.42*(1-age)))
 	var deck := roundf(baseline-height*0.245)
-	var grandad := Vector2(roundf(left+width*0.53),deck)
+	var grandad := Vector2(roundf(left+width*(0.43 if returning and wide else 0.53)),deck)
 	var child := Vector2(roundf(left+width*0.67),deck)
 	var size := 3.0 if wide else 5.0
 	o.draw_set_transform(grandad,0,Vector2.ONE*size)
-	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0.0,o,7)
+	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0.0,o,0 if skipper else 7)
 	g._sprite_pixels(o,Vector2(-7,-27),CAP,{"#":Color("#302538"),"B":Color("#566986"),"b":Color("#283a58"),"Y":Color("#edb652")},false)
-	g._sprite_pixels(o,Vector2(-6,-15),BEARD,{"#":Color("#483446"),"S":Color("#e6d9bb")},false)
+	if not skipper:
+		g._sprite_pixels(o,Vector2(-6,-15),BEARD,{"#":Color("#483446"),"S":Color("#e6d9bb")},false)
 	if line==0:
 		o.draw_line(Vector2(0,-8),Vector2(9,-12),Color("#39854c"),3)
 		o.draw_circle(Vector2(10,-12),1.6,Color("#ffcb94"))
-	o.draw_set_transform(child,0,Vector2.ONE*(size-1))
-	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT if line==0 and t<2.1 else Vector2.LEFT,0,o)
+	if returning and wide:
+		for i in 6:
+			var passenger := Vector2(roundf(left+width*(0.52+i*0.069)),deck)
+			o.draw_set_transform(passenger,0,Vector2.ONE*2)
+			g._draw_avatar(Vector2.ZERO,Vector2.LEFT if i<4 else Vector2.RIGHT,0,o,25+i)
+	else:
+		o.draw_set_transform(child,0,Vector2.ONE*(size-1))
+		g._draw_avatar(Vector2.ZERO,Vector2.RIGHT if line==0 and t<2.1 else Vector2.LEFT,0,o,25 if skipper else 0)
 	o.draw_set_transform(Vector2.ZERO)
 	o.draw_texture_rect(BOAT,boat,false)
 	for i in 74:
@@ -67,6 +76,11 @@ func draw(g) -> void:
 		var x := left+width*0.95-fposmod(t*92+i*47,width*0.92)
 		o.draw_rect(Rect2(x,baseline-4+i%7,11+i%20,2),Color("#b2e0d9b8"))
 	o.draw_rect(Rect2(0,0,960,39),Color("#172334e5"))
+	if returning:
+		var beat: Array = g.chapter.current()
+		g._label(Vector2(32,26),"LOUGHSIDE    /    SUMMER 1974" if memory_shot else "LOUGHSIDE    /    THE MORNING CROSSING",16,g.GOLD)
+		g._draw_story(beat[0].replace("{name}",g.player_name.to_upper()),beat[1])
+		return
 	g._label(Vector2(32,26),"LOUGHSIDE    /    SUMMER 1974",16,g.GOLD)
 	var address := "my girl" if g.character_style==0 else "my boy"
 	var lines := ["See the wee light in the kitchen window? Your granny leaves it on till she sees us coming round the point.",

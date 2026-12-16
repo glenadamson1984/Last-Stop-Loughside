@@ -19,6 +19,19 @@ const TITLE := "The Fourth Stop"
 
 # A beat holds the speaker, their line, and an optional camera or artwork cue.
 const SCENES := {
+	"council_notice":[
+		["DISTRICT COUNCIL","Review of the island ferry. No passengers recorded on the morning service. The council proposes to withdraw it.","notice"],
+		["THE SKIPPER","No passengers? Grandad wrote the names on the back of the page. They've only copied the front.","notice"],
+		["ROSIE","Show them who needs her. Get the six weans at Eastshore to write it themselves. And keep three days of school bread receipts.","notice"],
+		["ROSIE","They'll want the hull and engine signed off by Kelly's crew too. Bring it all back here. We'll make sure they read both sides.","notice"]
+	],
+	"council_return":[
+		["DISTRICT COUNCIL","Service renewed. The crossing will remain on the timetable. Please find enclosed one drawing of a ferry, returned as requested.","notice"],
+		["ERIN","Look at the wee light in the kitchen window. Someone's waiting for us.","crossing"],
+		["GRANDAD  /  A MEMORY","Our home will always be on this island. When you grow up, you'll always come back to see us, won't you?","crossing"],
+		["{name}","I did, Grandad. And this time I'm steering.","crossing"],
+		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"]
+	],
 	"pub_reel":[
 		["SEAMUS","Two loaves and a pound of butter. That'll keep the band going till half ten. Sixteen coins for yourself.","reel"],
 		["NIAMH","Your grandad used to whistle this coming in through the fog. Never did hear the last bar. The ferry horn always drowned him out.","reel"],

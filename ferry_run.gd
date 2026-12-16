@@ -68,6 +68,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
+var petition := preload("res://ferry_petition.gd").new()
 var bell_case := 0
 var statement := Bell.new()
 const Repairs = preload("res://repairs.gd")
@@ -652,7 +653,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -666,7 +667,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key=="works":
+		if key=="petition":
+			petition.restore(state[key])
+		elif key=="works":
 			works.restore(state[key])
 		elif key == "northern_shore":
 			coast_trip.restore(state[key])
@@ -1080,6 +1083,8 @@ func _room_action() -> String:
 		return "Go outside"
 	if room==Room.SCHOOL:
 		var child := Civic.near_child(self)
+		if child>=0 and petition.unsigned(child):
+			return "Ask "+Civic.NAMES[child]+" to sign"
 		return "Talk to "+Civic.NAMES[child] if child>=0 else ""
 	if room>=Room.PUB:
 		var visitor := Town.contact(self)
@@ -1118,7 +1123,9 @@ func _bake() -> void:
 func _inside_interaction() -> void:
 	if room==Room.SCHOOL and _room_action()!="Go outside":
 		var child := Civic.near_child(self)
-		if child>=0:
+		if child>=0 and petition.unsigned(child):
+			petition.sign(self,child)
+		elif child>=0:
 			_talk(Civic.NAMES[child].to_upper(),Civic.TALES[child])
 		return
 	if room>=Room.PUB and _room_action()!="Go outside":
@@ -1213,6 +1220,9 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed in ["council_notice","council_return"]:
+		petition.complete(self,completed)
+		return
 	if completed=="pub_reel":
 		_show_notice("16 coins    •    Friday orders at the Copper Hare")
 		return
@@ -1222,7 +1232,7 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in Lost.SCENES:
 		lost.complete(completed)
 		orders.school = lost.step == Lost.Step.HOME
-		_show_notice("Schoolhouse orders unlocked" if orders.school else _rowan_objective())
+		_show_notice("New notice at West Pier    •    School orders open" if orders.school else _rowan_objective())
 	match completed:
 		"mailbag", "postmark", "blue_letter", "post_run":
 			var fee := post.complete(completed,_day())
@@ -1287,6 +1297,9 @@ func _chapter_action() -> String:
 		var child := Civic.near_child(self)
 		if child>=0:
 			return "Greet "+Civic.NAMES[child]
+	var council := petition.prompt(self)
+	if council!="":
+		return council
 	var shore: String = coast_trip.action(self)
 	if cafe_open and shore!="":
 		return shore
@@ -1360,6 +1373,9 @@ func _chapter_interact(action: String) -> void:
 		bakery.settle(self)
 		book.greet("Niall",_day())
 		return
+	if action in [petition.READ,petition.HAND_IN]:
+		_start_scene("council_notice" if action==petition.READ else "council_return")
+		return
 	if action==coast_trip.action(self):
 		coast_trip.interact(self,action)
 		return
@@ -1430,6 +1446,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if book.current(self)==petition.TITLE:
+		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
 	if tracked==works.TITLE:
@@ -1470,6 +1488,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if book.current(self)==petition.TITLE:
+		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==works.TITLE:
@@ -1853,6 +1873,7 @@ func _draw() -> void:
 	_draw_pier(EAST_PIER)
 	_draw_beacon_island()
 	coast_trip.draw(self)
+	petition.board(self)
 	_draw_pier(Chapter.PIER)
 	chapter.draw_landing(self, chapter.step == Chapter.Step.REOPENED)
 	if chapter.scene in ["bell","post_run"]:
@@ -2801,7 +2822,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==Town.SESSION:
+			if book.current(self)==petition.TITLE:
+				objective=petition.objective(self)
+			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
 			elif tracked==works.TITLE:
 				objective=works.objective(self)
@@ -3006,13 +3029,16 @@ func _draw_cutscene() -> void:
 	var beat := chapter.current()
 	var cue: String = beat[2]
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
+	if cue=="crossing":
+		memory.draw(self,true)
+		return
 	if chapter.scene=="pub_reel":
 		Town.performance(self,beat,progress)
 		return
 	if chapter.scene in Bell.SCENES:
 		Bell.film(self,beat,progress)
 		return
-	if cue in ["catch", "crash", "giant", "repair", "relit", "memory", "tea", "lantern", "log"]:
+	if cue in ["catch", "crash", "giant", "repair", "relit", "memory", "tea", "lantern", "log", "notice"]:
 		var picture := REPAIR if cue in ["repair", "relit"] else Chapter.SQUALL
 		if cue == "memory":
 			picture = MEMORY
@@ -3020,7 +3046,7 @@ func _draw_cutscene() -> void:
 			picture = PICNIC
 		elif cue == "lantern":
 			picture = Lost.PROMISE
-		elif cue == "log":
+		elif cue in ["log","notice"]:
 			picture = WHEELHOUSE
 		var zoom := 1.0 + 0.035 * progress
 		var centre := Vector2(480,270)
@@ -3048,7 +3074,10 @@ func _draw_cutscene() -> void:
 			overlay.draw_line(at, at + Vector2(-4,12), Color("#b2dcf675"), 1)
 	overlay.draw_rect(Rect2(0,0,960,39), Color("#101f29eb"))
 	var title := "THE FRIDAY POST" if chapter.scene in Post.SCENES else "THE FOURTH STOP"
-	if chapter.scene in Lost.SCENES:
+	if cue=="notice":
+		title=petition.TITLE.to_upper()
+		petition.notice(self,progress)
+	elif chapter.scene in Lost.SCENES:
 		title = "THE LOST ISLAND"
 	_label(Vector2(32,26), title, 15, GOLD)
 	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
@@ -3376,6 +3405,8 @@ func _fill_order() -> void:
 	loaves -= 1
 	var payment := orders.deliver(person, _day())
 	coins += payment
+	if person==4 and petition.started and not petition.renewed:
+		petition.breakfasts=mini(3,petition.breakfasts+1)
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
 	if orders.remaining(_day()) == 0 and not orders.picnic:

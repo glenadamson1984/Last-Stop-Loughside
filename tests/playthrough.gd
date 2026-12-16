@@ -30,6 +30,7 @@ func test() -> void:
 	round_trip()
 	friday_post()
 	lost_island()
+	morning_ferry()
 	side_stories()
 	bakery_progression()
 	routines()
@@ -691,6 +692,64 @@ func lost_island() -> void:
 	g._interact()
 	verify(g.coins == balance+14 and g.loaves == 0)
 	print("PASS Lost Island and school delivery")
+
+
+func morning_ferry() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.orders.picnic=true
+	g.post.step=g.Post.Step.REGULAR
+	var q=g.petition
+	g.player=g.coast_trip.BOARD
+	verify(q.prompt(g)=="")
+	g.lost.step=g.Lost.Step.HOME
+	reload_game()
+	verify(g.book.current(g)==q.TITLE and g._chapter_goal(true)==g.player)
+	g._interact()
+	reload_game()
+	finish_scene("council_notice")
+	verify(q.started and g._chapter_goal(true)==g.Civic.SCHOOL)
+	g.minutes=1440+600
+	verify(q.objective(g).contains("Mon") and not g.Civic.in_class(g.minutes))
+	g.minutes=3*1440+600
+	g.player=g.Civic.SCHOOL
+	g._interact()
+	for i in 6:
+		g.inside=g.Civic.DESKS[i]+Vector2(0,18)
+		verify(q.unsigned(i) and g._room_action().contains("sign"))
+		g._interact()
+		g._interact()
+		verify(not q.unsigned(i))
+		reload_game()
+	g.inside=g.EXIT
+	g._interact()
+	verify(g._chapter_goal(true)==g.Civic.MERCHANT)
+	g.works.ferry=2
+	g.loaves=3
+	var balance=g.coins
+	for day in 3:
+		g.minutes=600+(day+3)*1440
+		verify(g._chapter_goal(true)==g.Lost.SCHOOL)
+		g.player=g.Lost.SCHOOL
+		g._interact()
+		g._interact()
+		reload_game()
+		verify(q.breakfasts==day+1 and g.coins==balance+14*(day+1))
+		if day<2:
+			verify(g._chapter_goal(true)==g.COTTAGE_DOOR)
+	verify(q.ready(g) and g._chapter_goal(true)==g.coast_trip.BOARD)
+	g.player=g.coast_trip.BOARD
+	g._interact()
+	g._advance_scene()
+	reload_game()
+	finish_scene("council_return")
+	verify(q.renewed and g.tracked=="" and q.prompt(g)=="" and q.entry(g)[2])
+	verify(g.orders.school and g.book.current(g)=="Bread round")
+	print("PASS council notice, six accounts, three school runs, renewal and free play")
 
 
 func friday_post() -> void:

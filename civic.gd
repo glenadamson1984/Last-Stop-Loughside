@@ -115,6 +115,9 @@ static func classroom(g) -> void:
 		var at: Vector2 = DESKS[i]
 		if in_class(g.minutes):
 			child(g,i,at,Vector2.DOWN)
+			if g.petition.unsigned(i):
+				g.draw_circle(at-Vector2(0,26),4,g.INK)
+				g.draw_circle(at-Vector2(0,26),3,g.GOLD)
 		g.draw_rect(Rect2(at-Vector2(22,6),Vector2(44,15)),Color("#613e31"))
 		g.draw_rect(Rect2(at-Vector2(21,5),Vector2(42,8)),Color("#cb8952"))
 		g.draw_rect(Rect2(at-Vector2(10,4),Vector2(16,6)),g.IVORY)

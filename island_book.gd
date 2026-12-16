@@ -109,6 +109,8 @@ func quests(g) -> Array:
 	if g.post.step == g.Post.Step.REGULAR:
 		var done: bool = g.lost.step == g.Lost.Step.HOME
 		entries.append(["The Lost Island","The breakfast club is open." if done else g._rowan_objective(),done,"Deliver bread to the school." if done else ("Use T / Y by the bed to wait for the next season." if g._waiting() else g.Lost.HINTS[g.lost.step])])
+	if g.lost.step==g.Lost.Step.HOME:
+		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
 		if hearts.get("Seamus",0)>=2:
@@ -131,6 +133,8 @@ func category(g, title: String) -> String:
 		"The Friday Post": return "FRIDAY SERVICE" if g.post.step==g.Post.Step.REGULAR else "MAIN STORY    /    CHAPTER 3"
 		"The Lost Island": return "MAIN STORY    /    CHAPTER 4"
 		"Bread round": return "DAILY ORDERS"
+	if title==g.petition.TITLE:
+		return "MAIN STORY    /    CHAPTER 5"
 	if title==g.works.TITLE:
 		return "RESTORATION"
 	if title==Town.SESSION:
@@ -154,6 +158,8 @@ func benefit(g, title: String) -> String:
 				if g.orders.due(i,g._day()):
 					balance+=g.RoundBook.PRICES[i]
 			return "%d coins left to earn today" % balance if balance else "All paid    •    New orders tomorrow"
+	if title==g.petition.TITLE:
+		return "Keep the morning ferry on the timetable"
 	if title==g.works.TITLE:
 		return "Warmer home, faster ferry and a shortcut"
 	if title==Town.SESSION:
@@ -192,6 +198,8 @@ func current(g) -> String:
 		return g.tracked
 	if g._mystery():
 		return "The Lost Island"
+	if g.petition.available(g):
+		return g.petition.TITLE
 	if g._post_active():
 		return "The Friday Post"
 	if g.orders.invitation and not g.orders.picnic:
@@ -281,7 +289,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION] else ""
+			g.tracked = title if title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true
