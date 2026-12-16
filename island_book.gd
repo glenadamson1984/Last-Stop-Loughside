@@ -166,7 +166,10 @@ func card(g) -> void:
 	if row>=19:
 		g._label(Vector2(314,293),Town.Walk.schedule(row,g.minutes),17,MINT)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
-	g._paragraph(Vector2(314,378),PERKS[row] if row<10 else "A one-off gift of five coins for the ferry fund.",556,18)
+	var perk: String = PERKS[row] if row<10 else "A one-off gift of five coins for the ferry fund."
+	if person=="Hugh":
+		perk="Five coins and one less log per timber order at Kelly's yard."
+	g._paragraph(Vector2(314,378),perk,556,18)
 	g._label(Vector2(314,433),g.Calendar.birthday_label(g,person),16,MINT)
 	g._label(Vector2(44,507),"Up / Down   Change neighbour     •     "+visit_hint(g),16,MINT)
 

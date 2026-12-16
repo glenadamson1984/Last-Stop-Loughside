@@ -179,11 +179,15 @@ static func speak(g, i: int, chat_only := false) -> void:
 		line=WET_LINES[i-9]
 	elif g.book.hearts.get(name,0)>=3 and day%2==1:
 		line = NOTES[i]
+	if name=="Hugh" and g.book.close_to(name):
+		line="See the old benches out the back? Your grandad made those out of ferry planks. Kelly's putting them by for your jobs. Mind the chewing gum."
 	if i==6 and g.health<100:
 		g.health=100
 		line="There ye are, back on your feet. Keep a few logs by the stove for the cold nights."
 	if ferry_gift(g,name):
 		line="Here, five coins for the ferry fund. It's a comfort knowing you're keeping her going."
+		if name=="Hugh":
+			line="Five coins for the boat. And I've left the old pub benches at Kelly's. They'll knock a log off each timber order for ye."
 	elif i==0:
 		g.book.greet(name,day)
 		if order_due(g):

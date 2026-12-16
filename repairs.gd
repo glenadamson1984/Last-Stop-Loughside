@@ -56,7 +56,9 @@ func cost(g, i: int) -> int:
 
 func logs(g, i: int) -> int:
 	var n := tier(g,i)
-	return 0 if n>=LIMITS[i] else LOGS[i][n]
+	if n>=LIMITS[i]:
+		return 0
+	return maxi(0,LOGS[i][n]-int(g.book.close_to("Hugh")))
 
 
 func complete() -> bool:
@@ -185,6 +187,8 @@ func board(g) -> void:
 		g._label(Vector2(443,151),STAGES[row][n],21,g.GOLD)
 		g._paragraph(Vector2(443,192),DETAILS[row][n],408,18)
 		g._label(Vector2(443,307),"%d coins     •     %d wood" % [cost(g,row),logs(g,row)],18,g.PauseBoard.MINT)
+		if LOGS[row][n]>0 and g.book.close_to("Hugh"):
+			g._label(Vector2(443,339),"Hugh's salvaged timber saves 1 wood.",16,g.GOLD)
 	else:
 		g._label(Vector2(443,151),"Fully restored",21,g.GOLD)
 	var tip := message if message!="" else blocked(g,row)
@@ -219,7 +223,7 @@ func use(g, action: String) -> void:
 			message=""
 			opened=true
 		"Inspect damaged bridge":
-			g._talk("MILL BURN","Half the boards went in the last flood. Kelly's yard on Eastshore can replace them for 45 coins and five logs.")
+			g._talk("MILL BURN","Half the boards went in the last flood. Kelly's yard on Eastshore can replace them for 45 coins and %d logs."%logs(g,2))
 		"Open Grandad's timber chest":
 			if g._space(4):
 				collected=true

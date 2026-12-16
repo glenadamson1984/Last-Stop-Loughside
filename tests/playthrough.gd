@@ -52,6 +52,7 @@ func test() -> void:
 	penny_ferry()
 	fog_line()
 	friendships()
+	hugh_timber()
 	birthdays()
 	climate()
 	bedtime()
@@ -452,6 +453,29 @@ func eastshore() -> void:
 	g._apply_game_state(old)
 	verify(g._can_walk(g.player) and g._can_walk(g.van))
 	print("PASS 25 friends, town venues, GP visit, forest trail and moved buildings")
+
+
+func hugh_timber() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.legacy.step=g.legacy.Step.HOME
+	g.book.hearts["Hugh"]=4
+	g.coins=40
+	g.wood=4
+	verify(g.works.logs(g,2)==5 and not g.works.book(g,2))
+	g._chat(g.book.PEOPLE.find("Hugh"))
+	verify(g.book.close_to("Hugh") and g.coins==45)
+	g._interact()
+	reload_game()
+	verify(g.works.logs(g,3)==0 and g.works.logs(g,0)==1 and g.works.logs(g,1)==1)
+	verify(g.works.logs(g,2)==4 and g.works.book(g,2))
+	verify(g.wood==0 and g.coins==0)
+	g.works.morning(g)
+	verify(g.works.logs(g,2)==0 and not g.works.book(g,2))
+	g.bakery.level=5
+	verify(g.works.logs(g,3)==0)
+	print("PASS Hugh's salvaged timber, exact payment and completed jobs")
 
 
 func birthdays() -> void:
