@@ -33,6 +33,7 @@ func test() -> void:
 	side_stories()
 	bakery_progression()
 	routines()
+	outings()
 	eastshore()
 	pub_session()
 	await school_bell()
@@ -260,6 +261,45 @@ func routines() -> void:
 	verify(g.speaker=="THE COTTAGE" and g.conversation.contains("I wonder how we get inside") and g.room==g.Room.OUTSIDE)
 	g._interact()
 	print("PASS morning routes, facing, stops, first dock greeting and locked cottage from lane")
+
+
+func outings() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	for day in [1,2]:
+		var start := 600 if day==1 else 540
+		var end := 840 if day==1 else 900
+		for i in range(9,15):
+			var route=g.VillageLife.WEEKEND_ROUTES[i+10] if day==1 else g.VillageLife.RAIN_ROUTES[i+10]
+			var visited := false
+			for stop in route:
+				if stop.z>0:
+					for door in g.Town.DOORS:
+						verify(door.distance_to(Vector2(stop.x,stop.y))>23)
+			var previous=g.Town.position(i,day*1440+start-0.25)
+			for tick in range(-1,361):
+				g.minutes=day*1440+start+tick*0.25
+				var feet=g.Town.position(i,g.minutes)
+				if previous.distance_to(feet)>10 or not g._can_walk(feet):
+					print("Blocked outing ",day," ",i," ",previous," to ",feet)
+					verify(false)
+					break
+				visited=visited or feet==Vector2(route[route.size()/2].x,route[route.size()/2].y)
+				previous=feet
+			verify(visited)
+			verify(g.Town.position(i,day*1440+end-0.01).distance_to(g.Town.position(i,day*1440+end))<=1)
+	g.minutes=2*1440+625
+	g.player=g.Town.position(13,g.minutes)
+	reload_game()
+	verify(g._shower() and g.player==g.Town.position(13,g.minutes))
+	g._interact()
+	verify(g.speaker=="BERT" and g.conversation==g.Town.WET_LINES[4])
+	g._interact()
+	verify(not g.VillageLife.wet_day(86))
+	print("PASS weekend and rainy day visits, connected routes, rain conversation and reload")
 
 
 func eastshore() -> void:

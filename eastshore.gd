@@ -140,6 +140,16 @@ static func ready(g) -> bool:
 	return order_due(g) and g.loaves>=2 and g.book.last.get("Seamus",-1)==g._day()
 
 
+const WET_LINES := [
+	"There's a letter in this bag for a spaniel. If I can get it to the vets dry, he'll have it in shreds by tea.",
+	"I've sold three bunches of daffodils and rented out the same umbrella twice. Grand wee morning.",
+	"Your grandad kept a dry pair of socks under the eaves. I'm half hoping they're still there.",
+	"See that? Half an hour ago I was praying for rain. I should've said how much.",
+	"Niall says it'll clear after lunch. He's been having his lunch since nine.",
+	"I've a whole side of this tape filled with rain. Seamus reckons we could sell it to folk who've moved away."
+]
+
+
 static func speak(g, i: int) -> void:
 	if i==0 and ready(g):
 		var first: bool = g.pub_day<0
@@ -158,7 +168,9 @@ static func speak(g, i: int) -> void:
 	var day: int = g._day()
 	var fresh: bool = g.book.last.get(name,-1)!=day
 	var line: String = LINES[i]
-	if g.book.hearts.get(name,0)>=3 and day%2==1:
+	if i>=9 and g._shower():
+		line=WET_LINES[i-9]
+	elif g.book.hearts.get(name,0)>=3 and day%2==1:
 		line = NOTES[i]
 	if i==6 and g.health<100:
 		g.health=100
@@ -239,6 +251,22 @@ static func draw_walkers(g) -> void:
 		var pose := Walk.pose(i+10,g.minutes)
 		if view.has_point(pose[0]):
 			g._draw_avatar(pose[0],pose[1],pose[2],g,i+10)
+			if g._shower():
+				umbrella(g,pose[0],Color(COATS[i]))
+
+
+static func umbrella(g, feet: Vector2, cloth: Color) -> void:
+	var at := feet-Vector2(12,34)
+	g.draw_rect(Rect2(at+Vector2(19,8),Vector2(1,16)),g.INK)
+	g.draw_rect(Rect2(at+Vector2(11,0),Vector2(2,3)),g.INK)
+	for y in 8:
+		var inset: int = [9,6,4,3,2,1,1,0][y]
+		g.draw_rect(Rect2(at+Vector2(inset,y+2),Vector2(24-2*inset,2)),g.INK)
+		g.draw_rect(Rect2(at+Vector2(inset+1,y+2),Vector2(22-2*inset,1)),cloth)
+		g.draw_rect(Rect2(at+Vector2(10-y/2,y+2),Vector2(3+y,1)),cloth.lightened(0.35))
+	for x in [1,9,17]:
+		g.draw_rect(Rect2(at+Vector2(x,10),Vector2(6,1)),cloth.darkened(0.25))
+		g.draw_rect(Rect2(at+Vector2(x,11),Vector2(6,1)),g.INK)
 
 
 static func map_icons(g, origin: Vector2, factor: float) -> void:

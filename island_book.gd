@@ -79,6 +79,8 @@ func card(g) -> void:
 	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
 	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
 	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	if row>=19:
+		g._label(Vector2(314,293),Town.Walk.schedule(row,g.minutes),17,MINT)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
 	g._paragraph(Vector2(314,378),PERKS[row] if row<10 else "A one-off gift of five coins for the ferry fund.",556,18)
 	g._label(Vector2(44,507),"Up / Down   Change neighbour     •     "+visit_hint(g),16,MINT)

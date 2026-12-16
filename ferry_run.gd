@@ -3295,6 +3295,8 @@ func _water_level() -> float:
 func _draw_resident(person: int) -> void:
 	var pose := VillageLife.pose(person, minutes)
 	_draw_avatar(pose[0], pose[1], pose[2], self, person)
+	if person!=1 and _shower():
+		Town.umbrella(self,pose[0],Color(Town.COATS[person]))
 
 
 func _near_resident(person: int, base: Vector2, radius: float) -> bool:
@@ -3528,7 +3530,7 @@ func _night() -> float:
 
 func _shower() -> bool:
 	var hour := fposmod(minutes / 60.0,24.0)
-	return _season() != 3 and _day() % 4 == 2 and hour > 9 and hour < 15
+	return VillageLife.wet_day(_day()) and hour >= 9 and hour < 15
 
 
 func _cold() -> bool:
