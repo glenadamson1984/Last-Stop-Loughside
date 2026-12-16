@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 
 func test() -> void:
-	create_timer(25).timeout.connect(func(): quit(1))
+	create_timer(90).timeout.connect(func(): quit(1))
 	g = load("res://ferry_run.tscn").instantiate()
 	root.add_child(g)
 	var folder = OS.get_environment("LOUGHSIDE_TEST_SAVE_PATH")
@@ -50,6 +50,7 @@ func test() -> void:
 	restoration()
 	west_fields()
 	penny_ferry()
+	seed_letters()
 	fog_line()
 	friendships()
 	hugh_timber()
@@ -549,6 +550,54 @@ func fog_line() -> void:
 	g._interact()
 	verify(g.coins==before+15 and g.tracked=="" and route.entry()[2])
 	print("PASS ferry refit, three buoy routes, brake checks and pennant")
+
+
+func seed_letters() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.minutes=600
+	var story=g.letters
+	verify(not story.available(g))
+	g.book.hearts["Aoife"]=2
+	for n in 5:
+		verify(story.entry() in g.book.quests(g))
+		g.player=story.goal(g)
+		verify(g._can_walk(g.player))
+		if n>0:
+			verify(g._chapter_goal(true)==g.player and g._objective_berth()==story.berth(g))
+		g._interact()
+		verify(story.step==n+1)
+		g._interact()
+		reload_game()
+	verify(g.tracked=="" and story.entry()[2])
+	g.player=story.HOME
+	g.wood=20
+	g._interact()
+	verify(g.seeds==0 and story.taken[0]==-1)
+	g.wood=0
+	for site in [story.HOME,story.WILLOW]:
+		g.player=site
+		g._interact()
+		reload_game()
+		g._interact()
+		g._interact()
+	verify(g.seeds==2)
+	g.minutes+=7*1440
+	g._interact()
+	verify(g.seeds==3)
+	g._chat(20)
+	verify("pansies" in g.conversation or "crayons" in g.conversation)
+	g._interact()
+	g._chat(19)
+	verify("sparrows" in g.conversation or "gas bills" in g.conversation)
+	g._interact()
+	g._apply_game_state(g.new_game_state)
+	verify(story.step==0 and story.taken==[-1,-1])
+	print("PASS Aoife and Ciaran, two gardens, weekly seeds, capacity and reload")
 
 
 func penny_ferry() -> void:

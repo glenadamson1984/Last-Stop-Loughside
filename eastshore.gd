@@ -179,6 +179,10 @@ static func speak(g, i: int, chat_only := false) -> void:
 		line=WET_LINES[i-9]
 	elif g.book.hearts.get(name,0)>=3 and day%2==1:
 		line = NOTES[i]
+	if name=="Aoife" and g.letters.step==5:
+		line=["I caught myself waving to the pansies as the boat came in. Then I saw Ciaran on the pier waving back with both hands.","I put Mam's drawing in the shop window. Three folk have asked for a copy. I'll need a bigger box of crayons."][day%2]
+	if name=="Ciaran" and g.letters.step==5:
+		line=["Aoife's given me a new round. Two tins, every Friday. Never had a customer try to eat the post till I met those sparrows.","May used to draw a tiny face inside the flap of every envelope. I've started doing it on the gas bills. Takes the bad look off them."][day%2]
 	if name=="Owen" and g.book.close_to(name):
 		line="See the wee buds round a stump? Give them a drink within two days of the axe. You'll get a week's head start on the next tree."
 	if name=="Hugh" and g.book.close_to(name):

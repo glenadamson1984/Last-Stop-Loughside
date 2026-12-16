@@ -76,6 +76,7 @@ const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
 var fog := preload("res://fog_line.gd").new()
+var letters := preload("res://seed_letters.gd").new()
 var penny := preload("res://penny_ferry.gd").new()
 var tape := preload("res://leahs_tape.gd").new()
 var festival := preload("res://festivals.gd").new()
@@ -709,7 +710,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "lamps":fog.lit,"penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "lamps":fog.lit,"seed_letters":letters.save(),"penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -735,6 +736,8 @@ func _apply_game_state(state: Dictionary) -> void:
 			catches.restore(state[key])
 		elif key=="lamps":
 			fog.lit=clampi(state[key],0,3)
+		elif key=="seed_letters":
+			letters.restore(state[key])
 		elif key=="penny_step":
 			penny.step=clampi(state[key],0,4)
 		elif key=="tape_step":
@@ -1457,6 +1460,9 @@ func _chapter_action() -> String:
 		var fest := festival.prompt(self)
 		if fest!="":
 			return fest
+		var envelope := letters.prompt(self)
+		if envelope!="":
+			return envelope
 		var recording := tape.prompt(self)
 		if recording!="":
 			return recording
@@ -1533,6 +1539,9 @@ func _chapter_interact(action: String) -> void:
 		return
 	if action!="" and action==festival.prompt(self):
 		festival.interact(self)
+		return
+	if action!="" and action==letters.prompt(self):
+		letters.meet(self)
 		return
 	if action!="" and action==tape.prompt(self):
 		tape.meet(self)
@@ -1645,6 +1654,8 @@ func _objective_berth() -> Vector2:
 		return EAST_BERTH if sunday.ready(self) else WEST_BERTH
 	if tracked==catches.TITLE:
 		return catches.route(self)[0]
+	if tracked==letters.TITLE:
+		return letters.berth(self)
 	if tracked==penny.TITLE:
 		return WEST_BERTH if penny.step<3 else EAST_BERTH
 	if tracked==tape.TITLE:
@@ -1701,6 +1712,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return sunday.goal(self)
 	if tracked==catches.TITLE:
 		return catches.route(self)[1]
+	if tracked==letters.TITLE:
+		return letters.goal(self)
 	if tracked==penny.TITLE:
 		return penny.goal(self)
 	if tracked==tape.TITLE:
@@ -2114,6 +2127,7 @@ func _draw() -> void:
 	works.cottage(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
+	letters.draw(self)
 	Town.draw_walkers(self)
 	fog.draw(self)
 	_draw_ferry()
@@ -3080,6 +3094,8 @@ func _draw_hud() -> void:
 				objective=sunday.objective(self)
 			elif tracked==catches.TITLE:
 				objective=catches.objective()
+			elif tracked==letters.TITLE:
+				objective=letters.TASKS[letters.step]
 			elif tracked==penny.TITLE:
 				objective=penny.TASKS[penny.step]
 			elif tracked==tape.TITLE:
@@ -3579,6 +3595,8 @@ func _draw_tool(at: Vector2) -> void:
 		return
 	var side := -1 if walk_direction.x < 0 else 1
 	var hand := at + Vector2(side * 6,-9)
+	if equipped==Kit.Tool.CAN:
+		hand+=Vector2(side*3,5)
 	if equipped == Kit.Tool.BARROW:
 		draw_set_transform(at, 0, Vector2(side,1))
 		Kit.icon(self, equipped, Rect2(3,-22,31,30))
