@@ -108,12 +108,18 @@ static func order_due(g) -> bool:
 	return g.book.hearts.get("Seamus",0)>=2 and (g.pub_day<0 or (g._day()%7==0 and g.pub_day<g._day()))
 
 
+static func order_goal(g) -> String:
+	if g.loaves<2:
+		return "Bake at the cottage    •    %d / 2 loaves" % g.loaves
+	return "Take two loaves to the Copper Hare"
+
+
 static func session_quest(g) -> Array:
 	var due := order_due(g)
 	var hint := "Take two loaves to Seamus at the Copper Hare, south of the café. Speak to him first. He pays 16 coins."
 	if g.pub_day>=0:
 		hint="The musicians meet every Friday. Seamus pays 16 coins for two loaves once a week."
-	return [SESSION,"Supply the pub session at Eastshore." if due else "The pub has a standing Friday order.",not due,hint]
+	return [SESSION,order_goal(g) if due else "The pub has a standing Friday order.",not due,hint]
 
 
 static func ready(g) -> bool:

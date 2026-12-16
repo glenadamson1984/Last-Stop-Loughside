@@ -186,8 +186,10 @@ func pub_session() -> void:
 		g._interact()
 		verify(g.Town.order_due(g)==(day==1))
 	verify(g.loaves==1 and not g.Town.ready(g))
-	g.loaves=4
 	g.tracked=g.Town.SESSION
+	verify(g._objective_berth()==g.WEST_BERTH and g._chapter_goal(true)==g.COTTAGE_DOOR)
+	g.loaves=4
+	verify(g._objective_berth()==g.EAST_BERTH)
 	verify(g._room_action().contains("16") and g._chapter_goal(true)==g.Town.DOORS[0])
 	g._interact()
 	reload_game()
@@ -204,6 +206,15 @@ func pub_session() -> void:
 	g._interact()
 	reload_game()
 	verify(g.loaves==0 and g.coins==before+32 and g.pub_day==7 and not g.Town.order_due(g))
+	g.minutes=14*1440+600
+	g.tracked=g.Town.SESSION
+	verify(g.Town.order_due(g))
+	g._sleep()
+	verify(g.tracked=="" and not g.Town.order_due(g))
+	g.minutes=21*1440+1439.9
+	g.tracked=g.Town.SESSION
+	g._physics_process(0.1)
+	verify(g.tracked=="" and not g.Town.order_due(g))
 	print("PASS Copper Hare reel, friendship unlock, standing Friday order and save isolation")
 
 

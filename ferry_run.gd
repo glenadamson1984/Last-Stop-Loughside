@@ -551,6 +551,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _dialogue_open():
 		minutes += delta * 2.0
+		_expire_pub_order()
 		bakery.tick(self)
 		wake_fade = maxf(0.0, wake_fade - delta)
 		burn_time = maxf(0.0, burn_time - delta)
@@ -724,6 +725,7 @@ func _apply_game_state(state: Dictionary) -> void:
 		velocity = Vector2.ZERO
 	bell_case=clampi(bell_case,0,5)
 	statement.opened=false
+	_expire_pub_order()
 	if map_version == 1:
 		_migrate_location()
 	if room == Room.OUTSIDE and stage != Stage.SAILING and (works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
@@ -1420,7 +1422,7 @@ func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
 	if tracked==Town.SESSION:
-		return EAST_BERTH
+		return WEST_BERTH if loaves<2 else EAST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
 	if tracked==Bell.TITLE:
@@ -1458,7 +1460,7 @@ func _chapter_goal(remote := false) -> Vector2:
 	if legacy.pending():
 		return COTTAGE_DOOR
 	if tracked==Town.SESSION:
-		return Town.DOORS[0]
+		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==works.TITLE:
 		return works.target(self)
 	if tracked==Bell.TITLE:
@@ -2775,7 +2777,7 @@ func _draw_hud() -> void:
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
 			if tracked==Town.SESSION:
-				objective="Take two loaves to the Copper Hare"
+				objective=Town.order_goal(self)
 			elif tracked==works.TITLE:
 				objective=works.objective(self)
 			elif tracked==Bell.TITLE:
@@ -3299,6 +3301,11 @@ func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> vo
 	var facing := offset.normalized() if fraction < 1.0 else feet.direction_to(player)
 	_draw_avatar(feet, facing, fraction * offset.length() if fraction < 1.0 else 0.0, self, villager)
 
+func _expire_pub_order() -> void:
+	if tracked==Town.SESSION and not Town.order_due(self):
+		tracked=""
+
+
 func _day() -> int:
 	return floori(minutes / 1440.0)
 
@@ -3425,6 +3432,7 @@ func _rest_until(morning: float) -> void:
 	if burn_time > 0 or not _cold():
 		health = 100.0
 	minutes = morning
+	_expire_pub_order()
 	if book.close_to("Finn McCool"):
 		wood_remaining = mini(4,wood_remaining+2)
 	bakery.tick(self)
