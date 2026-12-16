@@ -20,6 +20,7 @@ func test() -> void:
 	g.saves.directory = folder.path_join(str(Time.get_ticks_usec()))
 	g._refresh_slots()
 	await menus()
+	await cottage_cupboard()
 	await full_backpack()
 	g._apply_game_state(g.new_game_state)
 	await fieldwork()
@@ -903,6 +904,65 @@ func pad(button) -> void:
 	ev.pressed = false
 	Input.parse_input_event(ev)
 	await physics_frame
+
+
+func cottage_cupboard() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g._enter(g.Room.HOME)
+	var c=g.cupboard
+	g.inside=c.DOOR
+	g.wood=20
+	await key(KEY_E)
+	verify(c.opened and c.row==5 and c.capacity(g)==20)
+	var clock=g.minutes
+	await key(KEY_E)
+	verify(g.wood==19 and c.used()==1)
+	await pad(JOY_BUTTON_X)
+	verify(g.wood==0 and c.used()==20 and g.minutes==clock)
+	g.fish=2
+	await key(KEY_DOWN)
+	await key(KEY_J)
+	verify(g.fish==2 and c.used()==20 and not g.journal_open)
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	await pad(JOY_BUTTON_X)
+	verify(g.wood==18 and g._used()==20 and c.stock.wood==2)
+	await pad(JOY_BUTTON_A)
+	verify(g.wood==18 and c.stock.wood==2)
+	await key(KEY_RIGHT)
+	await key(KEY_J)
+	await pad(JOY_BUTTON_B)
+	verify(not c.opened and not g.bag_open and g.wood==0)
+	reload_game()
+	verify(c.used()==20 and g.fish==2 and not c.opened)
+	g.inside=Vector2(200,128)
+	verify(g._room_action()==c.FEED)
+	await key(KEY_E)
+	verify(c.stock.wood==19 and g.burn_time>0)
+	g.works.house=3
+	verify(c.capacity(g)==80)
+	g.bakery.level=5
+	g.inside=Vector2(450,125)
+	c.stock.flour_bags=5
+	c.stock.yeast=5
+	g.fish=20
+	verify(g._bread_source()==g.COTTAGE_DOOR and g._room_action()=="Bake with cupboard supplies")
+	await key(KEY_E)
+	verify(g.loaves==0 and c.stock.yeast==5)
+	g.fish=17
+	g.yeast=1
+	await pad(JOY_BUTTON_A)
+	verify(g.loaves==3 and g._used()==20 and g.yeast==0)
+	verify(c.stock.flour_bags==2 and c.stock.yeast==3)
+	reload_game()
+	verify(c.stock.yeast==3 and g.loaves==3)
+	g._apply_game_state(g.new_game_state)
+	verify(c.used()==0 and c.capacity(g)==20)
+	print("PASS cupboard controller and keyboard, limits, stored fuel, saves and new games")
 
 
 func full_backpack() -> void:

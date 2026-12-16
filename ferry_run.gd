@@ -28,6 +28,7 @@ const Woodland = preload("res://woodland.gd")
 var woods := Woodland.new()
 var equipped := int(Kit.Tool.NONE)
 var bag_open := false
+var cupboard := preload("res://cupboard.gd").new()
 var fish := 0
 var cast_time := -1.0
 var bite_at := 0.0
@@ -408,11 +409,14 @@ func _physics_process(delta: float) -> void:
 		sound.sample_wait = 0.12
 		sound.shore_gain = _water_level()
 	var storm := screen in [Screen.PLAY,Screen.PAUSE] and chapter.scene == "storm"
-	var quiet := screen == Screen.PAUSE or (screen == Screen.PLAY and (_dialogue_open() or journal_open))
+	var quiet := screen == Screen.PAUSE or (screen == Screen.PLAY and (_dialogue_open() or journal_open or cupboard.opened))
 	var in_game := screen == Screen.PLAY or screen == Screen.PAUSE
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
 		in_game and _shower(), in_game and room==Room.PUB and pub_day==_day())
+	if screen==Screen.PLAY and cupboard.opened:
+		cupboard.handle(self)
+		return
 	if screen==Screen.PLAY and statement.opened:
 		statement.handle(self)
 		return
@@ -653,7 +657,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -667,7 +671,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key=="petition":
+		if key=="cupboard":
+			cupboard.restore(state[key])
+		elif key=="petition":
 			petition.restore(state[key])
 		elif key=="works":
 			works.restore(state[key])
@@ -1102,11 +1108,19 @@ func _room_action() -> String:
 			return "Read Grandad's note"
 		if inside.x < 96 and inside.y >= 138:
 			return SLEEP_ACTION
+		if inside.distance_to(cupboard.DOOR)<29:
+			return cupboard.OPEN
 		if inside.distance_to(Vector2(200, 128)) < 27:
+			if wood==0 and cupboard.stock.get("wood",0)>0:
+				return cupboard.FEED
 			return "Feed the burner"
 		if inside.distance_to(Vector2(450, 134)) < 26:
-			return "Bake bread"
+			return cupboard.oven_action(self)
 	return ""
+
+
+func _bread_source() -> Vector2:
+	return COTTAGE_DOOR if cupboard.batch(self)>0 or cupboard.stock.get("loaves",0)>0 else SHOP_DOOR
 
 
 func _bake() -> void:
@@ -1169,15 +1183,22 @@ func _inside_interaction() -> void:
 				_talk("MAEVE", "There's a loaf in the window and smoke coming out the right end of the chimney. Happy days, %s." % player_name)
 			else:
 				_talk("MAEVE", "How's the form, %s? The kettle's on." % player_name)
-		"Feed the burner":
-			if wood > 0:
-				wood -= 1
+		cupboard.OPEN:
+			cupboard.open(self)
+		"Feed the burner", cupboard.FEED:
+			if wood>0 or cupboard.stock.get("wood",0)>0:
+				if wood>0:
+					wood-=1
+				else:
+					cupboard.stock.wood-=1
 				burn_time += BURN_DURATION + works.house*30 + (30 if book.close_to("Maeve") else 0)
 				_show_notice("The fire is going nicely")
 			else:
 				_show_notice("Bring split wood")
 		"Bake bread":
 			_bake()
+		"Bake with cupboard supplies":
+			cupboard.bake(self)
 
 
 func _has_berries(index: int) -> bool:
@@ -1520,9 +1541,7 @@ func _chapter_goal(remote := false) -> Vector2:
 		Chapter.Step.OVEN:
 			if loaves > 0:
 				return Chapter.UNA
-			if flour_bags == 0 or yeast == 0:
-				return SHOP_DOOR
-			return COTTAGE_DOOR
+			return _bread_source()
 		Chapter.Step.SIGNAL:
 			return BEACON_DOOR
 		Chapter.Step.LETTER:
@@ -1918,6 +1937,9 @@ func _draw_overlay() -> void:
 
 
 func _draw_contents() -> void:
+	if cupboard.opened:
+		cupboard.draw(self)
+		return
 	if statement.opened:
 		statement.draw(self)
 		return
@@ -2874,8 +2896,10 @@ func _draw_hud() -> void:
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
-		if tired and room == Room.HOME:
-			detail = "Walk left to the bed to sleep"
+		if room==Room.HOME:
+			detail="Cupboard    %d / %d    •    Above the rug" % [cupboard.used(),cupboard.capacity(self)]
+			if tired:
+				detail="Walk left to the bed to sleep"
 		if room == Room.CAFE and not cafe_open:
 			detail = "Walk up to the counter"
 
@@ -3125,7 +3149,7 @@ func _used() -> int:
 
 func _space(count := 1) -> bool:
 	if _used() + count > Kit.CAPACITY:
-		_show_notice("Backpack full. Sell goods to Niall.")
+		_show_notice("Bag full. Store goods at home or sell to Niall.")
 		return false
 	return true
 
@@ -3430,7 +3454,7 @@ func _tea_task() -> String:
 
 func _tea_goal() -> Vector2:
 	if loaves==0:
-		return COTTAGE_DOOR if flour_bags and yeast else SHOP_DOOR
+		return _bread_source()
 	if berries>=3:
 		return Chapter.ROSIE
 	# These bushes sit beside the woodland paths, away from buildings.
@@ -3469,7 +3493,7 @@ func _order_goal(berth := Vector2.INF) -> Vector2:
 		Lost.BERTH:
 			return Lost.SCHOOL
 		WEST_BERTH:
-			return COTTAGE_DOOR if flour_bags > 0 and yeast > 0 else SHOP_DOOR
+			return _bread_source()
 		EAST_BERTH:
 			return Chapter.UNA if orders.due(0,_day()) else GARAGE
 		_:
@@ -3730,7 +3754,7 @@ func _rowan_route() -> Array:
 			return [Lost.BERTH, Lost.STONE]
 		_:
 			if loaves == 0:
-				return [WEST_BERTH, COTTAGE_DOOR if flour_bags > 0 and yeast > 0 else SHOP_DOOR]
+				return [WEST_BERTH, _bread_source()]
 			return [Lost.BERTH, Lost.BELL]
 
 

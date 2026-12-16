@@ -13,7 +13,7 @@ const STAGES := [
 	["Rebuild the span"],
 	["Double oven","Village bakery","Delivery depot","Loughside Bakehouse"]]
 const DETAILS := [
-	["Seal the loose slates. Each log lasts another 30 seconds.","Replace the boarded window. Each log lasts another 30 seconds.","Line the loft and renew the limewash. Each log now lasts twice as long as in the old house."],
+	["Seal the loose slates. Each log lasts 30 seconds longer. Cupboard grows to 40 spaces.","Replace the boarded window. Add 30 seconds per log and 20 more cupboard spaces.","Insulate the loft. Double the original burn time and expand the cupboard to 80 spaces."],
 	["Renew the timber hull and improve braking at the pier.","Refit the engine for faster crossings between the islands."],
 	["Reopen the southern woodland trail and recover Grandad's timber cache on the west bank."],
 	["Make two loaves at a time.","Build west of the pier. Hire two bakers.","Add a delivery depot and a van.","Make room for five staff and a second van."]]

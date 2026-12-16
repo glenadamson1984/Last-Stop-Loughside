@@ -120,7 +120,7 @@ func route(g) -> Array:
 	if not g.orders.due(4,g._day()):
 		return [g.WEST_BERTH,g.COTTAGE_DOOR]
 	if g.loaves==0:
-		return [g.WEST_BERTH,g.COTTAGE_DOOR if g.flour_bags and g.yeast else g.SHOP_DOOR]
+		return [g.WEST_BERTH,g._bread_source()]
 	return [g.Lost.BERTH,g.Lost.SCHOOL]
 
 

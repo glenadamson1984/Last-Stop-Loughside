@@ -35,7 +35,7 @@ func blocked(p: Vector2) -> bool:
 
 func goal(g) -> Vector2:
 	if step==3 and g.loaves==0:
-		return g.COTTAGE_DOOR if g.flour_bags and g.yeast else g.SHOP_DOOR
+		return g._bread_source()
 	return SITES[mini(step,3)]
 
 
