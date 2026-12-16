@@ -22,7 +22,7 @@ func draw(g, returning := false) -> void:
 	var line: int = g.chapter.beat if returning else g.dialogue_line
 	var memory_shot := returning and line==2
 	var skipper := returning and not memory_shot
-	var wide := line==0 or (returning and line==4)
+	var wide := line==0 or (returning and line>=4)
 	# Two camera setups. The water, ferry, birds and distant shore move independently.
 	var width := 444.0 if wide else 729.0
 	var left := roundf(-54+359*(1-exp(-t/4))) if wide else roundf(40+32*sin(t*0.19))

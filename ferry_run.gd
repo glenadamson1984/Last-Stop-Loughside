@@ -407,7 +407,7 @@ func _input(event: InputEvent) -> void:
 		deletion.click(self,event.position)
 		_redraw()
 		return
-	if festival.replay>=0:
+	if festival.replay>=0 or petition.replay:
 		return
 	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in PauseBoard.TABS.size():
@@ -467,8 +467,8 @@ func _physics_process(delta: float) -> void:
 			_redraw()
 		return
 	if screen == Screen.PAUSE:
-		if festival.replay>=0:
-			festival.playback(self,delta)
+		if festival.replay>=0 or petition.replay:
+			_play_memory(delta)
 			return
 		if book.page=="Controls":
 			if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("controls_help"):
@@ -847,7 +847,7 @@ func _refresh_slots() -> void:
 		var state := saves.read_slot(slot, new_game_state)
 		if not state.is_empty():
 			var day := floori(state["minutes"]/1440.0)
-			slot_labels.append("%s     /     Day %d     /     Lv %d     /     %d coins" % [state["player_name"],day+1,state.get("bakery_state",{}).get("level",1),state["coins"]])
+			slot_labels.append("%s     /     Day %d     /     Lv %d     /     %d coins" % [state["player_name"],day+1,state.get("bakery_state",{}).get("level",1),state["coins"]]+("   •   Story complete" if state.get("petition",{}).get("renewed",false) else ""))
 		elif saves.has_slot(slot):
 			slot_labels.append("Save unavailable")
 		else:
@@ -1313,6 +1313,22 @@ func _start_scene(key: String) -> void:
 	notice_time = 0.0
 	walk_phase = 0.0
 	_update_camera(0, true)
+
+
+# Replays leave the clock, rewards, quest tracking and player position untouched.
+func _play_memory(delta: float) -> void:
+	time+=delta
+	if chapter.scene in festival.ENCORE:
+		festival.ring(self,delta)
+	chapter.elapsed+=delta
+	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene"):
+		chapter.advance(true)
+	elif Input.is_action_just_pressed("interact"):
+		chapter.advance(false)
+	if not chapter.playing():
+		festival.replay=-1
+		petition.replay=false
+	_redraw()
 
 
 func _advance_scene(skip: bool = false) -> void:
@@ -2097,7 +2113,7 @@ func _draw() -> void:
 
 func _draw_overlay() -> void:
 	_draw_contents()
-	if festival.replay>=0:
+	if festival.replay>=0 or petition.replay:
 		_draw_cutscene()
 		return
 	if screen==Screen.PAUSE and book.page!="Controls":
@@ -3270,6 +3286,9 @@ func _draw_cutscene() -> void:
 	var beat := chapter.current()
 	var cue: String = beat[2]
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
+	if cue=="homecoming":
+		petition.credits(self)
+		return
 	if cue=="crossing":
 		memory.draw(self,true)
 		return

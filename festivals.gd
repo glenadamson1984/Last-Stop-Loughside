@@ -62,20 +62,6 @@ func watch(g, kind: int, choir := false) -> void:
 		g.chapter.start(ENCORE[kind] if choir else END[kind])
 
 
-func playback(g, delta: float) -> void:
-	g.time+=delta
-	if g.chapter.scene in ENCORE:
-		ring(g,delta)
-	g.chapter.elapsed+=delta
-	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene"):
-		g.chapter.advance(true)
-	elif Input.is_action_just_pressed("interact"):
-		g.chapter.advance(false)
-	if not g.chapter.playing():
-		replay=-1
-	g._redraw()
-
-
 func save() -> Dictionary:
 	return {"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
 

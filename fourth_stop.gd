@@ -30,7 +30,9 @@ const SCENES := {
 		["ERIN","Look at the wee light in the kitchen window. Someone's waiting for us.","crossing"],
 		["GRANDAD  /  A MEMORY","Our home will always be on this island. When you grow up, you'll always come back to see us, won't you?","crossing"],
 		["{name}","I did, Grandad. And this time I'm steering.","crossing"],
-		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"]
+		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"],
+		["MAEVE","I was going to put up a sign saying 'Welcome home'. Then I thought, sure, who'd be baking the bread here all this time if you weren't home already?","crossing"],
+		["THE END","","homecoming"]
 	],
 	"spare_chair":[
 		["MAEVE","Twenty coins, as promised. Will you bring me the same every Sunday? There's somebody I want you to meet.","cafe_table"],

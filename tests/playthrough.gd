@@ -32,7 +32,7 @@ func test() -> void:
 	round_trip()
 	friday_post()
 	lost_island()
-	morning_ferry()
+	await morning_ferry()
 	festivals()
 	spring_fair()
 	regatta()
@@ -1436,7 +1436,36 @@ func morning_ferry() -> void:
 	finish_scene("council_return")
 	verify(q.renewed and g.tracked=="" and q.prompt(g)=="" and q.entry(g)[2])
 	verify(g.orders.school and g.book.current(g)=="Bread round")
-	print("PASS council notice, six accounts, three school runs, renewal and free play")
+	var summary=q.ending.duplicate()
+	verify(summary.day==g._day() and summary.repairs>=2)
+	g._refresh_slots()
+	verify("Story complete" in g.slot_labels[1])
+	var funds=g.coins
+	var pos=g.player
+	g.screen=g.Screen.PAUSE
+	g.book.open_page(g,"Quests")
+	g.book.row=g.book.quests(g).map(func(entry):return entry[0]).find(q.TITLE)
+	verify(g.book.row>=0)
+	g.set_physics_process(true)
+	await key(KEY_E)
+	verify(q.replay and g.chapter.scene=="council_return")
+	await pad(JOY_BUTTON_B)
+	verify(not q.replay and not g.chapter.playing())
+	await pad(JOY_BUTTON_A)
+	for i in 6:
+		await key(KEY_E)
+	verify(g.chapter.current()[2]=="homecoming")
+	await pad(JOY_BUTTON_A)
+	verify(not q.replay and g.book.page=="Quests" and g.screen==g.Screen.PAUSE)
+	g.set_physics_process(false)
+	verify(g.coins==funds and g.player==pos and q.ending==summary)
+	g.book.page=""
+	g.screen=g.Screen.PLAY
+	g._rest_until((g._day()+1)*1440+480)
+	reload_game()
+	verify(q.renewed and q.ending==summary and g.orders.due(4,g._day()))
+	verify(g.coast_trip.action(g)=="Check the ferry timetable")
+	print("PASS council notice, credits, replay, renewal and next-day free play")
 
 
 func friday_post() -> void:
@@ -1961,7 +1990,7 @@ func menus() -> void:
 		g.book.row=g.festival.DATES[kind]
 		await pad(JOY_BUTTON_Y)
 		verify(g.chapter.scene==g.festival.ENCORE[kind])
-		g.festival.playback(g,2.5)
+		g._play_memory(2.5)
 		await key(KEY_E)
 		await key(KEY_E)
 		verify(g.festival.replay==-1 and g.minutes==prior_time and g.coins==prior_coins)

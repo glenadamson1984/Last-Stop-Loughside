@@ -16,10 +16,53 @@ var started := false
 var names := 0
 var breakfasts := 0
 var renewed := false
+var ending := {}
+var replay := false
+
+
+func record(g) -> Dictionary:
+	var friends := 0
+	for person in g.book.PEOPLE:
+		if g.book.close_to(person):
+			friends+=1
+	return {"day":g._day(),"bakery":g.bakery.level,"friends":friends,"repairs":g.works.house+g.works.ferry+g.works.bridge}
+
+
+func credits(g) -> void:
+	var o=g.overlay
+	var logbook := ending if not ending.is_empty() else record(g)
+	var t: float = g.chapter.elapsed
+	o.draw_texture_rect(g.memory.DAWN,Rect2(-roundf(70*(1-exp(-t/8))),-28,1040,585),false)
+	for i in 65:
+		var x := fposmod(119.0*i-t*(15+i%27),990)-30
+		o.draw_rect(Rect2(x,243+i*73%102,6+i%24,2),Color(1.0,0.87,0.68,0.35))
+	var ferry := Vector2(roundf(328+180*(1-exp(-t/6))),roundf(314+2*sin(t*2)))
+	for i in 12:
+		var age := fposmod(t*0.5+i/12.0,1.0)
+		o.draw_circle(ferry+Vector2(36-age*80,-78-age*44),3+age*7,Color(0.23,0.25,0.34,0.45*(1-age)))
+	for i in 7:
+		var position := ferry+Vector2(100+i*19,-26)
+		o.draw_set_transform(position,0,Vector2.ONE*(1.55 if i==0 else 1.3))
+		g._draw_avatar(Vector2.ZERO,Vector2.RIGHT if i<4 else Vector2.LEFT,0,o,0 if i==0 else 24+i)
+	o.draw_set_transform(Vector2.ZERO)
+	o.draw_texture_rect(g.memory.BOAT,Rect2(ferry-Vector2(0,104),Vector2(244,104)),false)
+	o.draw_rect(Rect2(0,0,960,103),Color("#142832ee"))
+	g._label(Vector2(50,41),"LAST STOP, LOUGHSIDE",27,g.GOLD)
+	g._label(Vector2(50,78),"A game by Modern Software",18,g.IVORY)
+	g._label(Vector2(746,60),"THE END",30,g.GOLD)
+	o.draw_rect(Rect2(0,341,960,199),g.INK)
+	o.draw_rect(Rect2(0,341,960,2),g.GOLD)
+	var heading := "THE MORNING FERRY    /    SERVICE RENEWED"
+	if not ending.is_empty() or not renewed:
+		heading+="    /    DAY %d    •    YEAR %d"%[logbook.day%112+1,1+floori(logbook.day/112.0)]
+	g._label(Vector2(50,377),heading,16,g.GOLD)
+	g.PauseBoard.fit(g,Vector2(50,414),"Skipper "+g.player_name+"    •    Bakery level %d    •    %d close %s    •    %d/6 repairs"%[logbook.bakery,logbook.friends,"friend" if logbook.friends==1 else "friends",logbook.repairs],855,19,g.IVORY)
+	g._label(Vector2(50,455),"Six names on the school run. A loaf on every seat. Tomorrow, we go again.",19,g.IVORY)
+	g._label(Vector2(50,505),("A" if g.input_hint.begins_with("Stick") else "E / Space")+("    Return to Quests" if replay else "    Keep playing on the islands"),18,g.GOLD)
 
 
 func save() -> Dictionary:
-	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed}
+	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed,"ending":ending.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
@@ -27,6 +70,8 @@ func restore(state: Dictionary) -> void:
 	names=int(state.get("names",0)) & ALL
 	breakfasts=clampi(state.get("breakfasts",0),0,3)
 	renewed=state.get("renewed",false)
+	ending=state.get("ending",{}).duplicate()
+	replay=false
 
 
 func available(g) -> bool:
@@ -63,6 +108,7 @@ func complete(g, scene: String) -> void:
 		g.tracked=TITLE
 		g.mournes.tracking=""
 	elif scene=="council_return" and ready(g) and not renewed:
+		ending=record(g)
 		renewed=true
 		g.tracked=""
 		g.sound.play("bell")
@@ -90,7 +136,7 @@ func objective(g) -> String:
 func entry(g) -> Array:
 	var note := "A council envelope is pinned to the board just south of the pier on Home Island."
 	if renewed:
-		note="The children have their crossing. The bread round and Friday post carry on as usual."
+		note="The main story is complete. Tomorrow the children still need breakfast. Keep baking, exploring and making friends at your own pace."
 	elif started:
 		var count := 0
 		for i in 6:

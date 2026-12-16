@@ -424,6 +424,9 @@ func handle(g) -> void:
 			row = wrapi(row-1,0,list.size())
 		elif Input.is_action_just_pressed("move_down"):
 			row = wrapi(row+1,0,list.size())
+		elif Input.is_action_just_pressed("interact") and list[row][0]==g.petition.TITLE and g.petition.renewed and not g.chapter.playing():
+			g.petition.replay=true
+			g.chapter.start("council_return")
 		elif Input.is_action_just_pressed("interact") and not list[row][2]:
 			var title: String = list[row][0]
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
@@ -496,6 +499,9 @@ func draw(g) -> void:
 		g._paragraph(Vector2(460,252),choice[3],426,17)
 		o.draw_line(Vector2(460,359),Vector2(890,359),Color("#43616a"))
 		g._label(Vector2(460,386),benefit(g,choice[0]),17,g.GOLD)
-		g._label(Vector2(460,418),"Completed" if choice[2] else "E / A   Track and view on map",17,MINT)
+		var action := "Completed" if choice[2] else "E / A   Track and view on map"
+		if choice[0]==g.petition.TITLE and g.petition.renewed and not g.chapter.playing():
+			action="E / A   Replay the ending"
+		g._label(Vector2(460,418),action,17,MINT)
 		g._label(Vector2(44,507),"Up / Down   Choose quest      •      M / View   Map",16,MINT)
 	g._label(Vector2(779,507),"Esc / B   Back",16,g.GOLD)
