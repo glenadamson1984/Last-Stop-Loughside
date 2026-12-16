@@ -295,7 +295,7 @@ func draw(g) -> void:
 		0:
 			title = NAMES[mini(4,level)]
 			detail = ["Bake up to two loaves per visit. Each loaf still uses one flour and one yeast. Sell your bread or deliver it yourself.",
-				"Open the shop west of the cottage. Bake three at once, hire two bakers and take bulk orders. You still deliver the crates to Niall.",
+				"Open the shop east of the cottage. Bake three at once, hire two bakers and take bulk orders. You still deliver the crates to Niall.",
 				"Four loaves per batch. A fleet van comes with the depot. Hire Paddy to deliver wholesale orders while you explore.",
 				"Five loaves per batch and room for five staff. Hire a third baker and a second driver for two simultaneous van routes.",
 				"Run two delivery routes with three bakers and two drivers. Your personal bread round stays yours."][level-1]

@@ -1,0 +1,201 @@
+extends RefCounted
+
+const MARKET := preload("res://art/market_day.png")
+const SQUARE := [Vector2(1880,770),Vector2(2023,762),Vector2(2270,770)]
+const GOODS := [Rect2(6,236,516,592),Rect2(524,254,480,582),Rect2(1007,234,529,589)]
+const FRONT := preload("res://art/high_street.png")
+const FACES := preload("res://art/eastshore_faces.png")
+const ROOMS := preload("res://art/eastshore_rooms.png")
+const EXTENSIONS := [
+	Rect2(1670,800,960,44), Rect2(1670,580,32,239), Rect2(2598,580,32,239),
+	Rect2(1766,748,28,74), Rect2(2136,748,28,74), Rect2(2376,748,28,74),
+	Rect2(-820,285,23,387), Rect2(-660,-140,24,421), Rect2(-660,-140,310,22)
+]
+const DOORS := [Vector2(1780,764),Vector2(2150,764),Vector2(2390,764)]
+const TITLES := ["The Copper Hare","Eastshore Vets","Harbour Surgery"]
+const BERRIES := [Vector2(-680,64),Vector2(-678,-88),Vector2(-562,-94),Vector2(-455,-96),Vector2(-788,398),Vector2(-785,509),Vector2(-784,589),Vector2(-604,246)]
+const NAMES := ["Seamus","Niamh","Hugh","Grace","Rory","Agnes","Dr Dev","Janet","Mabel","Ciaran","Aoife","Owen","Kate","Bert","Leah"]
+const PLACES := ["Copper Hare","Copper Hare","Copper Hare","Eastshore Vets","Eastshore Vets","Eastshore Vets","Harbour Surgery","Harbour Surgery","Harbour Surgery","Market Street","Market Street","Hazel Wood","West fields","West Pier","High Street"]
+const STOPS := [Vector2(2270,790),Vector2(1880,790),Vector2(-648,55),Vector2(-808,461),Vector2(230,284),Vector2(2024,822)]
+const COATS := ["96283e","365c36","29436a","159990","658544","985678","f3ede1","364778","bb8052","304573","dc7380","54713a","345e8a","e5a325","d65f27"]
+const HAIR := ["99908a","bd4f16","cec2a5","392630","d8a44a","eeeece","30252a","e7bb6e","aca6a2","a24420","372534","986446","dfb654","dedbd1","39232b"]
+const LINES := [
+	"Ye found us! Your grandad used to sit there with a lemonade and do the crossword in ink. Great faith in himself.",
+	"Any requests? Hugh keeps asking for The Wild Rover, then falls asleep before the chorus.",
+	"That ferry of yours has a grand wee engine. Heard her cough from here. Mind, that might've been Seamus.",
+	"That cat on the counter owns the place. I'm just here to open tins and sign things.",
+	"Have ye seen a sheep with a blue ribbon? If she asks, I'm away home.",
+	"That's my sheep Rory's after. She got first in the show and now she won't walk anywhere.",
+	"Come in out of the cold. Have a wee sit down and we'll get you feeling yourself again.",
+	"Your grandad was our first volunteer driver. Took him three trips to realise the handbrake was on.",
+	"I brought a book for the waiting room in 1978. I'm here to renew it.",
+	"One letter for the big lad up the mountain. Where am I meant to put the stamp on a boulder?",
+	"Sweet peas for the tables down the pub. Seamus thinks they're for the soup. Keep an eye on him.",
+	"That's Hazel Wood behind me. Take what ye need. There's a fine crop of brambles along the northern loop.",
+	"Wheat needs two good waterings. I tried singing to it as well. The neighbours put a stop to that.",
+	"Your grandad could tie a bowline in his sleep. Mind you, he snored like an outboard motor.",
+	"I'm recording an interview with everyone on the island. I've got six hours of Hugh clearing his throat."
+]
+const NOTES := [
+	"Found your grandad's crossword. Four letters for home. He wrote HERE.",
+	"I learnt the reel he used to whistle at the pier. I'll play it for you on Friday.",
+	"Your first trip on the ferry, you were asleep in a basket of clean towels. I was the one steering.",
+	"The surgery cat waits by the door when your ferry comes in. Your grandad used to bring her a scrap of fish.",
+	"I found the sheep. She was on the bus. She'd a better seat than I had.",
+	"I knitted you a scarf from the prize wool. Rory says it's long enough to tow the ferry.",
+	"Found a photo of your grandad beside our first ambulance. He'd painted the doors himself.",
+	"Your granny left us a recipe for wheaten bread. The last instruction is to hide it from Hugh.",
+	"I put a library in the waiting room. You can bring a book back whenever you've finished it.",
+	"I got a reply from the mountain. Had to borrow a wheelbarrow to deliver it.",
+	"Those flowers beside your door came from cuttings your granny gave my mum.",
+	"Your grandad and I planted the first hazels. We had to shelter under the same sack when it rained.",
+	"Every harvest I put aside the first bag of grain for your kitchen. It's an old arrangement.",
+	"The day the lough froze we played cards in the ferry cabin. Best week's fishing I ever had.",
+	"I found your grandad on the end of a cassette. Just his laugh, then the bell, then the sound of rain."
+]
+
+
+static func blocked(p: Vector2) -> bool:
+	for site: Vector2 in SQUARE:
+		if Rect2(site-Vector2(27,34),Vector2(54,34)).has_point(p):
+			return true
+	for d: Vector2 in DOORS:
+		if Rect2(d-Vector2(65,89),Vector2(130,80)).has_point(p):
+			return true
+	return false
+
+
+static func reserved(p: Vector2) -> bool:
+	if Rect2(1650,553,1040,330).has_point(p):
+		return true
+	for b: Vector2 in BERRIES:
+		if p.distance_to(b)<26:
+			return true
+	return false
+
+
+static func position(i: int, minutes: float) -> Vector2:
+	if i<9:
+		return DOORS[i/3]
+	var along := Vector2.DOWN if i in [11,12] else Vector2.RIGHT
+	var phase := fposmod(minutes+i*7,60)
+	return STOPS[i-9]+along*roundf((pingpong(phase,30)-15)* (0.8 if i==13 else 2.5))
+
+
+static func destinations(g, sites: Array) -> void:
+	for i in 3:
+		sites.append([TITLES[i],DOORS[i],g.EAST_BERTH])
+	for i in range(9,15):
+		sites.append([NAMES[i],position(i,g.minutes),g.WEST_BERTH if i in [11,12,13] else g.EAST_BERTH])
+	sites.append(["Market Square",Vector2(2023,788),g.EAST_BERTH])
+	sites.append(["Hazel Wood",Vector2(-649,-124),g.WEST_BERTH])
+
+
+static func prompt(g) -> String:
+	for i in 3:
+		if g.player.distance_to(DOORS[i])<23:
+			return "Enter "+TITLES[i]
+	for i in range(9,15):
+		if g.player.distance_to(position(i,g.minutes))<19:
+			return "Talk to "+NAMES[i]
+	return ""
+
+
+static func speak(g, i: int) -> void:
+	var name: String = NAMES[i]
+	var day: int = g._day()
+	var fresh: bool = g.book.last.get(name,-1)!=day
+	var line: String = LINES[i]
+	if g.book.hearts.get(name,0)>=3 and day%2==1:
+		line = NOTES[i]
+	if i==6 and g.health<100:
+		g.health=100
+		line="There ye are, back on your feet. Keep a few logs by the stove for the cold nights."
+	if fresh and g.book.hearts.get(name,0)==4:
+		g.coins+=5
+		line="Here, five coins for the ferry fund. It's a comfort knowing you're keeping her going."
+	g._talk(name.to_upper(),line)
+
+
+static func street_action(g, action: String) -> bool:
+	for i in 3:
+		if action=="Enter "+TITLES[i]:
+			g._enter(g.Room.PUB+i)
+			return true
+	for i in range(9,15):
+		if action=="Talk to "+NAMES[i]:
+			speak(g,i)
+			return true
+	return false
+
+
+static func facade(i: int) -> Rect2:
+	return Rect2(512*i+12,165,488,699)
+
+
+static func draw(g) -> void:
+	var view: Rect2 = g._visible_area().grow(155)
+	if view.intersects(Rect2(1620,610,1060,260)):
+		for x in [1710,1850,1918,1994,2060,2220,2320,2470,2580]:
+			var lamp := Vector2(x,795)
+			g.draw_rect(Rect2(lamp-Vector2(2,29),Vector2(4,29)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(4,4),Vector2(8,4)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(5,35),Vector2(10,10)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(3,34),Vector2(6,7)),g.GOLD)
+			g.draw_rect(Rect2(lamp-Vector2(2,38),Vector2(4,3)),g.INK)
+		for x in [1730,1820,2080,2190,2350,2430,2490,2540]:
+			g._draw_hedge(Vector2(x,854))
+		for x in [1820,2090,2340,2480]:
+			g._draw_hedge(Vector2(x,669))
+	for i in 3:
+		var stall: Vector2 = SQUARE[i]
+		if view.has_point(stall):
+			g.draw_texture_rect_region(MARKET,Rect2(stall-Vector2(31,66),Vector2(62,66)),GOODS[i])
+		var d: Vector2 = DOORS[i]
+		if not view.has_point(d):
+			continue
+		g.draw_texture_rect_region(FRONT,Rect2(d-Vector2(66,137),Vector2(132,131)),facade(i))
+		for side in [-1,1]:
+			g._draw_hedge(d+Vector2(72*side,-4))
+		g.draw_rect(Rect2(d+Vector2(26,-1),Vector2(3,13)),Color("#643e30"))
+		g.draw_rect(Rect2(d+Vector2(19,-5),Vector2(18,9)),g.INK)
+		g.draw_string(ThemeDB.fallback_font,d+Vector2(19,2),["PUB","VET","GP"][i],HORIZONTAL_ALIGNMENT_CENTER,18,7,g.GOLD)
+	for i in range(9,15):
+		var p := position(i,g.minutes)
+		if view.has_point(p):
+			g._draw_avatar(p,Vector2.DOWN,g.minutes*2,g,i+10)
+
+
+static func map_icons(g, origin: Vector2, factor: float) -> void:
+	for i in 3:
+		var d: Vector2 = origin+DOORS[i]*factor
+		var h: float = [15,28,42,54][g.zoom_level]
+		g.overlay.draw_texture_rect_region(FRONT,Rect2(d-Vector2(h*0.42,h),Vector2(h*0.84,h)),facade(i))
+	if g.zoom_level>0:
+		for i in 3:
+			var at: Vector2 = origin+SQUARE[i]*factor
+			g.overlay.draw_texture_rect_region(MARKET,Rect2(at-Vector2(10,22),Vector2(20,22)),GOODS[i])
+	for i in range(9,15):
+		g.overlay.draw_circle(origin+position(i,g.minutes)*factor,3,Color("#aef8ee"))
+
+
+static func contact(g) -> int:
+	var first: int = (g.room-g.Room.PUB)*3
+	if g.inside.y<=153 and absf(g.inside.x-240)<55:
+		return first
+	if g.inside.distance_to(Vector2(88,146))<27:
+		return first+1
+	if g.inside.distance_to(Vector2(394,146))<27:
+		return first+2
+	return -1
+
+
+static func interior(g) -> void:
+	var n: int = g.room-g.Room.PUB
+	var source := Rect2(3,3+n*467,1116,462)
+	g.draw_texture_rect_region(ROOMS,Rect2(0,0,480,188),source)
+	g._draw_avatar(Vector2(240,84),Vector2.DOWN,0,g,10+n*3)
+	g.draw_texture_rect_region(ROOMS,Rect2(218,85,44,15),Rect2(source.position+Vector2(218,85)*source.size/Vector2(480,188),Vector2(44,15)*source.size/Vector2(480,188)))
+	g._draw_avatar(Vector2(88,146),Vector2.RIGHT,0,g,11+n*3)
+	g._draw_avatar(Vector2(394,146),Vector2.LEFT,0,g,12+n*3)
+	g._draw_person(g.inside)

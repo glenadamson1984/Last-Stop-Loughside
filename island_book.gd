@@ -1,9 +1,10 @@
 extends RefCounted
 
-const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie","Malachy"]
-const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore","Distillery"]
+const Town = preload("res://eastshore.gd")
+const PEOPLE := ["Maeve","Una","Niall","Rosie","Bríd","Finn","Finn McCool","Etta","Dessie","Malachy"] + Town.NAMES
+const PLACES := ["Café","Eastshore","Shop","Boat shed","Garage","Car yard","Shelter bell","Mournes","Café shore","Distillery"] + Town.PLACES
 # A moving neighbour has a live marker. Everyone else is met at a landmark.
-const VISITS := ["Maeve's café","Una","Niall's shop","Rosie","Bríd","Finn","Shelter bell","Mourne tent","Dessie's shore","Ballybracken"]
+const VISITS := ["Maeve's café","Una","Niall's shop","Rosie","Bríd","Finn","Shelter bell","Mourne tent","Dessie's shore","Ballybracken"] + ["The Copper Hare","The Copper Hare","The Copper Hare","Eastshore Vets","Eastshore Vets","Eastshore Vets","Harbour Surgery","Harbour Surgery","Harbour Surgery","Ciaran","Aoife","Owen","Kate","Bert","Leah"]
 const PORTRAITS := preload("res://art/neighbours.png")
 const NOTES := [
 	"I found two names scratched under the counter. Your grandad and mine. They built it on a wet Sunday with the door off the old phone box. That's why it still sticks.",
@@ -57,7 +58,11 @@ func close_to(person: String) -> bool:
 
 
 func portrait(g, index: int, box: Rect2) -> void:
-	if index<6:
+	if index>=10:
+		var cell := Town.FACES.get_size()/Vector2(5,3)
+		var i := index-10
+		g.overlay.draw_texture_rect_region(Town.FACES,box,Rect2(Vector2(i%5,floori(i/5.0))*cell,cell))
+	elif index<6:
 		g.overlay.draw_texture_rect_region(g.PORTRAITS,box,Rect2((index%3)*512,floori(index/3.0)*512,512,512))
 	else:
 		var tile := PORTRAITS.get_size()/2
@@ -73,9 +78,9 @@ func card(g) -> void:
 	g._label(Vector2(84,382),person,25,g.GOLD)
 	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
 	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
-	g._paragraph(Vector2(314,181),NOTES[row] if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
-	g._paragraph(Vector2(314,378),PERKS[row],556,18)
+	g._paragraph(Vector2(314,378),PERKS[row] if row<10 else "A one-off gift of five coins for the ferry fund.",556,18)
 	g._label(Vector2(44,507),"Up / Down   Change neighbour     •     "+visit_hint(g),16,MINT)
 
 
@@ -239,9 +244,11 @@ func draw(g) -> void:
 	if page == "Postcards":
 		card(g)
 	elif page == "Friends":
-		for i in PEOPLE.size():
+		var first := clampi(row-4,0,PEOPLE.size()-10)
+		g._label(Vector2(306,62),"Neighbour %d / %d" % [row+1,PEOPLE.size()],14,MINT)
+		for i in range(first,first+10):
 			var person: String = PEOPLE[i]
-			var y := 100+i*40
+			var y := 100+(i-first)*40
 			if i%2 == 0:
 				o.draw_rect(Rect2(44,y-25,872,40),PAPER)
 			if row==i:

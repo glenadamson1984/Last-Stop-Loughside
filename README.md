@@ -42,6 +42,10 @@ Press **Esc / Start** to pause. Click the Game, Map, Quests, Friends or Bakery t
 
 The controller name keyboard supports accented vowels. Use the D-pad and A to type, Y to change case, X to delete and RB to finish. B cancels.
 
+The Friends tab has 25 neighbours. Use Up and Down to scroll the list. The fifteen new residents each give five coins towards the ferry on your fifth day of conversation.
+
+Follow the road west from Niall's shop to your cottage. The northern trail leads into Hazel Wood and the western loop passes more berry bushes. In Eastshore, turn south at the main crossroads to reach Market Square. Visit The Copper Hare, Eastshore Vets and Harbour Surgery. Approach the counter or visitors and press **E / A**. Dr Dev can restore your health.
+
 After the cottage letter, look for Etta's tent on the ridge north of Eastshore Motors, Dessie on the shore below Maeve's café and a ringing red payphone west of the lighthouse on Beacon Island. Explore the Giant's Steps and Ballybracken Distillery to unlock a daily night-shift delivery. Friendship increases by one heart per person per day for conversations, visits and deliveries. Choose a neighbour under **Friends** with E / A to see their postcard and perk. After reading Grandad's letter, press **M / View** on a neighbour or their postcard to preview a visit. Confirm to pin their location, or back out to keep your old route. Una, Bríd, Finn and Rosie have moving pins that follow their walks. Return the giant's lace and reach three hearts with Etta to unlock **The Last Frame**. Take her camera to the summit cairn, bring her the film and collect the print the next day. A personal note opens at three hearts and a unique perk takes effect at five. For instance, Maeve teaches you to keep the stove burning longer and Dessie gives you two extra seconds for each fishing strike.
 
 ## Bakery ledger
@@ -56,7 +60,7 @@ Choose **Bakery** on the pause menu. Review each cost and confirm a second time 
 | Delivery depot | 185 | 4 | 3 | 1 |
 | Loughside Bakehouse | 360 | 5 | 5 | 2 |
 
-From level 3, visit the new shop on the road west of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
+From level 3, visit the new shop on the road east of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
 
 Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and expected profit of a shift before you spend. The book keeps the five most recent paid shifts, with the day each started. Lifetime totals include older shifts. When a hand delivery is ready, press **E / A** in Accounts to pin Niall's shop and resume play.
 

@@ -64,7 +64,8 @@ const TREE_ART := Rect2(1041, 26, 490, 514)
 const FERRY_ART := preload("res://art/ferry.png")
 const OVEN_ART := Rect2(574, 614, 275, 336)
 const PIER_ART := Rect2(884, 646, 644, 305)
-enum Room { OUTSIDE, HOME, CAFE }
+enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP }
+const Town = preload("res://eastshore.gd")
 const INTERIORS := preload("res://art/interiors.png")
 const FARM := preload("res://art/farm.png")
 const MOTORS := preload("res://art/motors.png")
@@ -92,11 +93,11 @@ const BEACON_BOARDING := Vector2(779, -211)
 const BEACON_DOOR := Vector2(779, -603)
 const LIGHTHOUSE := Rect2(747, -754, 64, 138)
 const BERTHS := [WEST_BERTH, EAST_BERTH, BEACON_BERTH]
-const COTTAGE := Rect2(47, 194, 87, 48)
-const COTTAGE_DOOR := Vector2(89, 252)
+const COTTAGE := Rect2(-552, 194, 87, 48)
+const COTTAGE_DOOR := Vector2(-510, 252)
 const SHOP := Rect2(151, 143, 90, 54)
 const SHOP_DOOR := Vector2(190, 207)
-const OVEN := Vector2(146, 231)
+const OVEN := Vector2(-453, 231)
 const WHEAT_PLOT := Vector2(78, 411)
 const QUERN := Vector2(159, 415)
 const FLOUR_PRICE := 3
@@ -261,7 +262,8 @@ func _ready() -> void:
 				var spot := (centre + Vector2(rng.randf_range(-65, 65), rng.randf_range(-46, 46))).round()
 				if _inland(spot, area, -46) and not _reserved(spot):
 					groves.append(spot)
-	for road: Rect2 in ROADS:
+	# Keep the original bush indices for saved harvest times.
+	for road: Rect2 in ROADS.slice(0,ROADS.size()-Town.EXTENSIONS.size()):
 		if maxf(road.size.x, road.size.y) < 260:
 			continue
 		for i in range(6):
@@ -269,8 +271,19 @@ func _ready() -> void:
 			if road.size.y > road.size.x:
 				spot = road.position + Vector2(road.size.x + 20, road.size.y * rng.randf())
 			if _can_walk(spot) and not Rect2(0, 65, 300, 414).has_point(spot) and spot.distance_to(CAFE_DOOR) > 70:
+				if Rect2(1640,520,1030,347).has_point(spot):
+					spot = Vector2(2420+int(spot.x)%140,875+int(spot.y)%35)
 				bushes.append(spot)
 	bushes.append(Vector2(13, 326))
+	# Keep extra woods independent of the original berry and grove seeds.
+	var forest := RandomNumberGenerator.new()
+	forest.seed = 199209
+	for i in 1050:
+		var point := Vector2(forest.randi_range(-1030,-315),forest.randi_range(-295,850))
+		if _inland(point,WEST_LAND,-45) and not _reserved(point):
+			groves.append(point)
+	for point in Town.BERRIES:
+		bushes.append(point)
 	groves.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
 	woods.index_trees(groves)
 	_register_axis("pan_left", JOY_AXIS_RIGHT_X, -1.0)
@@ -590,6 +603,8 @@ func _update_camera(delta: float, snap: bool = false) -> void:
 	if stage != Stage.SAILING:
 		var focus := minf(subject.distance_to(BEACON_DOOR), subject.distance_to(CAFE_DOOR))
 		look_ahead += 37.0 * (1.0 - smoothstep(28.0, 145.0, focus))
+		for door: Vector2 in Town.DOORS:
+			look_ahead += 42.0*(1.0-smoothstep(45,166,subject.distance_to(door)))
 		var landmark := minf(subject.distance_to(coast_trip.DISTILLERY),subject.distance_to(coast_trip.STEPS))
 		landmark = minf(landmark,subject.distance_to(mournes.TENT))
 		look_ahead += 55.0 * (1.0-smoothstep(24,153,landmark))
@@ -694,26 +709,25 @@ func _apply_game_state(state: Dictionary) -> void:
 		velocity = Vector2.ZERO
 	if map_version == 1:
 		_migrate_location()
-	if room == Room.OUTSIDE and stage != Stage.SAILING and woods.nearby(player,true,driving).is_finite():
-		# Older saves let players stand inside a trunk. Prefer the nearest open ground.
-		_relocate_from_tree()
+	if room == Room.OUTSIDE and stage != Stage.SAILING and (Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
+		player = _nearest_open(player)
+		if driving:
+			van = player
+	if van_owned and not driving and (Town.blocked(van) or COTTAGE.grow(5).has_point(van) or woods.nearby(van,true,true).is_finite()):
+		van = _nearest_open(van)
 	time = 0.0
 	walk_phase = 0.0
 	notice_time = 0.0
 	_update_camera(0.0, true)
 
 
-func _relocate_from_tree() -> void:
-	for radius in range(8,97,8):
+func _nearest_open(origin: Vector2) -> Vector2:
+	for radius in range(8,193,8):
 		for step in 16:
-			var candidate := (player + Vector2.from_angle(step * TAU / 16) * radius).round()
+			var candidate := (origin + Vector2.from_angle(step * TAU / 16) * radius).round()
 			if _can_walk(candidate):
-				player = candidate
-				if driving:
-					van = candidate
-				return
-	player = _boarding_point()
-	driving = false
+				return candidate
+	return _boarding_point()
 
 
 func _migrate_location() -> void:
@@ -872,7 +886,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 		var movement := direction * 92.0 * delta * (0.85 if tired else 1.0)
 		for offset in [Vector2(movement.x, 0), Vector2(0, movement.y)]:
 			var candidate: Vector2 = inside + offset
-			var floor_y := 119 if room == Room.CAFE else 102
+			var floor_y := 137 if room>=Room.PUB else (119 if room == Room.CAFE else 102)
 			if room == Room.HOME and candidate.x < 84:
 				floor_y = 163
 			if Rect2(15, floor_y, 450, 181 - floor_y).has_point(candidate):
@@ -905,7 +919,7 @@ func _walk(direction: Vector2, delta: float) -> void:
 
 
 func _can_walk(point: Vector2) -> bool:
-	if coast_trip.blocked(point):
+	if Town.blocked(point) or coast_trip.blocked(point):
 		return false
 	if bakery.level >= 3 and bakery.WALL.has_point(point):
 		return false
@@ -1034,6 +1048,9 @@ func _talk(who: String, line: String) -> void:
 func _room_action() -> String:
 	if inside.distance_to(EXIT) <= 15:
 		return "Go outside"
+	if room>=Room.PUB:
+		var visitor := Town.contact(self)
+		return "Talk to "+Town.NAMES[visitor] if visitor>=0 else ""
 	if room == Room.CAFE and inside.y <= 139 and absf(inside.x - 240) < 132:
 		if orders.picnic and post.step == Post.Step.CAFE:
 			return "Give Maeve the blue letter"
@@ -1064,6 +1081,11 @@ func _bake() -> void:
 
 
 func _inside_interaction() -> void:
+	if room>=Room.PUB and _room_action()!="Go outside":
+		var visitor := Town.contact(self)
+		if visitor>=0:
+			Town.speak(self,visitor)
+		return
 	match _room_action():
 		"Read Grandad's note":
 			legacy.step = legacy.Step.HOME
@@ -1077,7 +1099,7 @@ func _inside_interaction() -> void:
 			_start_scene("return")
 		"Go outside":
 			var from_cafe := room == Room.CAFE
-			player = CAFE_DOOR if from_cafe else COTTAGE_DOOR
+			player = Town.DOORS[room-Room.PUB] if room>=Room.PUB else (CAFE_DOOR if from_cafe else COTTAGE_DOOR)
 			room = Room.OUTSIDE
 			_update_camera(0.0, true)
 			if from_cafe and cafe_open and not legacy.pending() and chapter.step == Chapter.Step.QUIET:
@@ -1401,6 +1423,10 @@ func _local_action() -> String:
 		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or _near_resident(2, SALES, 33) or _near_resident(3, GARAGE, 33):
 			return "Move clear to park"
 		return "Park the van"
+	if room==Room.OUTSIDE and stage==Stage.EXPLORE:
+		var greeting := Town.prompt(self)
+		if greeting!="":
+			return greeting
 	if player.distance_to(CAFE_DOOR) <= 27:
 		return "Enter the café"
 	if player.distance_to(SALES) < 31:
@@ -1445,6 +1471,8 @@ func _interact() -> void:
 		return
 	var action := _local_action()
 	if not action.is_empty():
+		if Town.street_action(self,action):
+			return
 		match action:
 			"Enter the café":
 				_enter(Room.CAFE)
@@ -1668,6 +1696,9 @@ func _enter(destination: Room) -> void:
 
 
 func _draw_interior() -> void:
+	if room>=Room.PUB:
+		Town.interior(self)
+		return
 	var source_y := 0 if room == Room.HOME else 627
 	draw_texture_rect_region(INTERIORS, Rect2(0, 0, 480, 188), Rect2(0, source_y, 1254, 627))
 	if room == Room.CAFE:
@@ -1718,6 +1749,7 @@ func _draw() -> void:
 	_draw_cafe()
 	_draw_village()
 	_draw_trees()
+	Town.draw(self)
 	_draw_home_island()
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
@@ -1905,7 +1937,7 @@ func _draw_land(area: Rect2) -> void:
 
 const ROADS := [
 	Rect2(818, 850, 23, 289), Rect2(733, 987, 110, 21), Rect2(821, 1041, 174, 23), Rect2(822, 1114, 157, 22),
-	Rect2(-941, 267, 1199, 36), Rect2(104, 290, 35, 70), Rect2(79, 238, 22, 45),
+	Rect2(-941, 267, 1199, 36), Rect2(104, 290, 35, 70), Rect2(-521, 238, 22, 45),
 	Rect2(179, 197, 24, 85), Rect2(190, 291, 22, 81), Rect2(70, 352, 121, 20),
 	Rect2(70, 364, 20, 27), Rect2(149, 365, 20, 30), Rect2(-369, -193, 25, 1004),
 	Rect2(-842, 651, 759, 23), Rect2(1374, 209, 50, 22), Rect2(1401, 210, 23, 66),
@@ -1914,10 +1946,12 @@ const ROADS := [
 	Rect2(1852, 536, 24, 39), Rect2(2132, 536, 24, 39), Rect2(2571, 536, 24, 39),
 	Rect2(766, -617, 26, 348), Rect2(482, -486, 606, 22), Rect2(565, -974, 22, 507),
 	Rect2(566, -974, 410, 23)
-]
+] + Town.EXTENSIONS
 
 
 func _reserved(point: Vector2) -> bool:
+	if Town.reserved(point) or Rect2(-615,82,252,185).has_point(point):
+		return true
 	if Rect2(521,-1175,528,249).has_point(point):
 		return true
 	if Rect2(-315,74,310,197).has_point(point) or Rect2(1870,-510,590,295).has_point(point):
@@ -2066,22 +2100,22 @@ func _draw_tree(point: Vector2) -> void:
 
 
 func _draw_home_island() -> void:
-	for bed: Rect2 in [Rect2(40, 235, 33, 15), Rect2(108, 237, 25, 14), Rect2(206, 240, 35, 23), Rect2(154, 302, 27, 20)]:
+	for bed: Rect2 in [Rect2(-559, 235, 33, 15), Rect2(-491, 237, 25, 14), Rect2(206, 240, 35, 23), Rect2(154, 302, 27, 20)]:
 		_terrain(bed, Vector2(627, 627))
-	draw_texture_rect_region(HARBOUR, Rect2(35, 145, 109, 100), COTTAGE_ART)
+	draw_texture_rect_region(HARBOUR, Rect2(-564, 145, 109, 100), COTTAGE_ART)
 	draw_texture_rect_region(HARBOUR, Rect2(140, 109, 109, 92), SHOP_ART)
 	if burn_time > 0.0:
 		for i in range(4):
 			var rise := fposmod(time * 12.0 + i * 8.0, 32.0)
 			var drift := sin(time + i) * 3.0 + rise * 0.3
-			draw_circle(Vector2(126.0 + drift, 151.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
+			draw_circle(Vector2(-473.0 + drift, 151.0 - rise), 3.0 + rise * 0.09, Color(0.9, 0.91, 0.84, 0.65 - rise * 0.015))
 	draw_texture_rect_region(FARM, Rect2(183, 334, 44, 36), Rect2(526, 211, 442, 345))
 	if not bike_owned:
 		draw_texture_rect_region(FARM, Rect2(211, 198, 35, 28), Rect2(1028, 134, 469, 390))
 
 
 func _draw_bakery_landmarks() -> void:
-	draw_texture_rect_region(HARBOUR, Rect2(129, 201, 32, 36), OVEN_ART)
+	draw_texture_rect_region(HARBOUR, Rect2(-470, 201, 32, 36), OVEN_ART)
 	var bed := Rect2(22, 642, 465, 286)
 	if crop == Crop.RIPE:
 		bed.position.x = 1039
@@ -2186,7 +2220,12 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	var shoes := Color("#fff6de") if footwear == 0 else Color("#784535")
 	var top: Color = TOP_COLORS[top_color]
 	var trousers: Color = TROUSER_COLORS[trouser_color]
-	if villager > 0:
+	if villager>=10:
+		hair = Color(Town.HAIR[villager-10])
+		top = Color(Town.COATS[villager-10])
+		trousers = TROUSER_COLORS[0]
+		shoes = Color("#503830")
+	elif villager > 0:
 		hair = [Color.WHITE, Color("#bc663f"), Color("#504335"), Color("#dfa858"), Color("#a7a7a0"), Color("#e6d9c6"),Color("#632e39"),Color("#cec3a5")][villager]
 		top = [Color.WHITE, Color("#b64437"), Color("#357574"), Color("#345679"), Color("#2560a6"), Color("#814678"),Color("#e3a831"),Color("#39854c")][villager]
 		trousers = TROUSER_COLORS[0]
@@ -2196,6 +2235,9 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		"s": Color("#ffca94"), "r": Color("#cc795f"), "t": top, "T": top.lightened(0.27),
 		"b": top.darkened(0.32), "p": trousers, "P": trousers.lightened(0.24), "w": shoes
 	}
+	if villager in [13,16,24]:
+		palette.s = Color("#a75d3e")
+		palette.r = Color("#763f33")
 	var side := absf(facing.x) > absf(facing.y)
 	var back := not side and facing.y < 0
 	var mirror := side and facing.x < 0
@@ -2235,7 +2277,7 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		_sprite_pixels(target, anchor + Vector2(0, 13 - step), sleeve, palette, false)
 		_sprite_pixels(target, anchor + Vector2(10, 13 + step), sleeve, palette, false)
 	_sprite_pixels(target, anchor, head, palette, mirror)
-	if villager in [1, 3, 4] or (villager == 0 and character_style == 0):
+	if villager in [1,3,4,11,13,17,20,22,24] or (villager == 0 and character_style == 0):
 		var locks := ["#hd#", "#hd#", "#dd#", ".#d#", "..##"]
 		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
 		if not side:
@@ -2365,6 +2407,7 @@ func _destinations() -> Array:
 	# Append unlocks so buying the bakehouse cannot shift a live north coast pin.
 	if bakery.level>=3:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
+	Town.destinations(self,places)
 	return places
 
 
@@ -2455,6 +2498,7 @@ func _draw_chart() -> void:
 			continue
 		overlay.draw_rect(Rect2(origin + road.position*scale_factor,road.size*scale_factor),Color("#ddbd82"))
 	chart.draw(self,origin,scale_factor)
+	Town.map_icons(self,origin,scale_factor)
 	for i in islands.size():
 		if zoom_level > 0:
 			continue
@@ -2645,6 +2689,9 @@ func _draw_hud() -> void:
 		objective = "Home  /  Cottage" if room == Room.HOME else "Maeve's café"
 		home_action = _room_action()
 		detail = "Walk to the red mat to leave"
+		if room>=Room.PUB:
+			objective = Town.TITLES[room-Room.PUB]
+			detail = "Walk to the counter or a visitor  •  Exit on red mat"
 		if tired and room == Room.HOME:
 			detail = "Walk left to the bed to sleep"
 		if room == Room.CAFE and not cafe_open:
@@ -3325,7 +3372,7 @@ func _cold() -> bool:
 
 
 func _losing_heat() -> bool:
-	return _cold() and burn_time <= 0.0 and room != Room.CAFE
+	return _cold() and burn_time <= 0.0 and room < Room.CAFE
 
 
 func _warmth(delta: float) -> void:
@@ -3334,7 +3381,7 @@ func _warmth(delta: float) -> void:
 		health = maxf(1,health - delta * 0.28)
 		if previous == 100 or (previous >= 25 and health < 25):
 			_show_notice("Cold! Feed the cottage burner.")
-	elif room == Room.CAFE or (room == Room.HOME and burn_time > 0):
+	elif room >= Room.CAFE or (room == Room.HOME and burn_time > 0):
 		health = minf(100, health + delta * 3.0)
 
 
@@ -3346,11 +3393,13 @@ func _atmosphere() -> void:
 	var dusk := clampf(0.17 - sunlight * 0.42, 0, 0.55)
 	overlay.draw_rect(bounds, Color(0.05,0.08,0.25,dusk))
 	if dusk > 0.01:
-		var lamps := [Vector2(103,206),Vector2(195,163),Vector2(1504,222),Vector2(223,197),Vector2(953,994)]
+		var lamps := [Vector2(-496,206),Vector2(195,163),Vector2(1504,222),Vector2(223,197),Vector2(953,994)]
 		if beacon_lit:
 			lamps.append(Vector2(779,-726))
 		for house: Rect2 in VILLAGE_HOUSES:
 			lamps.append(house.get_center())
+		for door in Town.DOORS:
+			lamps.append(door-Vector2(0,51))
 		for origin: Vector2 in lamps:
 			var at := (origin - camera.position) * CAMERA_ZOOM + VIEW_SIZE * 0.5
 			if bounds.grow(34).has_point(at):

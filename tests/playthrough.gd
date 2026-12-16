@@ -32,6 +32,7 @@ func test() -> void:
 	lost_island()
 	side_stories()
 	bakery_progression()
+	eastshore()
 	friendships()
 	climate()
 	bedtime()
@@ -42,6 +43,69 @@ func test() -> void:
 	await create_timer(.25).timeout
 	print("PASS complete")
 	quit()
+
+
+func eastshore() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen = g.Screen.PLAY
+	g.stage = g.Stage.EXPLORE
+	g.cafe_open = true
+	g.legacy.step = g.legacy.Step.HOME
+	g.docked_berth = g.EAST_BERTH
+	g.ferry = g.EAST_BERTH
+	g.player = g.CAFE_DOOR
+	verify(g.book.PEOPLE.size()==25 and g.COTTAGE_DOOR.distance_to(g.SHOP_DOOR)>600)
+	walk(Vector2(1500,284))
+	walk(Vector2(1954,284))
+	walk(Vector2(1954,822))
+	for i in 3:
+		var door = g.Town.DOORS[i]
+		walk(Vector2(door.x,822))
+		walk(door)
+		verify(not g._can_walk(door-Vector2(0,38)))
+		g._interact()
+		verify(g.room==g.Room.PUB+i)
+		reload_game()
+		verify(g.room==g.Room.PUB+i)
+		if i==2:
+			g.health=35
+		for target in [Vector2(240,144),Vector2(88,148),Vector2(394,148)]:
+			walk(target)
+			g._interact()
+			verify(g.conversation!="")
+			g._interact()
+		walk(g.EXIT)
+		g._interact()
+		verify(g.room==g.Room.OUTSIDE and g.player==door)
+		walk(Vector2(door.x,822))
+	verify(g.health==100)
+	for i in range(9,15):
+		for minute in [480,495,510,525]:
+			g.player = g.Town.position(i,minute)
+			verify(g._can_walk(g.player))
+		g.player=g.Town.position(i,g.minutes)
+		g._interact()
+		verify(g.speaker==g.Town.NAMES[i].to_upper() and g.conversation!="")
+		g._interact()
+	reload_game()
+	for who in g.Town.NAMES:
+		verify(g.book.hearts.get(who,0)==1)
+	g.docked_berth=g.WEST_BERTH
+	g.player=g.COTTAGE_DOOR
+	walk(Vector2(-510,285))
+	walk(Vector2(-648,285))
+	walk(Vector2(-648,-129))
+	walk(Vector2(-357,-129))
+	walk(Vector2(-357,285))
+	walk(Vector2(190,285))
+	walk(g.SHOP_DOOR)
+	var old = g._game_state()
+	old.player = g.COTTAGE.get_center()
+	old.van_owned = true
+	old.van = g.Town.DOORS[0]-Vector2(0,30)
+	g._apply_game_state(old)
+	verify(g._can_walk(g.player) and g._can_walk(g.van))
+	print("PASS 25 friends, town venues, GP visit, forest trail and moved buildings")
 
 
 func friendships() -> void:
@@ -99,7 +163,7 @@ func friendships() -> void:
 	g.player=g.SHOP_DOOR
 	g._interact()
 	verify(g.coins==before+9)
-	print("PASS ten neighbour bonuses and heart limits")
+	print("PASS neighbour bonuses and 25 heart limits")
 
 
 func bakery_progression() -> void:
