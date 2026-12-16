@@ -30,6 +30,75 @@ const GARDEN := [
 ]
 
 
+const HOLIDAY := [
+	[
+		"Erin's got a lantern walk on in Market Square. Take your coat. It's a brave night for drying washing if you can keep hold of it.",
+		"I gave our turnip a fierce face. Sophie gave him a name. Hard to be scared of a Bernard.",
+		"Bernard's scared of the dark. That's why I put a wee light in his head.",
+		"Cookie growls at the turnip. The reflection in the window growls back."
+	],[
+		"Erin needs a hand with the parcels in Market Square. Leave the dishes, love. They're going nowhere.",
+		"The star's cut from an old ferry ticket. Turn it round and you can still see the price.",
+		"I tied a wee bow on Cookie's present. He's untied it four times already.",
+		"Cookie sniffs the same parcel for the fifth time. One corner is suspiciously damp."
+	]
+]
+const AFTER_BELLS := [
+	[
+		"All those wee bells, right across the water. I turned the wireless off and opened the window.",
+		"I taught Bernard the tune. He's class at the quiet bits.",
+		"Did you hear a tiny bell at the end? That was me with a spoon and a cup.",
+		"Cookie yawns beside the lantern, finally at peace with Bernard."
+	],[
+		"Your grandad told me once this house was too quiet. You should've heard the three of them joining in.",
+		"We rang the spoons off the mugs. I chipped mine a wee bit. Don't tell Mum.",
+		"My spoon went ting and Joshua's went clunk. Cookie did the singing.",
+		"Cookie gives a soft, tuneful howl. Sophie applauds from the rug."
+	]
+]
+
+
+static func decorate(g) -> void:
+	var date: int=g._day()%112
+	var at := Vector2(376,116)
+	if date in [80,81,82]:
+		g.festival.token(g,at,false)
+	if date<104:
+		return
+	var palette := {"#":Color("#293336"),"b":Color("#7f4334"),"g":Color("#156052"),"G":Color("#389358"),"y":Color("#ffcf59"),"w":Color("#fff6be"),"r":Color("#db434b")}
+	g.draw_set_transform(at,0,Vector2.ONE*2)
+	g._sprite_pixels(g,Vector2(-9,-25),[
+		".........y.........",
+		".......yywyy.......",
+		"........yyy........",
+		".......y.#.y.......",
+		"........#G#........",
+		".......#GGg#.......",
+		".......#Gyg#.......",
+		"......#GGggg#......",
+		".....#GrggGGg#.....",
+		"....#GGggGGgrg#....",
+		"....###GGggg###....",
+		"......#gggyg#......",
+		".....#ggyygGg#.....",
+		"....#yyyggGGgg#....",
+		"...#GgggGGggGrg#...",
+		"..####GGgrggg####..",
+		"....#GrggggGGg#....",
+		"...#GggggGGggyg#...",
+		"..#gggGGggyyyggg#..",
+		".#GGGgyyyygggGrgg#.",
+		"#ggyyyggrggg#######",
+		"#######bbb###......",
+		"......#bbbb#.......",
+		"......#bbbb#.......",
+		"......######......."],palette,false)
+	for p in [Vector2(-4,-16),Vector2(3,-11),Vector2(-6,-6),Vector2(4,-8)]:
+		g.draw_rect(Rect2(p,Vector2.ONE),palette.w if sin(g.time*3+p.x)>0 else palette.y)
+	g.draw_set_transform(Vector2.ZERO)
+	g.festival.token(g,at+Vector2(-12,3),true)
+
+
 static func blocked(point: Vector2) -> bool:
 	for rail: Rect2 in RAILS:
 		if rail.has_point(point):
@@ -78,6 +147,9 @@ static func chat(g,i: int) -> void:
 		line=WAITING[i] if g.legacy.step<g.legacy.Step.NOTE else GARDEN[i]
 	elif g.legacy.step==g.legacy.Step.NOTE and i==0:
 		line="We're in at last, love. There's something on the table by the stove. That's your grandad's writing, isn't it?"
+	var kind: int=g.festival.today(g)
+	if kind in [0,1]:
+		line=AFTER_BELLS[kind][i] if g.festival.played else HOLIDAY[kind][i]
 	g._talk(NAMES[i].to_upper(),line)
 
 

@@ -102,6 +102,4 @@ static func draw(g, objective: String, detail: String, clock: String, day: int, 
 		g._label(Vector2(851,516),"B  Bag  %d"%g._used(),16,GOLD)
 	if g.notice_time>0:
 		tag(g,Vector2(12,98 if indoors else 447),g.notice,570,16,GOLD)
-	if detail.begins_with("Explore freely"):
-		detail="View  Map    X  Log    Start  Pause" if controller else "M  Map    J  Log    Esc  Pause"
 	tag(g,Vector2(948-mini(610,width(detail,18)+27) if on_left else 12,492),detail,610,18,LIGHT)

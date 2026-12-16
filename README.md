@@ -6,7 +6,7 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 ## Coming home
 
-Laura, Joshua, little Sophie and Cookie arrive with you. Follow the road west and enter the fenced garden through the gap opposite the front door. The family waits there until you unlock the cottage. Once you have read Grandad’s note, look for them in the garden on dry, mild afternoons from noon to five. At other times they stay inside. Stand nearby and use C or Y to chat or pet Cookie.
+Laura, Joshua, little Sophie and Cookie arrive with you. Follow the road west and enter the fenced garden through the gap opposite the front door. The family waits there until you unlock the cottage. Once you have read Grandad’s note, look for them in the garden on dry, mild afternoons from noon to five. At other times they stay inside. Stand nearby and use C or Y to chat or pet Cookie. Look for the carved turnip and Christmas tree at home each year. Talk to the family on festival mornings and again after the school bells ring across the lough.
 
 The floating display keeps time, coins, health and your next task in the corners. Check your bag with B for stock, or see supplies in the cottage and shop. The indoor camera follows you along the room.
 

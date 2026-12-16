@@ -2083,6 +2083,7 @@ func _draw_interior() -> void:
 		draw_circle(Vector2(194,37),3,IVORY)
 	if room==Room.HOME:
 		kitchen.draw(self)
+		Family.decorate(self)
 	if room==Room.HOME and tape.step>=4:
 		tape.desk(self)
 	if room==Room.HOME and legacy.step==legacy.Step.NOTE:
@@ -3137,7 +3138,7 @@ func _draw_hud() -> void:
 				objective = _rowan_objective()
 			elif _post_active():
 				objective = post.objective(_day())
-			detail = "Explore freely   •   %s to pause" % ("Start" if controller else "Esc")
+			detail = "View  Map    X  Log    Start  Pause" if controller else "M  Map    J  Log    Esc  Pause"
 			if player.distance_to(_boarding_point()) <= 24.0:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
