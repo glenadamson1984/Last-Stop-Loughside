@@ -1363,12 +1363,15 @@ func festivals() -> void:
 		g.player=f.SQUARE
 		g._interact()
 		finish_scene(f.ENCORE[kind])
+		reload_game()
+		verify(f.has_song(kind))
 		verify(f.played and f.prompt(g)=="" and g.tracked=="" and g.book.quests(g)[2][2])
 		verify("Last chance" not in g._sleep_note(g._day()+1))
 	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
 	g._rest_until((112+82)*1440.0+500)
 	verify(f.step==0 and f.today(g)==0)
+	verify(f.songs==3 and not f.played)
 	g.player=f.SQUARE
 	g._interact()
 	g._advance_scene(true)
@@ -1950,6 +1953,19 @@ func menus() -> void:
 		await pad(JOY_BUTTON_B)
 		verify(g.festival.replay==-1 and g.book.page=="Calendar" and not g.chapter.playing())
 		verify(g.minutes==prior_time and g.coins==prior_coins and g.festival.save()==prior_event)
+	g.book.row=108
+	await key(KEY_C)
+	verify(g.festival.replay==-1)
+	g.festival.songs=3
+	for kind in 2:
+		g.book.row=g.festival.DATES[kind]
+		await pad(JOY_BUTTON_Y)
+		verify(g.chapter.scene==g.festival.ENCORE[kind])
+		g.festival.playback(g,2.5)
+		await key(KEY_E)
+		await key(KEY_E)
+		verify(g.festival.replay==-1 and g.minutes==prior_time and g.coins==prior_coins)
+	g.festival.songs=0
 	g.festival.keepsakes=0
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(g.book.page=="")

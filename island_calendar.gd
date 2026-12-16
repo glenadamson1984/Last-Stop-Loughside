@@ -79,8 +79,9 @@ static func click(g, point: Vector2) -> void:
 
 static func handle(g) -> void:
 	var book=g.book
-	if Input.is_action_just_pressed("journal"):
-		g.festival.watch(g,g.festival.DATES.find(book.row))
+	var choir := Input.is_action_just_pressed("chat")
+	if Input.is_action_just_pressed("journal") or choir:
+		g.festival.watch(g,g.festival.DATES.find(book.row),choir)
 		g._redraw()
 		return
 	var steps := {"move_left":-1,"move_right":1,"move_up":-7,"move_down":7}
@@ -189,6 +190,8 @@ static func draw(g) -> void:
 	g._label(Vector2(641,374),"Showers 09:00–15:00" if g.VillageLife.wet_day(focus) else ("Cold all day" if season==3 else "Dry"),17,b.MINT)
 	if g.festival.can_replay(g,festival):
 		g._label(Vector2(641,402),"J / X    Replay the finale",16,accent)
+		if g.festival.has_song(festival):
+			g._label(Vector2(641,309),"C / Y    Play Five Little Bells",16,g.GOLD)
 	if visit(g)>=0:
 		g._label(Vector2(641,428),"M / View    Locate on map",16,g.GOLD)
 	g._label(Vector2(43,502),"Arrows / D-pad   Browse days      •      E / A   Today      •      Esc / B   Back",17,b.MINT)

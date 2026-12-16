@@ -45,20 +45,27 @@ var date := -1
 var step := 0
 var keepsakes := 0
 var replay := -1
+var songs := 0
 
 
 func can_replay(g, kind: int) -> bool:
 	return kind>=0 and (keepsakes & (1<<kind))!=0 and not g.chapter.playing()
 
 
-func watch(g, kind: int) -> void:
-	if can_replay(g,kind):
+func has_song(kind: int) -> bool:
+	return kind in [0,1] and (songs & (1<<kind))!=0
+
+
+func watch(g, kind: int, choir := false) -> void:
+	if can_replay(g,kind) and (not choir or has_song(kind)):
 		replay=kind
-		g.chapter.start(END[kind])
+		g.chapter.start(ENCORE[kind] if choir else END[kind])
 
 
 func playback(g, delta: float) -> void:
 	g.time+=delta
+	if g.chapter.scene in ENCORE:
+		ring(g,delta)
 	g.chapter.elapsed+=delta
 	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene"):
 		g.chapter.advance(true)
@@ -70,7 +77,7 @@ func playback(g, delta: float) -> void:
 
 
 func save() -> Dictionary:
-	return {"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
+	return {"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
 
 
 func restore(data: Dictionary) -> void:
@@ -83,6 +90,10 @@ func restore(data: Dictionary) -> void:
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
 	keepsakes=clampi(data.get("keepsakes",0),0,15)
+	songs=clampi(data.get("songs",0),0,3) & keepsakes
+	# Older saves only recorded the current year's performance.
+	if played and step==5 and date>=0 and date%112 in [82,108]:
+		songs |= 1<<DATES.find(date%112)
 
 
 func today(g) -> int:
@@ -245,6 +256,7 @@ func give(g, visitor: int) -> void:
 
 func complete(g, scene: String) -> void:
 	if scene in ENCORE and not played:
+		songs |= 1<<ENCORE.find(scene)
 		played=true
 		sync(g)
 		g._show_notice("The school bells   •   See you next year!")
@@ -342,12 +354,15 @@ func note(o,at: Vector2,tint: Color) -> void:
 func ring(g, delta: float) -> void:
 	if g.chapter.beat!=0:
 		return
-	if today(g)==0 and g.chapter.elapsed<2.35 and g.chapter.elapsed+delta>=2.35:
+	var kind := ENCORE.find(g.chapter.scene)
+	if kind<0:
+		return
+	if kind==0 and g.chapter.elapsed<2.35 and g.chapter.elapsed+delta>=2.35:
 		g.sound.play("bell",0.48,0.5)
 	for i in 5:
 		var strike := 0.25+0.38*i
 		if g.chapter.elapsed<strike and g.chapter.elapsed+delta>=strike:
-			g.sound.play("bell",0.55,TUNES[today(g)][i])
+			g.sound.play("bell",0.55,TUNES[kind][i])
 
 
 func film(g, beat: Array, pan: float) -> void:
@@ -369,6 +384,16 @@ func film(g, beat: Array, pan: float) -> void:
 		var y := fposmod(i*71+g.time*(30+i%18),355) if winter else 52+13*sin(i*0.38)
 		o.draw_rect(Rect2(i*14,y,4 if winter else 7,5),Color.WHITE if winter else g.GOLD)
 	if g.chapter.scene in ENCORE:
+		# The far shore answers the children's last note.
+		var reply: float = g.chapter.elapsed-2.35 if g.chapter.beat==0 else g.chapter.elapsed+0.25
+		if reply>=0 and winter:
+			for i in 12:
+				var light := Vector2(33+i*81,289+(i*17)%19)
+				if fposmod(reply*2.6-i*0.17,1.0)<0.53:
+					o.draw_circle(light,12,Color("#ffe08344"))
+					o.draw_rect(Rect2(light-Vector2(4,4),Vector2(8,8)),Color("#fff6c1"))
+		elif reply>=0 and reply<1.6:
+			note(o,Vector2(858,roundf(162-36*reply)),g.GOLD)
 		for i in 5:
 			var elapsed: float = g.chapter.elapsed-0.25-i*0.38
 			var ringing: bool = g.chapter.beat==0 and elapsed>=0 and elapsed<0.38
