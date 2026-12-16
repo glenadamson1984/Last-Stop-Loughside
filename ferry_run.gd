@@ -30,6 +30,7 @@ var equipped := int(Kit.Tool.NONE)
 var bag_open := false
 var cupboard := preload("res://cupboard.gd").new()
 var fish := 0
+var catches := preload("res://catch_book.gd").new()
 var cast_time := -1.0
 var bite_at := 0.0
 var reel_hits := 0
@@ -401,7 +402,7 @@ func _input(event: InputEvent) -> void:
 		if book.page=="Calendar":
 			Calendar.click(self,event.position)
 			return
-	if bag_open and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
+	if bag_open and not catches.opened and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
 		legacy.clicked = true
 	if event is InputEventMouseMotion and (map_open or book.page=="Map") and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		chart.pan(self,-event.relative)
@@ -480,6 +481,12 @@ func _physics_process(delta: float) -> void:
 			return
 	if screen == Screen.PLAY and not _dialogue_open() and not map_open:
 		if not journal_open:
+			if bag_open and (catches.opened or Input.is_action_just_pressed("journal")):
+				if Input.is_action_just_pressed("journal") or Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game"):
+					catches.opened=not catches.opened
+					legacy.clicked=false
+					_redraw()
+				return
 			if not bag_open and _season_input():
 				return
 			if Input.is_action_just_pressed("bag") or (bag_open and Input.is_action_just_pressed("pause_game")):
@@ -678,7 +685,7 @@ func _game_state() -> Dictionary:
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
-		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
+		"catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
 		"cupboard":cupboard.stock.duplicate(), "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
@@ -695,6 +702,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="catches":
+			catches.restore(state[key])
 		elif key=="tape_step":
 			tape.step=clampi(state[key],0,5)
 		elif key=="festival":
@@ -1373,6 +1382,8 @@ func _chapter_action() -> String:
 		return shore
 	var side: String = mournes.prompt(player,minutes)
 	if cafe_open and not side.is_empty():
+		if side=="Talk to Dessie" and catches.ready(self):
+			return catches.HAND_IN
 		return side
 	match chapter.step:
 		Chapter.Step.QUIET:
@@ -1416,6 +1427,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action==catches.HAND_IN:
+		catches.award(self)
+		return
 	if action!="" and action==festival.prompt(self):
 		festival.interact(self)
 		return
@@ -1520,6 +1534,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==catches.TITLE:
+		return catches.route(self)[0]
 	if tracked==tape.TITLE:
 		return tape.berth(self)
 	if book.current(self) in festival.TITLES:
@@ -1566,6 +1582,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==catches.TITLE:
+		return catches.route(self)[1]
 	if tracked==tape.TITLE:
 		return tape.target(self)
 	if book.current(self) in festival.TITLES:
@@ -1669,6 +1687,9 @@ func _interact() -> void:
 		return
 	if room != Room.OUTSIDE and not _dialogue_open():
 		_inside_interaction()
+		return
+	if stage!=Stage.SAILING and cast_time>=0 and equipped==Kit.Tool.ROD and _by_water():
+		_fish()
 		return
 	var quest_action := _chapter_action()
 	if not quest_action.is_empty():
@@ -1822,7 +1843,7 @@ func _trade() -> void:
 			else:
 				_show_notice("Bring a baked loaf to sell")
 		4:
-			_sell("fish", "trout", 5)
+			_sell("fish", "trout", catches.price())
 		5:
 			_sell("berries", "berries", 2)
 		6:
@@ -2034,7 +2055,11 @@ func _draw_contents() -> void:
 		_draw_season_prompt()
 		return
 	if bag_open:
+		if catches.opened:
+			catches.draw(self)
+			return
 		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"),legacy.step>0)
+		_label(Vector2(685,475),"X   Catch book" if input_hint.begins_with("Stick") else "J   Catch book",16,GOLD)
 		if legacy.step>0:
 			legacy.draw_pocket(self,input_hint.begins_with("Stick"))
 		return
@@ -2400,7 +2425,7 @@ func _draw_shop_menu() -> void:
 		"Buy yeast  ·  %d coin" % YEAST_PRICE,
 		"Buy wheat seed  ·  %d coins" % SEED_PRICE,
 		"Sell a loaf  ·  +%d coins" % _sale_price(),
-		"Sell trout  ·  +5 coins  (%d)" % fish,
+		"Sell trout  ·  +%d coins  (%d)" % [catches.price(),fish],
 		"Sell berries  ·  +2 coins  (%d)" % berries,
 		"Sell wood  ·  +1 coin  (%d)" % wood,
 		"Sell  ‹ %s ›  ·  +1 coin  (%d)" % [SPARE_NAMES[spare_item], get(SPARES[spare_item])],
@@ -2914,7 +2939,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==tape.TITLE:
+			if tracked==catches.TITLE:
+				objective=catches.objective()
+			elif tracked==tape.TITLE:
 				objective=tape.TASKS[tape.step]
 			elif book.current(self) in festival.TITLES:
 				objective=festival.objective(self)
@@ -3003,7 +3030,7 @@ func _draw_hud() -> void:
 	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 	if cast_time>=bite_at and cast_time>=0:
 		_draw_reel(controller)
-		detail = "Three green stops land the catch"
+		detail = "Brass reel   •   Three green stops" if catches.awards>0 else "Three green stops land the catch"
 	else:
 		_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
 		overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
@@ -3292,7 +3319,7 @@ func _fish() -> void:
 		return
 	stopped_at = _reel_position()
 	reel_pause = 0.32
-	if stopped_at < GREEN_EDGE or stopped_at > 1.0-GREEN_EDGE:
+	if stopped_at < _green_edge() or stopped_at > 1.0-_green_edge():
 		reel_hits = 0
 		sound.play("splash",0.45,0.7)
 		return
@@ -3306,8 +3333,12 @@ func _fish() -> void:
 		_start_scene("rowan_catch")
 	elif _space():
 		fish += 1
-		_show_notice("Caught a trout   •   %d in bag" % fish)
+		catches.record(self)
 	cast_time = -1.0
+
+
+func _green_edge() -> float:
+	return 0.30 if catches.awards>0 else GREEN_EDGE
 
 
 func _reel_position() -> float:
@@ -3334,7 +3365,7 @@ func _draw_reel(controller: bool) -> void:
 	_label(Vector2(348,31),"%d / 3 in a row" % reel_hits,17,GOLD)
 	var bar := Rect2(28,47,444,22)
 	overlay.draw_rect(bar,Color("#ce4b48"))
-	var target := Rect2(28+444*GREEN_EDGE,47,444*(1-2*GREEN_EDGE),22)
+	var target := Rect2(28+444*_green_edge(),47,444*(1-2*_green_edge()),22)
 	overlay.draw_rect(target,Color("#35be80"))
 	overlay.draw_rect(target,IVORY,false,2)
 	var cursor := 28+roundf(444*_reel_position())
@@ -3394,6 +3425,11 @@ func _draw_tool(at: Vector2) -> void:
 		var tip := hand + Vector2(14*side,-24)
 		draw_line(hand, tip, Color("#7b4929"), 2)
 		draw_line(hand, tip, GOLD, 1)
+		if catches.awards>0:
+			var spool := hand+Vector2(side*5,-3)
+			draw_circle(spool,3,INK)
+			draw_circle(spool,2,GOLD)
+			draw_circle(spool,1,Color("#975334"))
 		var bob := tip + Vector2(2 * side, 12)
 		if cast_time >= 0:
 			var flight := minf(1,cast_time/0.43)

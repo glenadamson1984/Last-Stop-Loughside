@@ -102,6 +102,7 @@ func interact(g, action: String) -> void:
 				lunch = 3
 				g.coins += 6
 				g._talk("DESSIE  /  +6 COINS","There's still a sandwich in it! Ah, no. That's a note. 'Less mustard tomorrow.' Cheeky wee hallion.")
+				g._show_notice("New quest   •   "+g.catches.TITLE)
 			else:
 				g._talk("DESSIE","Look by the mill on Home Island." if lunch == 1 else ["I'm fishing for my keys. Long story.","No bites today. I've forgotten the hook again.","I packed two lunches. He's brought a mate."].pick_random())
 		"Question the gull":

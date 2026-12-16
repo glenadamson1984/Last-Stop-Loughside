@@ -120,6 +120,8 @@ func quests(g) -> Array:
 		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if g.catches.available(g):
+			entries.append(g.catches.entry())
 		if g.tape.available(g):
 			entries.append(g.tape.entry())
 		if hearts.get("Seamus",0)>=2:
@@ -136,6 +138,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.catches.TITLE:
+		return "FISHING    /    DESSIE"
 	if title==g.tape.TITLE:
 		return "FRIENDSHIP    /    LEAH"
 	if title in g.festival.TITLES:
@@ -156,6 +160,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.catches.TITLE:
+		return "Brass reel with a wider green zone" if g.catches.awards==0 else "Two extra coins per trout"
 	if title==g.tape.TITLE:
 		return "A recording to play at home"
 	if title in g.festival.TITLES:
@@ -203,7 +209,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked==g.tape.TITLE or g.tracked in g.festival.TITLES:
+	if g.tracked in [g.tape.TITLE,g.catches.TITLE] or g.tracked in g.festival.TITLES:
 		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
@@ -314,7 +320,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title==g.tape.TITLE or title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.tape.TITLE,g.catches.TITLE] or title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

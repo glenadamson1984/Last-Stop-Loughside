@@ -34,6 +34,7 @@ func test() -> void:
 	lost_island()
 	morning_ferry()
 	festivals()
+	catch_book()
 	leahs_tape()
 	side_stories()
 	bakery_progression()
@@ -724,6 +725,7 @@ func lost_island() -> void:
 		g._advance_fishing(0.8,Vector2.ZERO)
 		g._interact()
 	finish_scene("rowan_catch")
+	verify(g.catches.totals[2]==0)
 	g.equipped = g.Kit.Tool.NONE
 	g._rest_until(56*1440+420)
 	g._interact()
@@ -822,6 +824,56 @@ func leahs_tape() -> void:
 	g._advance_scene(true)
 	verify(g.coins==before+5 and t.step==5)
 	print("PASS three-day Leah friendship, Bert and Owen clues, cassette save and replay")
+
+
+func catch_book() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.mournes.lunch=3
+	var c=g.catches
+	var total=g.coins
+	for i in 5:
+		if i==3:
+			verify(not c.available(g))
+			g.lost.step=g.Lost.Step.HOME
+		verify(c.available(g) and c.entry() in g.book.quests(g))
+		g.tracked=c.TITLE
+		g.equipped=g.Kit.Tool.ROD
+		g.player=g._chapter_goal(true)
+		verify(c.piers(g)[i].has_point(g.player) and g._can_walk(g.player))
+		verify(g._can_sail(g.player+g._cast_offset()))
+		verify(g._objective_berth()==g._available_berths()[i])
+		g._interact()
+		verify(g.cast_time==0.0)
+		g._advance_fishing(g.bite_at,Vector2.ZERO)
+		for j in 3:
+			if j>0:
+				g._advance_fishing(0.35,Vector2.ZERO)
+			g._advance_fishing(0.8,Vector2.ZERO)
+			g._interact()
+		verify(c.totals[i]==1 and c.lengths[i]>=16 and g.fish==1)
+		g.shop_selection=4
+		g._trade()
+		reload_game()
+		verify(c.totals[i]==1 and g.fish==0)
+		if i in [2,4]:
+			g.player=g._chapter_goal(true)
+			verify(c.ready(g) and g._chapter_action()==c.HAND_IN)
+			g._interact()
+			verify(g.speaker=="DESSIE" and g._green_edge()<g.GREEN_EDGE)
+			g._interact()
+			reload_game()
+			verify(not c.ready(g) and g.tracked=="")
+	g.fish=1
+	g._trade()
+	verify(c.price()==7 and g.coins==total+32)
+	g._apply_game_state(g.new_game_state)
+	verify(c.totals==[0,0,0,0,0] and g._green_edge()==g.GREEN_EDGE)
+	print("PASS five fishing records, brass reel, improved price and slot isolation")
 
 
 func festivals() -> void:
@@ -1463,6 +1515,10 @@ func fieldwork() -> void:
 	await key(KEY_B)
 	verify(g.bag_open)
 	var clock = g.minutes
+	await key(KEY_J)
+	verify(g.catches.opened and not g.journal_open)
+	await pad(JOY_BUTTON_B)
+	verify(g.bag_open and not g.catches.opened and g.minutes==clock)
 	await key(KEY_DOWN)
 	verify(g.equipped == 1 and g.minutes == clock)
 	await key(KEY_ESCAPE)
