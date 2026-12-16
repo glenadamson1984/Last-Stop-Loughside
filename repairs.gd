@@ -14,7 +14,7 @@ const STAGES := [
 	["Double oven","Village bakery","Delivery depot","Loughside Bakehouse"]]
 const DETAILS := [
 	["Seal the loose slates. Each log lasts 30 seconds longer. Cupboard grows to 40 spaces.","Replace the boarded window. Add 30 seconds per log and 20 more cupboard spaces.","Insulate the loft. Double the original burn time and expand the cupboard to 80 spaces."],
-	["Renew the timber hull and improve braking at the pier.","Refit the engine for faster crossings between the islands."],
+	["Improve braking and unlock The Fog Line buoy route.","Refit the engine for faster crossings between the islands."],
 	["Reopen the track to Grandad's timber cache. Kate will plough four wheat beds on the west bank."],
 	["Make two loaves at a time.","Build west of the pier. Hire two bakers.","Add a delivery depot and a van.","Make room for five staff and a second van."]]
 var house := 0

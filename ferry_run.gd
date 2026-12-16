@@ -75,6 +75,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
+var fog := preload("res://fog_line.gd").new()
 var penny := preload("res://penny_ferry.gd").new()
 var tape := preload("res://leahs_tape.gd").new()
 var festival := preload("res://festivals.gd").new()
@@ -631,7 +632,7 @@ func _physics_process(delta: float) -> void:
 			shop_selection = wrapi(shop_selection + 1, 0, 11)
 	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
 	_advance_fishing(delta, direction)
-	if stage == Stage.SAILING:
+	if stage == Stage.SAILING and not _dialogue_open():
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
@@ -703,7 +704,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "lamps":fog.lit,"penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -727,6 +728,8 @@ func _apply_game_state(state: Dictionary) -> void:
 			kitchen.restore(state[key])
 		elif key=="catches":
 			catches.restore(state[key])
+		elif key=="lamps":
+			fog.lit=clampi(state[key],0,3)
 		elif key=="penny_step":
 			penny.step=clampi(state[key],0,4)
 		elif key=="tape_step":
@@ -1634,6 +1637,8 @@ func _objective_berth() -> Vector2:
 
 
 func _chapter_goal(remote := false) -> Vector2:
+	if fog.active(self):
+		return fog.MARKS[fog.lit] if remote else _boarding_point()
 	var berth := _objective_berth()
 	if not berth.is_finite():
 		return Vector2.INF
@@ -1845,7 +1850,9 @@ func _interact() -> void:
 			if player.distance_to(Vector2(316, 289)) <= 28.0:
 				stage = Stage.SAILING
 		Stage.SAILING:
-			if _dock_ready():
+			if fog.near(self):
+				fog.light(self)
+			elif _dock_ready():
 				sound.play("bell", 0.5)
 				wake.clear()
 				docked_berth = _destination()
@@ -2049,6 +2056,7 @@ func _draw() -> void:
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
 	Town.draw_walkers(self)
+	fog.draw(self)
 	_draw_ferry()
 	if chapter.scene == "storm" and chapter.current()[2] in ["rope","hand"]:
 		var end := ferry + Vector2(-172, 40)
@@ -2511,6 +2519,7 @@ func _draw_ferry() -> void:
 		frame = Vector2(0,1)
 	draw_circle(Vector2(0,7),12,Color("#0e344764"))
 	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)),Color("#d5b798") if works.ferry==0 else Color.WHITE)
+	fog.pennant(self)
 	if works.ferry==0 and frame.x==0:
 		draw_line(Vector2(-11,9),Vector2(1,10),Color("#623c29"),4)
 		draw_line(Vector2(-11,8),Vector2(1,9),Color("#a47349"),2)
@@ -2657,6 +2666,8 @@ func _story_goal() -> Vector2:
 		Stage.READY_TO_BOARD:
 			return Vector2(316, 289)
 		Stage.SAILING:
+			if fog.active(self):
+				return fog.MARKS[fog.lit]
 			var target := _objective_berth()
 			if _dock_ready() and _destination() != docked_berth:
 				return _destination()
@@ -2977,7 +2988,11 @@ func _draw_hud() -> void:
 				if ports.has(target):
 					objective = "Sail to " + ports[target]
 			detail = "Speed %03d   •   Hold %s to brake" % [roundi(velocity.length()), "LB" if controller else "Shift"]
-			if _dock_ready():
+			if fog.active(self) and pin==0:
+				objective=fog.TASKS[fog.lit]
+			if fog.near(self):
+				detail=interact+"   Light buoy" if velocity.length()<=42 else "Brake beside buoy   •   "+detail
+			elif _dock_ready():
 				detail = "%s   Step back ashore" % interact if _destination() == docked_berth else "%s   Dock ferry" % interact
 			elif ferry.distance_to(_destination()) <= 42.0:
 				detail = "Slow down to dock   •   " + detail
@@ -2993,7 +3008,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if tracked==sunday.TITLE:
+			if fog.active(self):
+				objective="Board ferry   •   The Fog Line"
+			elif tracked==sunday.TITLE:
 				objective=sunday.objective(self)
 			elif tracked==catches.TITLE:
 				objective=catches.objective()

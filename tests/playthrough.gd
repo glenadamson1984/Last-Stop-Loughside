@@ -48,6 +48,7 @@ func test() -> void:
 	restoration()
 	west_fields()
 	penny_ferry()
+	fog_line()
 	friendships()
 	birthdays()
 	climate()
@@ -482,6 +483,39 @@ func birthdays() -> void:
 	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
 	g._interact()
 	print("PASS birthday dialogue, annual rollover and five-heart bonus")
+
+
+func fog_line() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	var route=g.fog
+	verify(not route.available(g))
+	g.works.ferry=1
+	g.tracked=route.TITLE
+	verify(route.entry() in g.book.quests(g))
+	g.player=g._boarding_point()
+	g._interact()
+	verify(g.stage==g.Stage.SAILING)
+	var before=g.coins
+	for i in 3:
+		verify(g._goal_position()==route.MARKS[i])
+		via(route.MARKS[i])
+		g.velocity=Vector2(80,0)
+		g._interact()
+		verify(route.lit==i)
+		g.velocity=Vector2.ZERO
+		g._interact()
+		verify(route.lit==i+1 and g.conversation==route.LOG[i])
+		g._interact()
+		reload_game()
+		verify(route.lit==i+1 and g.stage==g.Stage.SAILING)
+	g._interact()
+	verify(g.coins==before+15 and g.tracked=="" and route.entry()[2])
+	print("PASS ferry refit, three buoy routes, brake checks and pennant")
 
 
 func penny_ferry() -> void:
