@@ -32,6 +32,20 @@ const SCENES := {
 		["{name}","I did, Grandad. And this time I'm steering.","crossing"],
 		["THE FERRY LOG","Six passengers. Three school receipts. One drawing. On the other side of the page, there's room for tomorrow.","crossing"]
 	],
+	"tape_found":[
+		["LEAH","Here, put these on. That's your grandad laughing at the end of side A. Then there's two wee bells. Hear them?","tape"],
+		["LEAH","I thought it was the ferry, only the box says Hazel Wood. Ask Bert. He could tell you which boat was in by the squeak of her rope.","tape"]
+	],
+	"tape_copied":[
+		["LEAH","That scrap fits the case exactly. Oh, would you look at the other side. That's your name in your granny's writing.","tape"],
+		["LEAH","I've made you a copy. There's a player on your kitchen table. Take your time with it. I'll keep the original safe.","tape"]
+	],
+	"tape_play":[
+		["SIDE B    /    WEST PIER","Water against the boards. Two high, thin rings. Someone drops a spoon.","tape"],
+		["SIDE B    /    HAZEL WOOD","Rain patters on a sack. A page turns. In the case there's a note in Grandad's hand.","tape"],
+		["GRANDAD'S NOTE","You asked if the island still sounded the same without you. We made a fair go at it. Couldn't get the kitchen right.","tape"],
+		["GRANDAD'S NOTE","Turns out the sound we were missing was you coming through the door.","tape"]
+	],
 	"turnip_start":[
 		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],
 		["ERIN","Light them in the order on this wee rhyme. A dog with a sore paw, a hare with a fiddle, a man with a plaster to put on the middle.","festival"]

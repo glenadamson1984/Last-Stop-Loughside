@@ -106,7 +106,9 @@ func delivery(g, visitor: int) -> bool:
 
 
 func give(g, visitor: int) -> void:
-	g._talk(g.Town.NAMES[visitor].to_upper(),GIFTS[step-1])
+	var who: String = g.Town.NAMES[visitor]
+	var gift: bool = g.Town.ferry_gift(g,who)
+	g._talk(who.to_upper(),GIFTS[step-1]+(" Here’s five coins for the ferry fund." if gift else ""))
 	step+=1
 	g.sound.play("bell",0.4,1.5)
 

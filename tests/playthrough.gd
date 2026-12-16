@@ -34,6 +34,7 @@ func test() -> void:
 	lost_island()
 	morning_ferry()
 	festivals()
+	leahs_tape()
 	side_stories()
 	bakery_progression()
 	routines()
@@ -730,6 +731,56 @@ func lost_island() -> void:
 	print("PASS Lost Island and school delivery")
 
 
+func leahs_tape() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	var t=g.tape
+	for day in 3:
+		g.minutes=day*1440+495
+		g.player=g.Town.position(14,g.minutes)
+		verify(t.prompt(g)=="")
+		g._chat(24)
+		g._interact()
+		verify(g.book.hearts.get("Leah")==day+1)
+	verify(t.available(g) and t.entry() in g.book.quests(g))
+	g._interact()
+	finish_scene("tape_found")
+	verify(t.step==1 and g.tracked==t.TITLE and g._objective_berth()==g.WEST_BERTH)
+	g.book.hearts["Bert"]=4
+	var before=g.coins
+	for person in [13,11]:
+		g.player=g._chapter_goal(true)
+		verify(g.player==g.Town.position(person,g.minutes) and g._can_walk(g.player))
+		g._interact()
+		verify(g.speaker==g.Town.NAMES[person].to_upper())
+		g._interact()
+		reload_game()
+	verify(g.coins==before+5 and g.book.hearts.get("Bert")==5)
+	verify(t.step==3 and g._objective_berth()==g.EAST_BERTH)
+	g.player=t.target(g)
+	g._interact()
+	finish_scene("tape_copied")
+	verify(t.step==4 and g._chapter_goal(true)==g.COTTAGE_DOOR)
+	g._enter(g.Room.HOME)
+	g.inside=t.RECORDER
+	verify(g._room_action()==t.PLAY)
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(g.chapter.beat==1)
+	finish_scene("tape_play")
+	verify(t.step==5 and g.tracked=="" and t.entry()[2])
+	g._interact()
+	verify(g.chapter.scene=="tape_play")
+	g._advance_scene(true)
+	verify(g.coins==before+5 and t.step==5)
+	print("PASS three-day Leah friendship, Bert and Owen clues, cassette save and replay")
+
+
 func festivals() -> void:
 	g._apply_game_state(g.new_game_state)
 	g.screen=g.Screen.PLAY
@@ -741,6 +792,7 @@ func festivals() -> void:
 	g.ferry=g.EAST_BERTH
 	var f=g.festival
 	var before=g.coins
+	g.book.hearts["Dr Dev"]=4
 	for kind in 2:
 		g._rest_until(f.DATES[kind]*1440.0+510)
 		g.player=f.SQUARE
@@ -776,7 +828,8 @@ func festivals() -> void:
 		g._interact()
 		finish_scene(f.END[kind])
 		verify(f.step==5 and g.tracked=="" and f.prompt(g)=="")
-		verify(g.coins==before+12*(kind+1))
+		verify(g.coins==before+12*(kind+1)+5*kind)
+	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
 	g._rest_until((112+82)*1440.0+500)
 	verify(f.step==0 and f.today(g)==0)

@@ -79,6 +79,8 @@ func card(g) -> void:
 	g._label(Vector2(84,412),PLACES[row]+"   •   %d / 10"%n,16,MINT)
 	g._label(Vector2(314,140),"A NOTE FROM "+person.to_upper() if n>=3 else "A SEALED NOTE",17,g.GOLD)
 	g._paragraph(Vector2(314,181),(Town.NOTES[row-10] if row>=10 else NOTES[row]) if n>=3 else "Come back at three hearts to open this note. Say hello, visit or make a delivery on different days.",556,19)
+	if person=="Leah":
+		g._label(Vector2(314,258),g.tape.TASKS[g.tape.step] if n>=3 else "Three hearts unlock The Other Side.",17,g.GOLD)
 	if row>=19:
 		g._label(Vector2(314,293),Town.Walk.schedule(row,g.minutes),17,MINT)
 	g._label(Vector2(314,341),"FRIENDSHIP BONUS" if n>=5 else "AT FIVE HEARTS",16,g.GOLD)
@@ -115,6 +117,8 @@ func quests(g) -> Array:
 		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if g.tape.available(g):
+			entries.append(g.tape.entry())
 		if hearts.get("Seamus",0)>=2:
 			entries.append(Town.session_quest(g))
 		entries.append([g.Bell.TITLE,g.Bell.TASKS[g.bell_case],g.bell_case==5,g.Bell.HINTS[g.bell_case]])
@@ -129,6 +133,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.tape.TITLE:
+		return "FRIENDSHIP    /    LEAH"
 	if title in g.festival.TITLES:
 		return "FESTIVAL"
 	match title:
@@ -147,6 +153,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.tape.TITLE:
+		return "A recording to play at home"
 	if title in g.festival.TITLES:
 		return "12 coins and a cottage keepsake"
 	match title:
@@ -192,7 +200,7 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
-	if g.tracked in g.festival.TITLES:
+	if g.tracked==g.tape.TITLE or g.tracked in g.festival.TITLES:
 		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
@@ -297,7 +305,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title==g.tape.TITLE or title in g.festival.TITLES or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

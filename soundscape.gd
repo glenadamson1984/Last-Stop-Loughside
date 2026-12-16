@@ -88,10 +88,16 @@ func _fade(layer: AudioStreamPlayer, target: float, delta: float) -> void:
 	layer.volume_db = linear_to_db(maxf(next, 0.0001))
 
 
-func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, dark: float, by_fire: bool, showers: bool, session := false) -> void:
+func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, dark: float, by_fire: bool, showers: bool, session := false, tape_beat := -1) -> void:
 	var music_gain := 0.48 * music / STEPS
 	var fx_gain := float(effects) / STEPS
-	if quiet:
+	if tape_beat>=0:
+		music_gain*=0.18
+		shore=1.0 if tape_beat==0 else 0.0
+		inside=false
+		showers=tape_beat==1
+		by_fire=tape_beat>=2
+	elif quiet:
 		music_gain *= 0.55
 		fx_gain *= 0.62
 	if storm:

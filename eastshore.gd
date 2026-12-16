@@ -150,6 +150,13 @@ const WET_LINES := [
 ]
 
 
+static func ferry_gift(g, who: String) -> bool:
+	if g.book.hearts.get(who,0)==4 and g.book.last.get(who,-1)!=g._day():
+		g.coins+=5
+		return true
+	return false
+
+
 static func speak(g, i: int, chat_only := false) -> void:
 	if not chat_only and i==0 and ready(g):
 		var first: bool = g.pub_day<0
@@ -175,14 +182,15 @@ static func speak(g, i: int, chat_only := false) -> void:
 	if i==6 and g.health<100:
 		g.health=100
 		line="There ye are, back on your feet. Keep a few logs by the stove for the cold nights."
-	if fresh and g.book.hearts.get(name,0)==4:
-		g.coins+=5
+	if ferry_gift(g,name):
 		line="Here, five coins for the ferry fund. It's a comfort knowing you're keeping her going."
 	elif i==0:
 		g.book.greet(name,day)
 		if order_due(g):
 			line="Niamh's playing your grandad's tune. I'll give ye sixteen coins for two loaves for the band. Just ask me again when you're ready."
 	g._talk(name.to_upper(),line)
+	if name=="Leah" and fresh and g.book.hearts.get(name)==3 and g.tape.available(g):
+		g._show_notice("New story   •   Ask Leah about her tape")
 
 
 static func performance(g, beat: Array, pan: float) -> void:

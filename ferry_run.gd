@@ -69,6 +69,7 @@ enum Room { OUTSIDE, HOME, CAFE, PUB, VET, GP, SCHOOL }
 const Civic = preload("res://civic.gd")
 const Bell = preload("res://silent_bell.gd")
 var pub_day := -1
+var tape := preload("res://leahs_tape.gd").new()
 var festival := preload("res://festivals.gd").new()
 var petition := preload("res://ferry_petition.gd").new()
 var bell_case := 0
@@ -421,7 +422,8 @@ func _physics_process(delta: float) -> void:
 	var in_game := screen == Screen.PLAY or screen == Screen.PAUSE
 	sound.update(delta, sound.shore_gain, storm, room != Room.OUTSIDE, quiet,
 		_night() if in_game else 0.0, in_game and room == Room.HOME and burn_time > 0,
-		in_game and _shower(), in_game and room==Room.PUB and pub_day==_day())
+		in_game and _shower(), in_game and room==Room.PUB and pub_day==_day(),
+		chapter.beat if in_game and chapter.scene=="tape_play" else -1)
 	if screen==Screen.PLAY and cupboard.opened:
 		cupboard.handle(self)
 		return
@@ -557,6 +559,8 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if chapter.playing():
+		if chapter.scene=="tape_play" and chapter.beat==0 and chapter.elapsed<0.44 and chapter.elapsed+delta>=0.44:
+			sound.play("bell",0.45,1.42)
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
@@ -671,7 +675,7 @@ func _game_state() -> Dictionary:
 		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
-		"cupboard":cupboard.stock.duplicate(), "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
+		"cupboard":cupboard.stock.duplicate(), "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
 		"heading": heading, "walk_direction": walk_direction, "docked_berth": docked_berth,
 		"cafe_open": cafe_open, "beacon_lit": beacon_lit, "dialogue_line": dialogue_line,
 		"return_stage": return_stage, "shop_selection": shop_selection, "spare_item": spare_item, "met_niall": met_niall,
@@ -687,6 +691,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="cupboard":
 			cupboard.restore(state[key])
+		elif key=="tape_step":
+			tape.step=clampi(state[key],0,5)
 		elif key=="festival":
 			festival.restore(state[key])
 		elif key=="petition":
@@ -1122,6 +1128,8 @@ func _room_action() -> String:
 			return "Bring Maeve the flue"
 		return "Talk to Maeve" if cafe_open else "Give Maeve the flour"
 	if room == Room.HOME:
+		if tape.step>=4 and inside.distance_to(tape.RECORDER)<25:
+			return tape.PLAY
 		if legacy.step==legacy.Step.NOTE and inside.distance_to(legacy.DESK)<25:
 			return "Read Grandad's note"
 		if inside.x < 96 and inside.y >= 138:
@@ -1168,6 +1176,9 @@ func _inside_interaction() -> void:
 			Town.speak(self,visitor)
 		return
 	match _room_action():
+		"Play Leah's cassette":
+			_start_scene("tape_play")
+			sound.play("bell",0.5,1.35)
 		"Read Grandad's note":
 			legacy.step = legacy.Step.HOME
 			legacy.reading = true
@@ -1264,6 +1275,9 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in ["council_notice","council_return"]:
 		petition.complete(self,completed)
 		return
+	if completed in tape.SCENES:
+		tape.complete(self,completed)
+		return
 	if completed in festival.OPEN or completed in festival.END:
 		festival.complete(self,completed)
 		return
@@ -1331,6 +1345,9 @@ func _chapter_action() -> String:
 		var fest := festival.prompt(self)
 		if fest!="":
 			return fest
+		var recording := tape.prompt(self)
+		if recording!="":
+			return recording
 		var repair := works.prompt(self)
 		if repair!="":
 			return repair
@@ -1397,6 +1414,9 @@ func _chapter_action() -> String:
 func _chapter_interact(action: String) -> void:
 	if action!="" and action==festival.prompt(self):
 		festival.interact(self)
+		return
+	if action!="" and action==tape.prompt(self):
+		tape.meet(self)
 		return
 	if action!="" and action==works.prompt(self):
 		works.use(self,action)
@@ -1496,6 +1516,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==tape.TITLE:
+		return tape.berth(self)
 	if book.current(self) in festival.TITLES:
 		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
@@ -1540,6 +1562,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==tape.TITLE:
+		return tape.target(self)
 	if book.current(self) in festival.TITLES:
 		return festival.target(self)
 	if book.current(self)==petition.TITLE:
@@ -1896,6 +1920,8 @@ func _draw_interior() -> void:
 		draw_rect(Rect2(190,24,8,11),Color("#257869"))
 		draw_circle(Vector2(194,37),6,GOLD)
 		draw_circle(Vector2(194,37),3,IVORY)
+	if room==Room.HOME and tape.step>=4:
+		tape.desk(self)
 	if room==Room.HOME and legacy.step==legacy.Step.NOTE:
 		legacy.desk(self)
 	if room == Room.HOME and tired:
@@ -2884,7 +2910,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective()
-			if book.current(self) in festival.TITLES:
+			if tracked==tape.TITLE:
+				objective=tape.TASKS[tape.step]
+			elif book.current(self) in festival.TITLES:
 				objective=festival.objective(self)
 			elif book.current(self)==petition.TITLE:
 				objective=petition.objective(self)
@@ -3098,6 +3126,9 @@ func _draw_cutscene() -> void:
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
 	if cue=="crossing":
 		memory.draw(self,true)
+		return
+	if cue=="tape":
+		tape.film(self,beat)
 		return
 	if cue=="festival":
 		festival.film(self,beat,progress)

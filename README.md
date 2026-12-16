@@ -4,6 +4,10 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 ![Last Stop, Loughside](art/morning.png)
 
+## The Other Side
+
+Get to know Leah on Eastshore over three different days. Once her third heart fills, ask her about the cassette. Bert and Owen remember how it was made. You can play the recording again at your cottage after completing the story.
+
 ## Eastshore festivals
 
 After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. Both school holidays return every year.
