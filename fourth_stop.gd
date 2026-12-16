@@ -56,6 +56,14 @@ const SCENES := {
 		["GRANDAD'S NOTE","You asked if the island still sounded the same without you. We made a fair go at it. Couldn't get the kitchen right.","tape"],
 		["GRANDAD'S NOTE","Turns out the sound we were missing was you coming through the door.","tape"]
 	],
+	"hollow_bells":[
+		["ERIN","Five bells. Hold your breath after the last one. Sometimes the mountain answers.","festival"],
+		["RONAN","There! That's six! Go on then, tell me how a wheelie bin learnt to play in tune.","festival"]
+	],
+	"harbour_bells":[
+		["ERIN","Your grandad taught us this. Said the folk on the late boat deserved a carol too.","festival"],
+		["LUCY","Look at them all flashing their torches back from the pier. Even the man who says he hates Christmas.","festival"]
+	],
 	"turnip_start":[
 		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],
 		["ERIN","Light them in the order on this wee rhyme. A dog with a sore paw, a hare with a fiddle, a man with a plaster to put on the middle.","festival"]

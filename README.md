@@ -10,7 +10,7 @@ Get to know Leah on Eastshore over three different days. Once her third heart fi
 
 ## Eastshore festivals
 
-After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. Both school holidays return every year.
+After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. After the finale, find the five pupils marked with notes in the square. Speak to each, then cue Erin for a different bell performance each holiday. Both school holidays return every year.
 
 ## First crossing
 

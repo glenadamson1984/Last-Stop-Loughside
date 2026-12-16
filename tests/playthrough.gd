@@ -1110,6 +1110,19 @@ func festivals() -> void:
 		finish_scene(f.END[kind])
 		verify(f.step==5 and g.tracked=="" and f.prompt(g)=="")
 		verify(g.coins==before+12*(kind+1)+5*kind)
+		verify(f.voices==0 and not f.played)
+		for index in [2,0,2,4,3,1]:
+			g.player=f.SQUARE+f.CHOIR[index]
+			verify(g._can_walk(g.player))
+			g._interact()
+			verify(g.speaker==g.Civic.NAMES[index+1].to_upper())
+			g._interact()
+			reload_game()
+		verify(f.voices==31)
+		g.player=f.SQUARE
+		g._interact()
+		finish_scene(f.ENCORE[kind])
+		verify(f.played and f.prompt(g)=="")
 	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
 	g._rest_until((112+82)*1440.0+500)

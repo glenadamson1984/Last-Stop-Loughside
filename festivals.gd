@@ -22,16 +22,35 @@ const GIFTS := [
 ]
 const RECIPIENTS := [6,3,0]
 const ORDER := [1,0,2]
+const ENCORE := ["hollow_bells","harbour_bells"]
+const CHOIR := [Vector2(-152,45),Vector2(-86,36),Vector2(77,23),Vector2(130,48),Vector2(181,23)]
+const TUNES := [[1.0,1.1892,1.4983,1.0595,1.0],[1.0,1.2599,1.4983,1.6818,1.4983]]
+const LINES := [
+	["I carved the headmaster out of a turnip. He gave me full marks for the ears.",
+	"I painted eyes on the back of mine. Now it can mind the house while we're out.",
+	"That's a real spider. Charged me two flies to sit there.",
+	"Don't eat the apple in my pocket. That's my spare set of vampire teeth.",
+	"I heard a giant in the hills. Mam says it's the bins. The bins don't whistle."],
+	["Miss says I've to ring the low bell. Fair enough. I can't reach the high one.",
+	"I drew a map for Santa. He missed our house last year and left everything at Granny's.",
+	"Our angel's wearing a woolly hat. There's a terrible draught up that tree.",
+	"Me da's wrapped a bicycle in the hall. Says it's a book. With pedals.",
+	"I've kept my bell quiet all morning. The baby was asleep on the ferry."]
+]
+var voices := 0
+var played := false
 var date := -1
 var step := 0
 var keepsakes := 0
 
 
 func save() -> Dictionary:
-	return {"date":date,"step":step,"keepsakes":keepsakes}
+	return {"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
 
 
 func restore(data: Dictionary) -> void:
+	voices=clampi(data.get("voices",0),0,31)
+	played=data.get("played",false)
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
 	keepsakes=clampi(data.get("keepsakes",0),0,3)
@@ -46,6 +65,8 @@ func today(g) -> int:
 func sync(g) -> void:
 	if date!=g._day():
 		date=g._day()
+		voices=0
+		played=false
 		step=0
 	if g.tracked in TITLES and (today(g)!=TITLES.find(g.tracked) or step==5):
 		g.tracked=""
@@ -76,8 +97,22 @@ func target(g) -> Vector2:
 	return SQUARE
 
 
+func singer(g) -> int:
+	for i in CHOIR.size():
+		if g.player.distance_to(SQUARE+CHOIR[i])<19:
+			return i
+	return -1
+
+
 func prompt(g) -> String:
-	if today(g)<0 or step==5:
+	if today(g)<0:
+		return ""
+	var i := singer(g)
+	if i>=0:
+		return "Talk to "+g.Civic.NAMES[i+1]
+	if step==5:
+		if voices==31 and not played and g.player.distance_to(SQUARE)<23:
+			return "Conduct the school bells"
 		return ""
 	if g.player.distance_to(SQUARE)<23:
 		return "Meet Erin" if step in [0,4] else "Ask Erin for a hint"
@@ -90,6 +125,23 @@ func prompt(g) -> String:
 
 func interact(g) -> void:
 	var kind := today(g)
+	var i := singer(g)
+	if i>=0:
+		var line: String = LINES[kind][i]
+		if step==5 and not played:
+			voices |= 1<<i
+			var count := 0
+			for n in 5:
+				if voices & (1<<n):
+					count+=1
+			line+=(" All five bells! Go and give Erin the nod." if count==5 else " Find all five bells by the fountain.   %d/5"%count)
+		g.sound.play("bell",0.5,TUNES[kind][i])
+		g._talk(g.Civic.NAMES[i+1].to_upper(),line)
+		return
+	if step==5:
+		if voices==31 and not played:
+			g._start_scene(ENCORE[kind])
+		return
 	if step==0 or step==4:
 		g._start_scene(OPEN[kind] if step==0 else END[kind])
 		return
@@ -114,7 +166,10 @@ func give(g, visitor: int) -> void:
 
 
 func complete(g, scene: String) -> void:
-	if scene in OPEN and step==0:
+	if scene in ENCORE and not played:
+		played=true
+		g._show_notice("The school bells   •   See you next year!")
+	elif scene in OPEN and step==0:
 		step=1
 		g.tracked=TITLES[today(g)]
 		g.mournes.tracking=""
@@ -161,12 +216,37 @@ func draw(g) -> void:
 	var kind := today(g)
 	if kind<0:
 		return
-	g._draw_avatar(SQUARE-Vector2(0,12),Vector2.DOWN,0,g,25)
+	g.Civic.child(g,0,SQUARE-Vector2(0,12),Vector2.DOWN)
+	for i in CHOIR.size():
+		var at: Vector2 = SQUARE+CHOIR[i]
+		g.Civic.child(g,i+1,at,Vector2.DOWN)
+		if step==5 and not (voices & (1<<i)):
+			note(g,at-Vector2(0,24),g.GOLD)
+	if step==5 and voices==31 and not played:
+		note(g,SQUARE-Vector2(0,36),g.GOLD)
 	for side in [-1,1]:
 		token(g,SQUARE+Vector2(side*19,-10),kind==1)
 	if kind==0:
 		for i in 3:
 			token(g,LAMPS[i],false,step>ORDER.find(i)+1)
+
+
+func note(o,at: Vector2,tint: Color) -> void:
+	o.draw_rect(Rect2(at+Vector2(-2,-6),Vector2(9,10)),Color("#202438"))
+	o.draw_rect(Rect2(at,Vector2(4,2)),tint)
+	o.draw_rect(Rect2(at+Vector2(3,-4),Vector2(1,5)),tint)
+	o.draw_rect(Rect2(at+Vector2(3,-4),Vector2(3,2)),tint)
+
+
+func ring(g, delta: float) -> void:
+	if g.chapter.beat!=0:
+		return
+	if today(g)==0 and g.chapter.elapsed<2.35 and g.chapter.elapsed+delta>=2.35:
+		g.sound.play("bell",0.48,0.5)
+	for i in 5:
+		var strike := 0.25+0.38*i
+		if g.chapter.elapsed<strike and g.chapter.elapsed+delta>=strike:
+			g.sound.play("bell",0.55,TUNES[today(g)][i])
 
 
 func film(g, beat: Array, pan: float) -> void:
@@ -180,6 +260,17 @@ func film(g, beat: Array, pan: float) -> void:
 	for i in 70:
 		var y := fposmod(i*71+g.time*(30+i%18),355) if winter else 52+13*sin(i*0.38)
 		o.draw_rect(Rect2(i*14,y,4 if winter else 7,5),Color.WHITE if winter else g.GOLD)
+	if g.chapter.scene in ENCORE:
+		for i in 5:
+			var elapsed: float = g.chapter.elapsed-0.25-i*0.38
+			var ringing: bool = g.chapter.beat==0 and elapsed>=0 and elapsed<0.38
+			var lift := roundf(12*sin(elapsed*PI/0.38)) if ringing else 0.0
+			o.draw_set_transform(Vector2(188+i*146,334-lift),0,Vector2(4,4))
+			g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o,26+i)
+			note(o,Vector2(-2,-32),g.GOLD if ringing else Color.WHITE)
+		o.draw_set_transform(Vector2.ZERO)
+		g._draw_story(beat[0],beat[1])
+		return
 	o.draw_set_transform(Vector2(458+offset,339),0,Vector2(5,5))
 	g._draw_avatar(Vector2(-19,0),Vector2.RIGHT,0,o,0)
 	g._draw_avatar(Vector2(17,0),Vector2.LEFT,0,o,25)

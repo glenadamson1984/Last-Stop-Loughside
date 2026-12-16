@@ -581,6 +581,8 @@ func _physics_process(delta: float) -> void:
 	if chapter.playing():
 		if chapter.scene=="tape_play" and chapter.beat==0 and chapter.elapsed<0.44 and chapter.elapsed+delta>=0.44:
 			sound.play("bell",0.45,1.42)
+		if chapter.scene in festival.ENCORE:
+			festival.ring(self,delta)
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
@@ -1313,7 +1315,7 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in tape.SCENES:
 		tape.complete(self,completed)
 		return
-	if completed in festival.OPEN or completed in festival.END:
+	if completed in festival.OPEN or completed in festival.END or completed in festival.ENCORE:
 		festival.complete(self,completed)
 		return
 	if completed=="pub_reel":
