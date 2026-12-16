@@ -2854,6 +2854,8 @@ func _draw_chart() -> void:
 				_label(tag.position+Vector2(7,17),sites[i][0],15)
 				break
 		var text: String = sites[chart_row][0] if chart_row else book.current(self)
+		if text in ["Mill & wheat","West fields"]:
+			text+="   /   "+fields.report(self,text)
 		if text == "":
 			text = "You"
 		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
@@ -3777,7 +3779,11 @@ func _rest_until(morning: float) -> void:
 	burn_time = maxf(0.0, burn_time - skipped)
 	_grow_wheat(skipped)
 	woods.tick(skipped, minutes, player, van)
+	var field_jobs := fields.report(self)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+	if field_jobs!="":
+		_show_notice("Wheat   •   "+field_jobs+"   •   Check Map for beds")
+		notice_time=7.0
 	if sunday.deliveries>0 and sunday.due(self):
 		_show_notice("Sunday café order   •   One loaf and one jar for Maeve")
 		notice_time=7.0

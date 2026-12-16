@@ -39,6 +39,30 @@ func restore(state: Dictionary) -> void:
 		remaining[i+1]=maxf(timers[i],0) if i<timers.size() else 0.0
 
 
+func report(g, site := "") -> String:
+	if site=="West fields" and not g.works.bridge:
+		return "Repair Mill Burn bridge"
+	var beds := crops
+	if site=="West fields":
+		beds=crops.slice(1)
+	elif site=="Mill & wheat":
+		beds=crops.slice(0,1)
+	var thirsty := beds.count(g.Crop.NEEDS_WATER)+beds.count(g.Crop.NEEDS_SECOND_WATER)
+	var ripe := beds.count(g.Crop.RIPE)
+	var growing := beds.count(g.Crop.SPROUTING)+beds.count(g.Crop.RIPENING)
+	var tasks := PackedStringArray()
+	if thirsty:
+		tasks.append("Water %d"%thirsty)
+	if ripe:
+		tasks.append("Harvest %d"%ripe)
+	if site!="":
+		if growing:
+			tasks.append("%d growing"%growing)
+		if tasks.is_empty():
+			return "Collect Kate's seeds" if site=="West fields" and not claimed else "Ready to sow"
+	return "  •  ".join(tasks)
+
+
 func near(g) -> int:
 	if g.player.distance_to(g.WHEAT_PLOT)<=22:
 		return 0

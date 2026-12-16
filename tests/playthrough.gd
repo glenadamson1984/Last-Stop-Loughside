@@ -496,6 +496,8 @@ func west_fields() -> void:
 	g.minutes+=22
 	g._grow_wheat(11)
 	verify(w.crops[4]==g.Crop.RIPE and w.crops.count(g.Crop.NEEDS_SECOND_WATER)==3)
+	verify(w.report(g,"West fields")=="Water 3  •  Harvest 1")
+	verify(w.report(g,"Mill & wheat")=="Ready to sow")
 	g.wood=20
 	g._interact()
 	verify(w.crops[4]==g.Crop.RIPE and g.wheat==0)
