@@ -3711,7 +3711,8 @@ func _chat(person: int) -> void:
 	elif person>=10:
 		Town.speak(self,person-10,true)
 	else:
-		_talk(NEIGHBOURS[person].to_upper(),SMALL_TALK[person][_day()%2])
+		var seasonal := festival.chat(self,who)
+		_talk(who.to_upper(),seasonal if seasonal!="" else SMALL_TALK[person][_day()%2])
 	if not conversation.is_empty():
 		book.chatting=who
 

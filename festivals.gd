@@ -102,6 +102,53 @@ func sync(g) -> void:
 		g.tracked=""
 
 
+# Neighbours share the lead-up, then react to this year's performance.
+const CHAT := {
+	"Maeve":[
+		"I've a pot of soup on for Turnip Night. Three lanterns went out the door and six bowls came back. There's a mystery for you.",
+		"Erin's at the fountain sorting the Christmas parcels. I sent a cake up for the helpers. Apparently there's only one helper and it's Erin.",
+		"I could hear those five bells through the oven fan. Your grandad used to tap the last two notes on the counter with his change.",
+		"I'd forgotten the second verse until the children started. There I was in the flour store singing away with nobody listening. I hope."
+	],
+	"Niall":[
+		"Sold Erin six turnips for the square. She wanted a receipt for five. The sixth one's gone home on her head.",
+		"Take a wee run to Market Square. There's a parcel out there wrapped in last week's paper. Save me the crossword, will you?",
+		"One of those bells was off my shop door. Every time the wee lad played it I got up to serve somebody.",
+		"The whole shop went quiet for the carol. First time I've heard the clock tick since I bought the place."
+	],
+	"Rosie":[
+		"Your grandad put a turnip on the bow one year. Had to take it off. Nobody would get on till he paid his fare.",
+		"There's a tin in the Christmas round with a dent in one corner. I sat on it on the way back from the dancing. Mind the lining.",
+		"Five bells clear across the water. I rang the shelter bell back. Tell the young ones they had an audience on Willow Bank.",
+		"That carol carried all the way over here. I opened the door and set another place at the table."
+	],
+	"Leah":[
+		"I'm taping the ghost at the fountain. So far I've got two buses and Hugh blowing his nose.",
+		"Erin wants the sound of snow for the school tape. Stand by the fountain a minute and try not to think too loudly.",
+		"I turned the tape over and there it was. A sixth bell, way off, after the last note. Who's over on Willow Bank?",
+		"I've the whole carol on tape. Right at the end you can hear somebody whisper, 'Are we famous yet?'"
+	],
+	"Owen":[
+		"Made a stand for the lantern outside the vets. The dog thinks it's a new neighbour. Been sitting beside it all morning.",
+		"Carved five wee handles for the school bells. Ronan's got the one with the ferry on it.",
+		"That was Ronan on the low bell. Made the handle out of a bit of the old landing. Still knows when to come in.",
+		"Did you see Ronan holding the bell with both hands? I made that handle twice. He wanted room for his mittens."
+	]
+}
+
+
+func chat(g, who: String) -> String:
+	var kind := today(g)
+	if kind not in [0,1] or not CHAT.has(who):
+		return ""
+	if step==5 and not played:
+		var i := next_bell()
+		if i<0:
+			return "All five are ready. Give Erin the nod at the fountain before the children head home."
+		return "Have you heard "+g.Civic.NAMES[i+1]+"'s bell yet? The children are waiting round the fountain in Eastshore."
+	return CHAT[who][kind+(2 if played else 0)]
+
+
 func next_bell() -> int:
 	for i in 5:
 		if not (voices & (1<<i)):

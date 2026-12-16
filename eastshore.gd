@@ -187,6 +187,10 @@ static func speak(g, i: int, chat_only := false) -> void:
 		line="See the wee buds round a stump? Give them a drink within two days of the axe. You'll get a week's head start on the next tree."
 	if name=="Hugh" and g.book.close_to(name):
 		line="See the old benches out the back? Your grandad made those out of ferry planks. Kelly's putting them by for your jobs. Mind the chewing gum."
+	if chat_only:
+		var seasonal: String = g.festival.chat(g,name)
+		if seasonal!="":
+			line=seasonal
 	if i==6 and g.health<100:
 		g.health=100
 		line="There ye are, back on your feet. Keep a few logs by the stove for the cold nights."
