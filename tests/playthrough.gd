@@ -356,6 +356,16 @@ func routines() -> void:
 
 func outings() -> void:
 	g._apply_game_state(g.new_game_state)
+	g.legacy.step=g.legacy.Step.HOME
+	g.minutes=13*60
+	verify(g.Family.outside(g))
+	for i in 4:
+		verify(g._can_walk(g.Family.position(g,i)))
+	g.minutes=18*60
+	verify(not g.Family.outside(g))
+	g.minutes=84*1440+13*60
+	verify(not g.Family.outside(g))
+	g._apply_game_state(g.new_game_state)
 	g.screen=g.Screen.PLAY
 	g.stage=g.Stage.EXPLORE
 	g.cafe_open=true
@@ -2317,10 +2327,13 @@ func story() -> void:
 	g.screen = g.Screen.PLAY
 	for i in g.INTRO_LINES.size()+g.memory.LINE_COUNT:
 		g._interact()
+	verify(not g._can_walk(Vector2(-585,266)) and g._can_walk(Vector2(-510,266)))
+	walk(Vector2(-510,284))
 	walk(g.COTTAGE_DOOR)
 	g._interact()
 	verify(g.room == g.Room.OUTSIDE and g.conversation != "")
 	g._interact()
+	walk(Vector2(-510,284))
 	walk(g.FLOUR)
 	g._interact()
 	walk(Vector2(316, 289))
@@ -2351,10 +2364,18 @@ func story() -> void:
 	east_pier()
 	cross(g.WEST_BERTH)
 	walk(Vector2(150,284))
+	walk(Vector2(-510,284))
 	walk(g.COTTAGE_DOOR)
 	g._interact()
 	verify(g.room == g.Room.HOME and g.legacy.step==g.legacy.Step.NOTE)
 	reload_game()
+	verify(g.Family.present(g))
+	for i in 4:
+		walk(g.Family.INSIDE[i]+Vector2(0,9))
+		verify(g._chat_target()==31+i)
+		g._chat(31+i)
+		verify(g.speaker==g.Family.NAMES[i].to_upper() and g.conversation!="")
+		g._interact()
 	walk(g.legacy.DESK)
 	g._interact()
 	verify(g.legacy.reading and g.legacy.step==g.legacy.Step.HOME)
@@ -2365,6 +2386,7 @@ func story() -> void:
 	verify(g.burn_time>0)
 	walk(g.EXIT)
 	g._interact()
+	walk(Vector2(-510,284))
 	walk(Vector2(150,284))
 	walk(g._boarding_point())
 	g._interact()
@@ -2396,6 +2418,7 @@ func story() -> void:
 	east_pier()
 	cross(g.WEST_BERTH)
 	walk(Vector2(150, 284))
+	walk(Vector2(-510,284))
 	walk(g.COTTAGE_DOOR)
 	g._interact()
 	walk(Vector2(450, 120))
@@ -2406,6 +2429,7 @@ func story() -> void:
 	verify(g.loaves == 1)
 	walk(g.EXIT)
 	g._interact()
+	walk(Vector2(-510,284))
 	walk(Vector2(150, 284))
 	walk(g._boarding_point())
 	g._interact()

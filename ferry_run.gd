@@ -142,10 +142,14 @@ const CAFE_LINES := [
 	"Your grandad left a wee envelope for you. Made me promise I'd wait till you'd done the crossing. Here, I'll slip it into your bag."
 ]
 
+const Family = preload("res://cottage_family.gd")
 const INTRO_LINES := [
 	"Eighteen years later, the light in the kitchen window is out. Since Grandad died, the ferry hasn't made a single crossing.",
 	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
-	"%s, there's flour down at West Pier. I'm out entirely. Any chance of one last run over to the café?"
+	"%s, there's flour down at West Pier. I'm out entirely. Any chance of one last run over to the café?",
+	"%s, we’re all tired from travelling. The children and I are going to find your grandad’s cottage. We’ll wait for you at the gate.",
+	"Can I take Cookie’s lead, Mum? He’s after finding the cottage before any of us.",
+	"Joshua, that’s a springer spaniel. If you hold on tight enough, he’ll take you the whole way there!"
 ]
 const BEACON_LINES := [
 	"Grandad's log: Keep the light on. Someone always comes home late."
@@ -298,7 +302,7 @@ func _ready() -> void:
 			var spot := road.position + Vector2(road.size.x * rng.randf(), road.size.y + 20)
 			if road.size.y > road.size.x:
 				spot = road.position + Vector2(road.size.x + 20, road.size.y * rng.randf())
-			if _can_walk(spot) and not Rect2(0, 65, 300, 414).has_point(spot) and spot.distance_to(CAFE_DOOR) > 70:
+			if _can_walk(spot,true) and not Rect2(0, 65, 300, 414).has_point(spot) and spot.distance_to(CAFE_DOOR) > 70:
 				if Rect2(1640,520,1030,347).has_point(spot):
 					spot = Vector2(2420+int(spot.x)%140,875+int(spot.y)%35)
 				bushes.append(spot)
@@ -667,8 +671,11 @@ func _redraw() -> void:
 
 func _update_camera(delta: float, snap: bool = false) -> void:
 	if room != Room.OUTSIDE:
-		camera.position = Vector2(240, 90)
+		camera.zoom=Vector2.ONE*2.88
+		var x := clampf(inside.x,167,313)
+		camera.position=Vector2(x if snap else lerpf(camera.position.x,x,1.0-exp(-12*delta)),94)
 		return
+	camera.zoom=Vector2.ONE*CAMERA_ZOOM
 	var subject := ferry if stage == Stage.SAILING else player
 	var half_width := VIEW_SIZE.x / (2.0 * CAMERA_ZOOM)
 	var look_ahead := 0.0 if stage == Stage.SAILING else 30.0
@@ -809,11 +816,11 @@ func _apply_game_state(state: Dictionary) -> void:
 	_expire_pub_order()
 	if map_version == 1:
 		_migrate_location()
-	if room == Room.OUTSIDE and stage != Stage.SAILING and (works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
+	if room == Room.OUTSIDE and stage != Stage.SAILING and (Family.blocked(player) or works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
 		player = _nearest_open(player)
 		if driving:
 			van = player
-	if van_owned and not driving and (works.water(van) or Civic.blocked(van) or Town.blocked(van) or COTTAGE.grow(5).has_point(van) or woods.nearby(van,true,true).is_finite()):
+	if van_owned and not driving and (Family.blocked(van) or works.water(van) or Civic.blocked(van) or Town.blocked(van) or COTTAGE.grow(5).has_point(van) or woods.nearby(van,true,true).is_finite()):
 		van = _nearest_open(van)
 	time = 0.0
 	walk_phase = 0.0
@@ -1022,7 +1029,9 @@ func _walk(direction: Vector2, delta: float) -> void:
 		walk_direction = direction
 
 
-func _can_walk(point: Vector2) -> bool:
+func _can_walk(point: Vector2, generating_bushes := false) -> bool:
+	if not generating_bushes and Family.blocked(point):
+		return false
 	if works.water(point) or Civic.blocked(point) or Town.blocked(point) or coast_trip.blocked(point):
 		return false
 	if bakery.level >= 3 and bakery.WALL.has_point(point):
@@ -2084,6 +2093,7 @@ func _draw_interior() -> void:
 			var pos := Vector2(32 + 8*i, 91 - 7*i + drift)
 			draw_string(ThemeDB.fallback_font, pos + Vector2(1,1), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 9 + i, INK)
 			draw_string(ThemeDB.fallback_font, pos, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 9 + i, IVORY)
+	Family.draw(self)
 	_draw_person(inside)
 
 
@@ -2127,11 +2137,13 @@ func _draw() -> void:
 		penny.boat(self,penny.LAUNCH-Vector2(12,5),0.8)
 	Civic.draw(self)
 	Bell.clues(self)
+	Family.fence(self)
 	_draw_home_island()
 	_draw_resident(8)
 	works.cottage(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
+	Family.draw(self)
 	letters.draw(self)
 	Town.draw_walkers(self)
 	fog.draw(self)
@@ -2629,7 +2641,12 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	var shoes := Color("#fff6de") if footwear == 0 else Color("#784535")
 	var top: Color = TOP_COLORS[top_color]
 	var trousers: Color = TROUSER_COLORS[trouser_color]
-	if villager>=25:
+	if villager>=31:
+		hair=Color(Family.HAIR[villager-31])
+		top=Color(Family.COATS[villager-31])
+		trousers=Color("#35445c")
+		shoes=Color("#643925")
+	elif villager>=25:
 		hair = Color(["6b3e2e","c47c3b","e2bc69","432a25","704728","35251d"][villager-25])
 		top = Color("#2f6465")
 		trousers = Color("#32425b")
@@ -2696,7 +2713,7 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		_sprite_pixels(target, anchor + Vector2(0, 13 - step), sleeve, palette, false)
 		_sprite_pixels(target, anchor + Vector2(10, 13 + step), sleeve, palette, false)
 	_sprite_pixels(target, anchor, head, palette, mirror)
-	if villager in [1,3,4,11,13,17,20,22,24,25,27,28] or (villager == 0 and character_style == 0):
+	if villager in [1,3,4,11,13,17,20,22,24,25,27,28,31,33] or (villager == 0 and character_style == 0):
 		var locks := ["#hd#", "#hd#", "#dd#", ".#d#", "..##"]
 		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
 		if not side:
@@ -3043,20 +3060,13 @@ func _draw_chart() -> void:
 	_label(Vector2(32,525),guide+"    •    "+hint+("    •    B   Back" if pad else "    •    Esc   Back"),15,GOLD)
 
 
+const Hud = preload("res://floating_hud.gd")
+
+
 func _draw_hud() -> void:
-	overlay.draw_rect(Rect2(0, 0, 960, 90), INK)
-	overlay.draw_rect(Rect2(0, 466, 960, 74), INK)
-	var day := int(minutes / 1440.0)
+	var day := _day()
 	var controller := input_hint.begins_with("Stick")
 	var clock := "%02d:%02d" % [int(minutes / 60.0) % 24, int(minutes) % 60]
-	if room == Room.OUTSIDE:
-		clock += "   View Map" if controller else "    M Map"
-	clock += "   X Log" if controller else "   J Log"
-	_label(Vector2(739,64), clock, 16, GOLD)
-	if tired:
-		_label(Vector2(518,64), "Tired", 17, GOLD)
-	var health_label := "Cold   HP" if _losing_heat() else "Health"
-	_label(Vector2(595,64), "%s %d" % [health_label, ceili(health)],16,Color("#ffa887") if _losing_heat() else Color("#a7dfca"))
 	var objective := ""
 	var detail := input_hint
 	var interact := "A" if controller else "E"
@@ -3132,10 +3142,6 @@ func _draw_hud() -> void:
 				detail = "%s   Board ferry" % interact
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				detail = "%s   Light the beacon" % interact
-	if screen == Screen.PLAY and not _dialogue_open():
-		Kit.toolbar(overlay, equipped, _used(), controller)
-		if notice_time > 0.0:
-			PauseBoard.fit(self,Vector2(28,524),notice,500,16,GOLD)
 	var home_action := _home_action()
 	var local := _local_action()
 	if not local.is_empty():
@@ -3195,21 +3201,15 @@ func _draw_hud() -> void:
 			detail = "1) B - Open Backpack"
 		elif legacy.step==legacy.Step.NOTE and room==Room.HOME and home_action.is_empty():
 			detail = "Read the note on the table by the stove"
-	var font := ThemeDB.fallback_font
-	var warmth := "Warm  %02d:%02d" % [floori(ceili(burn_time) / 60.0), ceili(burn_time) % 60] if burn_time > 0.0 else "Burner out"
-	overlay.draw_string(font, Vector2(753, 30), "Wood %d   /   %s" % [wood, warmth], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, IVORY)
 	if cast_time>=bite_at and cast_time>=0:
-		_draw_reel(controller)
 		detail = "Brass reel   •   Three green stops" if catches.awards>0 else "Three green stops land the catch"
-	else:
-		_label(Vector2(28,31), "%s   Day %d   Year %d" % [SEASONS[_season()],1+day%112,1+floori(day/112.0)], 15, GOLD)
-		overlay.draw_string(font, Vector2(28, 66), objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, IVORY)
-		overlay.draw_string(font, Vector2(253, 30), "Coins %d   Flour %d   Yeast %d   Seed %d   Wheat %d   Loaves %d" % [coins, flour_bags, yeast, seeds, wheat, loaves], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, IVORY)
 	var neighbour := _chat_target()
 	if neighbour>=0:
 		var greeting := "Birthday wishes" if Calendar.due(self,_resident_name(neighbour)) else "Chat"
+		if neighbour>=31:
+			greeting="Pet Cookie" if neighbour==34 else "Talk to "+_resident_name(neighbour)
 		detail += ("    Y  " if controller else "    C  ")+greeting
-	PauseBoard.fit(self,Vector2(28,495 if notice_time>0 else 510),detail,500,19,IVORY)
+	Hud.draw(self,objective,detail,clock,day,controller)
 
 
 func _draw_title() -> void:
@@ -3683,6 +3683,9 @@ const SMALL_TALK := [
 func _chat_target() -> int:
 	if stage==Stage.SAILING or driving or riding or cast_time>=0 or _dialogue_open():
 		return -1
+	var relative := Family.near(self)
+	if relative>=0:
+		return 31+relative
 	if room==Room.CAFE and inside.distance_to(VillageLife.pose(1,minutes)[0])<30:
 		return 1
 	if room in [Room.PUB,Room.VET,Room.GP]:
@@ -3701,10 +3704,15 @@ func _chat_target() -> int:
 
 
 func _resident_name(person: int) -> String:
+	if person>=31:
+		return Family.NAMES[person-31]
 	return NEIGHBOURS[person] if person<10 else Town.NAMES[person-10]
 
 
 func _chat(person: int) -> void:
+	if person>=31:
+		Family.chat(self,person-31)
+		return
 	var who := _resident_name(person)
 	if Calendar.due(self,who):
 		Calendar.wish(self,who)
@@ -4127,6 +4135,9 @@ func _draw_intro() -> void:
 		memory.draw(self)
 		return
 	var beat: int = dialogue_line-memory.LINE_COUNT
+	if beat>=3:
+		Family.arrival(self,beat-3)
+		return
 	overlay.draw_texture_rect(WHEELHOUSE,Rect2(0,0,960,540),false)
 	for i in 12:
 		var y := 210 + fposmod(9*i,29)

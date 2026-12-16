@@ -57,19 +57,6 @@ static func label(target: Node2D, x: int, y: int, value: String, size := 16, col
 	target.draw_string(ThemeDB.fallback_font, Vector2(x,y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 
 
-static func toolbar(target: Node2D, equipped: int, used: int, controller: bool) -> void:
-	for i in TOOLS.size():
-		var x := 540 + i * 72
-		var rect := Rect2(x, 475, 64, 55)
-		target.draw_rect(rect, Color("#49625c") if i == equipped else TILE)
-		if i == equipped:
-			target.draw_rect(rect, GOLD, false, 2)
-		label(target, x + 4, 496, KEYS[i], 16, GOLD)
-		icon(target, i, Rect2(x + 15, 482, 46, 46))
-	label(target, 843, 497, "B   BAG" if controller else "B   BAG", 15, GOLD)
-	label(target, 843, 520, "%d / %d" % [used, CAPACITY], 17)
-
-
 static func backpack(target: Node2D, amounts: Array, berries: int, equipped: int, controller: bool, pocket := false, recipe := 3) -> void:
 	target.draw_rect(Rect2(0,0,960,540), Color("#0e1c26ca"))
 	target.draw_rect(Rect2(62,36,836,468), INK)

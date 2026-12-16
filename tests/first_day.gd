@@ -24,7 +24,7 @@ func check(ok: bool, label: String) -> void:
 		print("PASS ",label," at ",frames," ticks")
 	elif not failed:
 		failed=true
-		push_error("BLOCKED "+label+" screen="+str(g.screen)+" stage="+str(g.stage)+" position="+str(g.player)+" ferry="+str(g.ferry)+" interior="+str(g.inside)+" dialogue="+g.conversation)
+		push_error("BLOCKED "+label+" screen="+str(g.screen)+" stage="+str(g.stage)+" room="+str(g.room)+" position="+str(g.player)+" ferry="+str(g.ferry)+" interior="+str(g.inside)+" dialogue="+g.conversation)
 		quit(1)
 
 
@@ -157,6 +157,8 @@ func run() -> void:
 	await tap()
 	check(g.stage==g.Stage.INTRO and g.screen==g.Screen.PLAY,"New save")
 	for n in g.INTRO_LINES.size()+g.memory.LINE_COUNT:
+		if n==g.memory.LINE_COUNT+3:
+			await shot("family")
 		await tap()
 	check(g.stage==g.Stage.WALK_TO_PIER,"Opening conversation")
 	await shot("arrival")
@@ -229,9 +231,11 @@ func run() -> void:
 	check(g.coins==4 and g.flour_bags==1 and g.yeast==1,"Buy flour and yeast")
 	await travel(Vector2(190,284))
 	await travel(Vector2(-510,284))
+	await shot("gate")
 	await travel(Vector2(-510,252))
 	await tap()
-	check(g.room==g.Room.HOME,"Unlock the cottage")
+	check(g.room==g.Room.HOME and g.Family.present(g),"Unlock the cottage and join the family")
+	await shot("homecoming")
 	await travel(Vector2(356,114))
 	await tap()
 	await shot("grandad")

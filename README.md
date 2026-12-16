@@ -4,6 +4,12 @@ A small Northern Irish island life game built with Godot 4.8 and GDScript. Devel
 
 ![Last Stop, Loughside](art/morning.png)
 
+## Coming home
+
+Laura, Joshua, little Sophie and Cookie arrive with you. Follow the road west and enter the fenced garden through the gap opposite the front door. The family waits there until you unlock the cottage. Once you have read Grandad’s note, look for them in the garden on dry, mild afternoons from noon to five. At other times they stay inside. Stand nearby and use C or Y to chat or pet Cookie.
+
+The floating display keeps time, coins, health and your next task in the corners. Check your bag with B for stock, or see supplies in the cottage and shop. The indoor camera follows you along the room.
+
 ## The Other Side
 
 At two hearts with Aoife, ask her about a blue envelope on Market Street. Follow The Letter That Grew through West Pier and Willow Bank with Ciaran. Both gardens offer one packet of wheat seed each Friday, available all week. After collecting the Willow Bank packet, interact again to revisit May's illustrated letter.
