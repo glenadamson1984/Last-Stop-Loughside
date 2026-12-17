@@ -208,6 +208,10 @@ func run() -> void:
 	for n in g.INTRO_LINES.size()+g.memory.LINE_COUNT:
 		if n==g.memory.LINE_COUNT+3:
 			await shot("family")
+		if n==g.memory.LINE_COUNT+4:
+			await shot("cookie_lead")
+		if n==g.memory.LINE_COUNT+5:
+			await shot("cookie_walk")
 		await tap()
 	check(g.stage==g.Stage.WALK_TO_PIER,"Opening conversation")
 	await shot("arrival")

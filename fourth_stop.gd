@@ -28,7 +28,7 @@ const SCENES := {
 	"seventh_passenger":[
 		["SOPHIE","That's Ben's boat! He gave me his red pencil to do the stripe. But look, he's missed somebody out.","drawing"],
 		["JOSHUA","I counted all six. Twice. Even the one being sick behind the wheelhouse.","drawing"],
-		["SOPHIE","Cookie! He goes down to the pier every morning. He ought to get a go at steering too.","drawing"],
+		["SOPHIE","Cookie! She goes down to the pier every morning. She ought to get a go at steering too.","drawing"],
 		["LAURA","There we are. Seven passengers. Put it up above the wee chest, love. Your grandad kept all your drawings in there.","drawing"]
 	],
 	"council_return":[
@@ -187,7 +187,7 @@ const SCENES := {
 		["SOPHIE","Mum's lent us a sheet. Joshua's borrowed a projector from school. Cookie's eaten the tickets. Can we start?","projector"],
 		["JOSHUA","There's no arrow on the reel. Which way does it go? Try it both ways and see.","projector"],
 		["LAURA","There's your grandad on the pier! And look who's taking the postbag off him.","projector"],
-		["SOPHIE","A springer! He's got Cookie's one brown sock. Look, he's taking the letters straight into the water!","projector"],
+		["SOPHIE","Grandad had a springer too! One brown sock, just like Cookie's. Look at the letters going straight into the water!","projector"],
 		["JOSHUA","Granny's written on the last bit of film. 'First and last day on the post. Promoted to passenger.'","projector"],
 		["SOPHIE","Let's leave the hooks up. We could have a picture house right here in our own back garden.","projector"]
 	],
@@ -211,7 +211,7 @@ const SCENES := {
 	],
 	"bread_stamp":[
 		["JOSHUA","We had two loaves cooling, and I thought, how will anybody know they're ours once they're in the bag? So we cut up two of Mum's spuds.","stamp"],
-		["SOPHIE","Joshua did the ferry. I did Cookie's paw. He wouldn't sit for a portrait. Which one goes on the bags?","stamp"],
+		["SOPHIE","Joshua did the ferry. I did Cookie's paw. She wouldn't sit for a portrait. Which one goes on the bags?","stamp"],
 		["LAURA","Hold it steady now. Grandad stamped every ticket at this very table. Mind the ink on your cuffs, love.","stamp"],
 		["JOSHUA","Niall wants one for the shop window every morning! Two extra coins for the first loaf you sell him each day.","stamp"]
 	],

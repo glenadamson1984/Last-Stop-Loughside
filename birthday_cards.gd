@@ -16,7 +16,7 @@ const THANKS := [
 	"That's me up at the wheel! I'll put this over my bed. Can I take her out someday when the water's like glass?",
 	"That's my kite! Can we put the card up really high so it'll still be flying when I'm asleep?",
 	"There's a ladybird just like that behind the curtain. I called her Patricia. Don't tell Mum.",
-	"Cookie sets a very damp tennis ball on the card. He seems to think this is a request.",
+	"Cookie sets a very damp tennis ball on the card. She seems to think this is a request.",
 	"Cookie adds a muddy paw print. A fair likeness, apart from the bit on the tablecloth."]
 const INK := ["#2d8967","#bd493a","#366185","#965139","#d44874","#bf342e","#679430","#854635"]
 const DESIGNS := [

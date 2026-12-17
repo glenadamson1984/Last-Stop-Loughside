@@ -11,7 +11,7 @@ const LIGHTS := [
 	"I waved at the wrong boat twice today. Then I saw the yellow stripe. Your granny had the right idea.",
 	"The big lamp's mine. Sophie got two wee ones because apparently that's fair.",
 	"I put mine on the sill and Joshua put his beside it. Cookie licked the glass so you'd see better.",
-	"Three little lamps and a wet nose print on the window. Cookie looks very pleased with himself."
+	"Three little lamps and a wet nose print on the window. Cookie looks very pleased with herself."
 ]
 const COATS := ["b64766","3989ac","ed72aa"]
 const HAIR := ["713e2e","804831","995735"]
@@ -24,7 +24,7 @@ const RAILS := [
 ]
 const WAITING := [
 	"Found it, love. Door's locked tight. Did Maeve ever get that flour?",
-	"Cookie's been sniffing round the door. Do you think he can smell Grandad's toast?",
+	"Cookie's been sniffing round the door. Do you think she can smell Grandad's toast?",
 	"There's a wee curtain in the kitchen. I thought somebody waved. It was my own hand!",
 	"Cookie noses the doorstep, then looks up at you. The tail hasn't stopped once."
 ]
@@ -63,7 +63,7 @@ const HOLIDAY := [
 	],[
 		"Erin needs a hand with the parcels in Market Square. Leave the dishes, love. They're going nowhere.",
 		"The star's cut from an old ferry ticket. Turn it round and you can still see the price.",
-		"I tied a wee bow on Cookie's present. He's untied it four times already.",
+		"I tied a wee bow on Cookie's present. She's untied it four times already.",
 		"Cookie sniffs the same parcel for the fifth time. One corner is suspiciously damp."
 	]
 ]
@@ -471,7 +471,7 @@ static func measure(g,beat: Array) -> void:
 	actor(g,o,3,Vector2(831,349),6,Vector2.LEFT)
 	var line: String=beat[1]
 	if n==1 and visits==2:
-		line="Cookie's up half an inch. No, hang on. He's standing on a slipper."
+		line="Cookie's up half an inch. No, hang on. She's standing on a slipper."
 	if n==2 and visits==2:
 		line="My wee line's catching up with yours. When I get there can I drive the ferry?"
 	if n==1 and visits==3:
@@ -735,7 +735,7 @@ static func chat(g,i: int) -> void:
 			"Joshua took the works out of my alarm clock for the school boat. If we sleep in tomorrow you'll know why.",
 			"Erin's in Market Square. Go on, race the Wee Rocket! Nine seconds flat. We timed her in the bath.",
 			"I painted the roof yellow so the fish would know it's a school boat.",
-			"Cookie tilts his head. There's a faint ticking from Joshua's schoolbag."
+			"Cookie tilts her head. There's a faint ticking from Joshua's schoolbag."
 		][i]
 		if g.festival.played:
 			line=[
@@ -747,8 +747,8 @@ static func chat(g,i: int) -> void:
 	elif g.festival.guest(g)>=0 and g._day()%7==0:
 		line=["I've had half the street asking what time the pictures start. We'll need more clothes pegs.",
 			"Someone's coming to the pictures this week. Take a wee look at the projector by the gate.",
-			"I made tickets out of old ferry stubs. Cookie's on the door. He'll let you in for a scratch.",
-			"Cookie's sitting in the laundry basket. He's guarding the screen."][i]
+			"I made tickets out of old ferry stubs. Cookie's on the door. She'll let you in for a scratch.",
+			"Cookie's sitting in the laundry basket. She's guarding the screen."][i]
 	elif g.works.light and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
 		line="I flashed twice and somebody flashed back three times. Do you think that means they've had their tea?"
 	elif stamp_ready(g):
@@ -759,7 +759,7 @@ static func chat(g,i: int) -> void:
 	elif g.bakery.stamp_day==g._day() and g.room==g.Room.HOME:
 		line=["I nipped down for a pint of milk. There was our name in the window. I went round the block just to see it again.",
 			"A boy asked his mum for the bread with the "+("boat" if g.bakery.stamp==1 else "paw")+" on it. And it wasn't even me.",
-			"Joshua put me in charge of the waves. It's a bumpy crossing today!" if g.bakery.stamp==1 else "Cookie's famous now. I tried telling him. He brought me his lead.",
+			"Joshua put me in charge of the waves. It's a bumpy crossing today!" if g.bakery.stamp==1 else "Cookie's famous now. I tried telling her. She brought me her lead.",
 			"Cookie presents a clean paw, then the other one. The ink has finally come off."][i]
 	elif g.bakery.stamp and i==1 and g.room==g.Room.HOME and g.loaves:
 		line="Have you a loaf for Niall's window? He'll pay %s extra coins for the first one each day."%("three" if g.bakery.griddle.family==7 else "two")
@@ -776,7 +776,7 @@ static func chat(g,i: int) -> void:
 			"There's a copy of Etta's photograph beside the bed. The paper rang to ask if we'd give them his address. I said try the top half of the county.",
 			"I took my ruler to Finn's picture. If that's his head, the rest of him's somewhere past the wardrobe." if g.mournes.zoomed else "I measured the tent, then I measured Finn. We'd need a circus tent just for his sleeping bag.",
 			"Did you see the wee door I drew on the back of the picture? He can come in if it's raining. He'll have to turn sideways.",
-			"Cookie sniffs the photograph. His nose stops at the tent. Perhaps Etta really did leave him a biscuit."
+			"Cookie sniffs the photograph. Her nose stops at the tent. Perhaps Etta really did leave her a biscuit."
 		][i]
 	if g.book.wishes.get(NAMES[i],-1)==g._day():
 		line=g.book.party.THANKS[g.book.party.cards[NAMES[i]]]

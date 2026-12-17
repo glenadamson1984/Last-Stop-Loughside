@@ -152,8 +152,8 @@ const INTRO_LINES := [
 	"You came home to sell his boat. Then you found Maeve's note in the wheelhouse.",
 	"%s, there's flour down at West Pier. I'm out entirely. Any chance of one last run over to the café?",
 	"%s, we’re all tired from travelling. The children and I are going to find your grandad’s cottage. We’ll wait for you at the gate.",
-	"Can I take Cookie’s lead, Mum? He’s after finding the cottage before any of us.",
-	"Joshua, that’s a springer spaniel. If you hold on tight enough, he’ll take you the whole way there!"
+	"Can I take Cookie’s lead, Mum? She’s after finding the cottage before any of us.",
+	"Joshua, that’s a springer spaniel. If you hold on tight enough, she’ll take you the whole way there!"
 ]
 const BEACON_LINES := [
 	"Grandad's log: Keep the light on. Someone always comes home late."
@@ -4511,7 +4511,7 @@ func _chat(person: int) -> void:
 			elif bakery.stamp==1:
 				seasonal="Man came in asking what time the boat sailed. Hadn't the timetable handy, so I wrote it on his loaf."
 			else:
-				seasonal="Three people have asked if the dog delivers. I told them he's on quality control."
+				seasonal="Three people have asked if the dog delivers. I told them she's on quality control."
 		_talk(who.to_upper(),seasonal if seasonal!="" else SMALL_TALK[person][_day()%2])
 	if not conversation.is_empty():
 		book.chatting=who

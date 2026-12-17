@@ -142,7 +142,7 @@ static func ready(g) -> bool:
 
 
 const WET_LINES := [
-	"There's a letter in this bag for a spaniel. If I can get it to the vets dry, he'll have it in shreds by tea.",
+	"There's a letter in this bag for a spaniel. If I can get it to the vets dry, she'll have it in shreds by tea.",
 	"I've sold three bunches of daffodils and rented out the same umbrella twice. Grand wee morning.",
 	"Your grandad kept a dry pair of socks under the eaves. I'm half hoping they're still there.",
 	"See that? Half an hour ago I was praying for rain. I should've said how much.",

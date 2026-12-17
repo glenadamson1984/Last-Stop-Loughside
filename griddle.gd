@@ -13,7 +13,7 @@ const FIRST := [
 const AGAIN := [
 	"I've the butter out already. I can smell that griddle from the garden.",
 	"Can I have the one with the wee black corner? That's the crunchiest bit.",
-	"Cookie's learnt the sound of that paper. He was at the door before you got to the gate."]
+	"Cookie's learnt the sound of that paper. She was at the door before you got to the gate."]
 var cooked := -1
 var parcel := false
 var family := 0
@@ -55,7 +55,7 @@ func visit(g) -> void:
 		retry=false
 		g._start_scene("farls")
 	elif parcel:
-		g._talk("COLM","Take those home. Talk to Laura or one of the children to share them. Mind you, Cookie will claim he's one of the children.")
+		g._talk("COLM","Take those home. Talk to Laura or one of the children to share them. Mind you, Cookie will claim she's one of the children.")
 	else:
 		g._talk("COLM","The griddle's off for today. I'll have another round ready between seven and five tomorrow.")
 
@@ -93,7 +93,7 @@ func share(g,i: int) -> void:
 			g.tracked=""
 		g._talk(g.Family.NAMES[i].to_upper(),["Look at the bags. One wee corner each, round the old stamp. Niall wants them in his window. He's put another coin on the price.",
 			"I cut the stamp out of a spud. Sophie did the red bits. Niall liked the four corners so much he's giving us another coin for the window loaf.",
-			"One wee corner each! Joshua cut the stamp and I did the red bits. Niall said he'd pay an extra coin. Cookie got ink on his nose."][i])
+			"One wee corner each! Joshua cut the stamp and I did the red bits. Niall said he'd pay an extra coin. Cookie got ink on her nose."][i])
 		g._show_notice("Family stamp   •   First stamped loaf now earns 3 extra coins")
 		return
 	g._talk(g.Family.NAMES[i].to_upper(),FIRST[i] if fresh else AGAIN[i])
