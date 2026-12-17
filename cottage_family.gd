@@ -365,6 +365,11 @@ static func bag(g,o,at: Vector2,scale_factor: float,design: int) -> void:
 	o.draw_rect(Rect2(-5,9,11,1),Color("#ad6235"))
 	if design:
 		g._sprite_pixels(o,Vector2(-5,-4),PRINTS[design-1],{"#":Color("#343b59")},false)
+		if g.bakery.griddle.family==7:
+			for x in [-5,3]:
+				for y in [-8,5]:
+					o.draw_rect(Rect2(x,y,3,3),Color("#a63c30"))
+					o.draw_rect(Rect2(x+1,y+1,1,1),g.GOLD)
 	o.draw_set_transform(Vector2.ZERO)
 
 

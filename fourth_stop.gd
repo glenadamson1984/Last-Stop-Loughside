@@ -191,6 +191,11 @@ const SCENES := {
 		["JOSHUA","Granny's written on the last bit of film. 'First and last day on the post. Promoted to passenger.'","projector"],
 		["SOPHIE","Let's leave the hooks up. We could have a picture house right here in our own back garden.","projector"]
 	],
+	"farls":[
+		["COLM","Your granny paid me in soda bread for carrying the milk up the hill. She'd a line drawn on the jug. Aye, I found that out the hard way.","griddle"],
+		["COLM","See the one lifting at the edge? Turn that one first. Use the direction marked on the bread. The others can wait.","griddle"],
+		["COLM","A hot one for you. Three in the tea towel for home. Share a lunch with each of them and see what they dream up for the window bags.","griddle"]
+	],
 	"fold_dough":[
 		["MOIRA","Got a pair of hands free? I'll show you how your grandad used to fold a loaf. He learnt it here before he ever took the ferry out.","dough"],
 		["MOIRA","Bring the left edge into the middle. Nice and easy.","dough"],

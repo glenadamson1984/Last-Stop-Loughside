@@ -614,6 +614,8 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			festival.backwards=not festival.backwards
 			sound.play("till",0.4)
+		elif chapter.scene=="farls" and chapter.beat==1:
+			bakery.griddle.flip(self)
 		elif chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
 			bakery.fold(self)
 		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
@@ -1447,6 +1449,8 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	if chapter.scene=="farls" and chapter.beat==1 and not skip and bakery.griddle.turned<4:
+		return
 	if chapter.scene=="missing_bar" and chapter.beat==1 and not skip and linen.note<linen.BAR.size():
 		return
 	if skip and chapter.scene=="eleven_yards" and chapter.beat<3:
@@ -1493,6 +1497,9 @@ func _advance_scene(skip: bool = false) -> void:
 		return
 	if completed=="garden_film":
 		festival.finish_film(self,watched)
+		return
+	if completed=="farls":
+		bakery.griddle.pack_lunch(self)
 		return
 	if completed=="fold_dough":
 		if folded:
@@ -1684,6 +1691,8 @@ func _chapter_action() -> String:
 		return screening
 	if bakery.hamper(self) and player.distance_to(bakery.HAMPER)<21:
 		return bakery.OPEN_HAMPER
+	if bakery.griddle.open(self) and player.distance_to(bakery.griddle.AT)<19 and player.distance_to(bakery.griddle.AT)<player.distance_to(bakery.BENCH):
+		return bakery.griddle.COOK if bakery.griddle.available(self) else "Talk to Colm"
 	if bakery.on_shift(self) and player.distance_to(bakery.BENCH)<21:
 		return bakery.HELP if bakery.helped!=bakery.day_started else "Talk to Moira"
 	if bakery.level >= 3 and player.distance_to(bakery.DOOR)<23:
@@ -1843,6 +1852,9 @@ func _chapter_interact(action: String) -> void:
 		if child>=0:
 			Bell.interview(self,child)
 		return
+	if action in [bakery.griddle.COOK,"Talk to Colm"]:
+		bakery.griddle.visit(self)
+		return
 	if action==bakery.HELP:
 		_start_scene("fold_dough")
 		return
@@ -1971,7 +1983,7 @@ func _objective_berth() -> Vector2:
 		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
 	if tracked==fields.FRIEND:
 		return EAST_BERTH
-	if tracked in [fields.TITLE,bakery.DOZEN]:
+	if tracked in [fields.TITLE,bakery.DOZEN,bakery.griddle.TITLE]:
 		return WEST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
@@ -2039,6 +2051,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
+	if tracked==bakery.griddle.TITLE:
+		return COTTAGE_DOOR if bakery.griddle.parcel else bakery.griddle.AT
 	if tracked=="The Missing Bar":
 		return Town.DOORS[0] if linen.scrap else linen.CAT
 	if tracked==linen.TITLE:
@@ -3052,7 +3066,7 @@ func _draw_shop_menu() -> void:
 	if shop_selection==-1:
 		guide="Buy only what's missing for today's deliveries"
 	if shop_selection==3 and bakery.stamp:
-		guide="First loaf today includes 2 extra coins" if bakery.stamp_bonus(_day()) else "Today's loaf is in the window. More tomorrow!"
+		guide="First loaf today includes %d extra coins"%bakery.stamp_bonus(_day()) if bakery.stamp_bonus(_day()) else "Today's loaf is in the window. More tomorrow!"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
 	if notice_time > 0.0:
@@ -3675,6 +3689,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
+			elif tracked==bakery.griddle.TITLE:
+				objective=bakery.griddle.entry(self)[1]
 			elif tracked=="The Missing Bar":
 				objective=linen.tune_entry()[1]+"   •   Copper Hare"
 			elif tracked==linen.TITLE:
@@ -3792,6 +3808,8 @@ func _draw_hud() -> void:
 		var greeting := "Birthday wishes" if Calendar.due(self,_resident_name(neighbour)) else "Chat"
 		if neighbour>=31:
 			greeting="Pet Cookie" if neighbour==34 else "Talk to "+_resident_name(neighbour)
+			if neighbour<34 and bakery.griddle.parcel:
+				greeting="Share farls with "+_resident_name(neighbour)
 		detail += ("    Y  " if controller else "    C  ")+greeting
 	Hud.draw(self,objective,detail,clock,day,controller)
 
@@ -3989,6 +4007,9 @@ func _draw_cutscene() -> void:
 	if cue=="festival":
 		festival.film(self,beat,progress)
 		return
+	if chapter.scene=="farls":
+		bakery.griddle.film(self,beat)
+		return
 	if chapter.scene=="missing_bar":
 		linen.music(self,beat)
 		return
@@ -4085,6 +4106,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
+	if chapter.scene=="farls" and chapter.beat==1:
+		hint="D-pad   Turn a farl" if controller else "Arrow keys   Turn a farl"
 	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
 		hint=["Left   Fold","Right   Fold","A   Press" if controller else "E   Press"][chapter.beat-1]
 	if chapter.scene=="roll_call" and chapter.beat<3:
@@ -4370,6 +4393,9 @@ func _resident_name(person: int) -> String:
 
 func _chat(person: int) -> void:
 	if person>=31:
+		if person<34 and bakery.griddle.parcel:
+			bakery.griddle.share(self,person-31)
+			return
 		Family.chat(self,person-31)
 		return
 	var who := _resident_name(person)
@@ -4385,7 +4411,7 @@ func _chat(person: int) -> void:
 			seasonal="See the wee light upstairs? Conor says he can pick it out before he sees the lighthouse. I leave it on every Friday now."
 		if seasonal=="" and who=="Niall" and bakery.stamp:
 			if bakery.stamp_bonus(_day()):
-				seasonal="I've a space in the window for you. Two extra coins for the first loaf. The wee ones are doing a grand job with those bags."
+				seasonal="I've a space in the window for you. %s extra coins for the first loaf. The wee ones are doing a grand job with those bags."%("Three" if bakery.griddle.family==7 else "Two")
 			elif bakery.stamp==1:
 				seasonal="Man came in asking what time the boat sailed. Hadn't the timetable handy, so I wrote it on his loaf."
 			else:

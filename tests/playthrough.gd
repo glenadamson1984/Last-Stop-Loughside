@@ -1060,7 +1060,39 @@ func bakery_progression() -> void:
 	g.minutes=b.finish
 	b.tick(g)
 	verify(b.delivered==10 and b.quantity==0)
+	var pan = b.griddle
+	b.stamp=2
+	g.health=49
+	g.minutes=1020
+	verify(not pan.open(g))
+	for i in [2,2,1,0]:
+		g.minutes=(g._day()+1)*1440+420
+		g.player=pan.AT
+		g.room=g.Room.OUTSIDE
+		verify(g._chapter_action()==pan.COOK and b.stamp_bonus(g._day())==2)
+		g._interact()
+		g._advance_scene(true)
+		verify(not pan.parcel and pan.available(g))
+		g._interact()
+		g._advance_scene()
+		g._advance_scene()
+		verify(g.chapter.beat==1)
+		pan.turned=4
+		finish_scene("farls")
+		verify(pan.parcel and not pan.available(g))
+		if not pan.family:
+			verify(g.health==69 and g.tracked==pan.TITLE)
+		g._enter(g.Room.HOME)
+		g._chat(31+i)
+		g._interact()
+		reload_game()
+		verify(not pan.parcel and not pan.available(g))
+	verify(pan.family==7 and g.health==100 and b.stamp_bonus(g._day())==3)
+	b.stamp_day=g._day()
+	verify(b.stamp_bonus(g._day())==0)
+	print("PASS Colm hours, saved lunches, repeat recipients and window bonus")
 	g._apply_game_state(g.new_game_state)
+	verify(pan.family==0 and not pan.parcel)
 	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
 	g.screen=g.Screen.PLAY
 	g.stage=g.Stage.EXPLORE

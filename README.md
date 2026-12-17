@@ -113,6 +113,8 @@ At level 3, visit the new shop on the road east of your cottage. Joshua and Soph
 
 After Kelly fits double glazing, speak to Sophie inside on an ordinary morning. Choose a pair of lights with Left or Right and confirm with E or A. Look for the matching designs in the kitchen window and the ferry cabin. They flash twice after dark.
 
+**Four Corners** opens when you hire Colm for 16 coins. Visit his griddle to the right of the bakery between 07:00 and 17:00. Turn the four pieces of soda bread with the arrow keys or D-pad. One restores up to 20 health. Take the rest home and use **C / Y** to share with Laura, Joshua or Sophie. The parcel keeps overnight and travels separately from your backpack. Share a lunch with each of them on different days to raise Niall’s first stamped loaf bonus from two coins to three.
+
 Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
 
 Choose **Shift with your flour** to use flour from your backpack first, then the cottage cupboard. Each bag replaces three coins of supplies. Niall provides any shortfall and the yeast. Four bags bring the bill down to seven coins, including wages. Accounts shows the cash margin, so remember to allow for any flour you bought earlier.

@@ -34,6 +34,7 @@ var shared := 0
 var sign_id := 0
 var choice := 1
 const BENCH := Vector2(-74,253)
+var griddle := preload("res://griddle.gd").new()
 const HELP := "Fold dough with Moira"
 var helped := -1
 var lessons := 0
@@ -62,7 +63,7 @@ var history := []
 func save() -> Dictionary:
 	return {"level":level,"sign_id":sign_id,"staff":staff,"day_started":day_started,"quantity":quantity,
 		"contributed":contributed,"tale":tale,"shared":shared,
-		"helped":helped,"lessons":lessons,
+		"helped":helped,"lessons":lessons,"griddle":griddle.save(),
 		"stamp":stamp,"stamp_day":stamp_day,"hamper_year":hamper_year,
 		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
 		"current":current.duplicate(),"history":history.duplicate(true)}
@@ -75,6 +76,7 @@ func restore(state: Dictionary) -> void:
 	shared=clampi(state.get("shared",0),0,1+floori(contributed/12.0)) if tale==2 else 0
 	sign_id=clampi(state.get("sign_id",0),0,2)
 	helped=state.get("helped",-1)
+	griddle.restore(state.get("griddle",{}))
 	lessons=state.get("lessons",0)
 	choice=1
 	stamp = clampi(state.get("stamp",0),0,2)
@@ -112,7 +114,7 @@ func batch_seconds() -> int:
 
 
 func stamp_bonus(day: int) -> int:
-	return 2 if stamp and stamp_day!=day else 0
+	return (3 if griddle.family==7 else 2) if stamp and stamp_day!=day else 0
 
 
 func hamper(g) -> bool:
@@ -215,6 +217,8 @@ func purchase(g) -> void:
 			g.coins -= HIRE[staff]
 			message = CREW[staff]+" joined the team."
 			staff += 1
+			if staff==2:
+				message="Colm's griddle   •   Right of the bakery, 07:00 to 17:00"
 		2,3:
 			var own := supplied(g)
 			var carried := mini(own,g.flour_bags)
@@ -502,6 +506,8 @@ func draw(g) -> void:
 				detail = "The next shift can supply %d loaves. " % ORDER[staff+1]
 				detail += "This driver takes over a van route." if ROLES[staff]=="Driver" else "Another pair of hands speeds up baking."
 				detail += " Hiring is permanent. Each worker earns three coins per shift."
+				if staff==1:
+					detail+=" Colm teaches soda farls."
 		2:
 			title = "Wholesale   /   once a day"
 			detail = "Hire a baker to unlock wholesale. Niall supplies the ingredients separately from your backpack."
@@ -710,10 +716,11 @@ func draw_shop(g) -> void:
 		g.draw_rect(Rect2(BENCH+Vector2(-5,-26),Vector2(10,4)),g.IVORY)
 		if helped!=day_started:
 			g.draw_circle(BENCH+Vector2(0,-34+sin(g.time*4)*2),3,g.GOLD)
-		if staff>=2:
+		if staff>=2 and not griddle.open(g):
 			g._draw_avatar(Vector2(-47+roundi(5*sin(g.time*2)),255),Vector2.LEFT,g.time*25,g,3,true)
 		if staff>=4:
 			g._draw_avatar(Vector2(-147+roundi(4*sin(g.time*2)),250),Vector2.RIGHT,g.time*25,g,5,true)
+	griddle.draw(g)
 	for i in FLEET[level-1]:
 		var place := van_position(i,g.minutes)
 		g.draw_texture_rect_region(g.MOTORS,Rect2(place.round()-Vector2(26,31),Vector2(52,38)),Rect2(1080,142,408,297),Color.WHITE if i==0 else Color("#abb8ff"))
