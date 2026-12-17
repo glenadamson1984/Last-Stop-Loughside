@@ -203,6 +203,7 @@ static func desk(g, at: Vector2, i: int) -> void:
 
 static func classroom(g) -> void:
 	g.draw_texture_rect(CLASSROOM,Rect2(0,0,480,188),false)
+	g.library.box(g)
 	school_clock(g,Vector2(355,19),Vector2(0.86,0.8))
 	if g.seals.voyages:
 		g.draw_rect(Rect2(267,21,30,26),g.IVORY)

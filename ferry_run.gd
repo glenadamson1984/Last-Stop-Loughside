@@ -18,6 +18,7 @@ const RoundBook = preload("res://bread_round.gd")
 const PICNIC := preload("res://art/tea.png")
 var orders := RoundBook.new()
 var linen := preload("res://linen_round.gd").new()
+var library := preload("res://travelling_library.gd").new()
 var seals := preload("res://seal_watch.gd").new()
 const LoughLife := preload("res://lough_life.gd")
 const WHEELHOUSE := preload("res://art/wheelhouse.png")
@@ -621,6 +622,8 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="birthday_card" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			book.party.choice=1-book.party.choice
 			sound.play("bell",0.25,1.35)
+		elif chapter.scene=="library_card" and chapter.beat==1:
+			library.stamp(self)
 		elif chapter.scene=="three_home" and chapter.beat==1:
 			coast_trip.window.steer(self,delta)
 		elif chapter.scene=="extension" and chapter.beat==1:
@@ -800,6 +803,7 @@ func _game_state() -> Dictionary:
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"linen":linen.save(),
+		"library":library.save(),
 		"seals":seals.save(),
 		"van": van, "van_facing":van_facing, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
@@ -821,6 +825,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
 		if key=="seals":
 			seals.restore(state[key])
+		elif key=="library":
+			library.restore(state[key])
 		elif key=="linen":
 			linen.restore(state[key])
 		elif key=="cupboard":
@@ -1300,6 +1306,8 @@ func _room_action() -> String:
 	if inside.distance_to(EXIT) <= 15:
 		return "Go outside"
 	if room==Room.SCHOOL:
+		if library.prompt(self)!="":
+			return library.prompt(self)
 		if penny.school(self)!="":
 			return penny.school(self)
 		var child := Civic.near_child(self)
@@ -1312,6 +1320,8 @@ func _room_action() -> String:
 		var visitor := Town.contact(self)
 		if festival.delivery(self,visitor):
 			return festival.objective(self)
+		if visitor==8 and not library.step and library.unlocked(self):
+			return library.ASK
 		if visitor==0 and Town.ready(self):
 			return "Sell two loaves for 16 coins"
 		if visitor==1 and linen.scrap and not linen.duet:
@@ -1365,6 +1375,9 @@ func _inside_interaction() -> void:
 		_bake()
 		return
 	if room==Room.SCHOOL and _room_action()!="Go outside":
+		if library.prompt(self)!="":
+			library.read(self)
+			return
 		if penny.school(self)!="":
 			penny.present(self)
 			return
@@ -1378,6 +1391,11 @@ func _inside_interaction() -> void:
 		var visitor := Town.contact(self)
 		if festival.delivery(self,visitor):
 			festival.give(self,visitor)
+		elif _room_action()==library.ASK:
+			library.step=1
+			if not tracked and not pin and not mournes.tracking:
+				tracked=library.TITLE
+			_talk("MABEL","I borrowed this in 1978. I daren't take it back. Would you pop it in the blue box on the right inside Eastshore Primary? Don't ask about the fine.")
 		elif visitor==1 and linen.scrap and not linen.duet:
 			linen.note=0
 			linen.missed=false
@@ -1488,6 +1506,8 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	if chapter.scene=="library_card" and chapter.beat==1 and not skip and library.stamped<3:
+		return
 	if chapter.scene=="three_home" and chapter.beat==1 and not skip and coast_trip.window.flashes<3:
 		return
 	if chapter.scene=="extension" and chapter.beat==1 and not skip and coast_trip.dialled!=coast_trip.EXTENSION:
@@ -1530,6 +1550,8 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed=="library_card":
+		library.finish(self)
 	if completed=="early_shift":
 		kitchen.rota=true
 		if tracked==kitchen.EARLY:
@@ -2051,6 +2073,8 @@ func _objective_berth() -> Vector2:
 		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[0]
+	if tracked==library.TITLE:
+		return EAST_BERTH
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
 	if tracked in [linen.TITLE,"The Missing Bar"]:
@@ -2129,6 +2153,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
+	if tracked==library.TITLE:
+		return Civic.SCHOOL if library.step else Town.DOORS[2]
 	if tracked==kitchen.EARLY:
 		return COTTAGE_DOOR
 	if tracked==bakery.SLATE:
@@ -3811,6 +3837,8 @@ func _draw_hud() -> void:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
+			elif tracked==library.TITLE:
+				objective=library.entry(self)[1]
 			elif tracked==kitchen.EARLY:
 				objective="Talk to Laura in the cottage"
 			elif tracked==bakery.SLATE:
@@ -3886,6 +3914,8 @@ func _draw_hud() -> void:
 			if not Civic.in_class(minutes):
 				detail=Civic.next_class(self)
 				objective+="   •   School holiday" if festival.today(self)>=0 else "   •   Closed"
+				if library.step:
+					objective="Eastshore Primary   •   Book box open"
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
@@ -4068,6 +4098,9 @@ func _draw_journal() -> void:
 
 func _draw_cutscene() -> void:
 	var beat := chapter.current()
+	if chapter.scene=="library_card":
+		library.film(self,beat)
+		return
 	if chapter.scene=="early_shift":
 		kitchen.early_film(self,beat)
 		return
@@ -4268,6 +4301,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
+	if chapter.scene=="library_card" and chapter.beat==1:
+		hint="Left / Right    Pick stamp      "+("A" if controller else "E")+"    Stamp card"
 	if chapter.scene=="three_home" and chapter.beat==1:
 		hint="Left / Right   Scan shore       "+("A" if controller else "E")+"   Flash mirror"
 	if chapter.scene=="extension" and chapter.beat==1:

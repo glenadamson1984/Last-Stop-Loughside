@@ -240,6 +240,8 @@ func quests(g) -> Array:
 		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if g.library.unlocked(g):
+			entries.append(g.library.entry(g))
 		if g.bakery.contributed>=4:
 			entries.append(g.bakery.dozen_entry())
 		if g.bakery.terms:
@@ -418,7 +420,7 @@ func current(g) -> String:
 		return event
 	if g.tracked in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
 		return g.tracked
-	if g.tracked in [g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION]:
+	if g.tracked in [g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.library.TITLE,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
@@ -530,7 +532,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.library.TITLE,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

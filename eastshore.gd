@@ -226,6 +226,8 @@ static func speak(g, i: int, chat_only := false) -> void:
 		if order_due(g):
 			line="Niamh's playing your grandad's tune. I'll give ye sixteen coins for two loaves for the band. Just ask me again when you're ready."
 	g._talk(name.to_upper(),line)
+	if i in [6,8] and fresh and not g.library.step and g.library.unlocked(g):
+		g._show_notice("Overdue Since 1978   •   Ask Mabel at the surgery")
 	if name=="Kate" and fresh and g.book.hearts.get(name)==2:
 		g._show_notice(g.fields.hint(g))
 	if name=="Leah" and fresh and g.book.hearts.get(name)==3 and g.tape.available(g):

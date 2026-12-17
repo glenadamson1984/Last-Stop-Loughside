@@ -60,6 +60,8 @@ static func wish(g, person: String) -> void:
 	g._talk(person.to_upper(),DAYS[day%112][1])
 	var after := mini(10,g.book.hearts.get(person,0)+1)
 	g.book.hearts[person]=after
+	if person in ["Dr Dev","Mabel"] and not g.library.step and g.library.unlocked(g):
+		g._show_notice("Overdue Since 1978   •   Ask Mabel at the surgery")
 	if person in g.Town.NAMES and before<5 and after>=5:
 		g.coins+=5
 		g.conversation+=" Here, five coins for the ferry fund."

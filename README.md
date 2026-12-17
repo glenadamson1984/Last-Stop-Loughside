@@ -83,6 +83,8 @@ The **Calendar** shows all 112 days, birthdays, wet mornings and festivals. Use 
 
 Follow the road west from Niall's shop to your cottage. The northern trail leads into Hazel Wood and the western loop passes more berry bushes. In Eastshore, turn south at the main crossroads to reach Market Square. Visit The Copper Hare, Eastshore Vets and Harbour Surgery. Approach the counter or visitors and press **E / A**. Dr Dev can restore your health.
 
+At two hearts with Dr Dev or Mabel, ask Mabel at Harbour Surgery about **Overdue Since 1978**. Return the book to the blue box on the right inside Eastshore Primary, even outside class hours. Match the stamps with left and right and E / A. Read the first page immediately, then return every seven days for the next story.
+
 Six children walk to Eastshore Primary from 08:00 on school days and walk home from 15:00. Visit the classroom at the east end of the main road. During **The Empty Crossing**, collect the six accounts in class from 09:00 to 15:00. A green tick on an exercise book marks a signature. Talk to the children again to hear what they think of the council review. On weekends and festival days, the school shows when lessons resume.
 
 After the council returns the drawing, talk to Sophie with C or Y at home or in the garden. To watch **The Seventh Passenger** again, stand beside the storage bin near the bed and press C or Y. E or A still opens the bin.
@@ -192,6 +194,17 @@ Use the Steam Deck export preset with the standard Godot Linux x86_64 templates.
 Run `godot --resolution 1280x800 --fixed-fps 60 --script res://tests/first_day.gd -- --deck` from the project directory. Set `LOUGHSIDE_TEST_SAVE_PATH` to a new absolute scratch directory for screenshots. With the variable unset the test uses isolated slots and skips captures. The window stays still between captures to speed up the run.
 
 The test uses simulated joypad buttons and left-stick axes. It starts with a new character and covers the café reopening, the first bread round, Rosie's picnic, Friday Post and Finn's first delivery. It then follows the seasonal clues to Rowan Bank, gathers the school signatures, lights the buoys, delivers three breakfasts, completes both ferry repairs and plays through the council decision and Sophie's scene. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
+
+### Two-year route
+
+For a faster input check, run both of these from the project directory. Use separate log files if running them together.
+
+```sh
+godot --headless --fixed-fps 60 --script res://tests/first_day.gd
+godot --headless --fixed-fps 60 --script res://tests/first_day.gd -- --deck
+```
+
+The route continues after the council decision. It visits all four festivals, runs the bakery, buys the bike and van, rebuilds the waterwheel, takes Joshua seal watching, calls the malt house and signals Sophie. The last stretch opens Niall's account, buys a batch of supplies, bakes overnight with Laura and takes Mabel's book to school. Both runs should end with `PASS Read Mabel's first page` and exit cleanly. The script sleeps through some days and uses festival shortcuts, so its runtime cannot tell you how long a player will take.
 
 ## Regression playtest
 

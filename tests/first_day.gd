@@ -2669,6 +2669,59 @@ func run() -> void:
 	await travel(Vector2(450,132))
 	await tap()
 	check(g.loaves==3 and not g.kitchen.batch,"Collect three loaves before the first crossing")
+	await travel(g.EXIT)
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(190,284))
+	await sail_to(g.EAST_BERTH)
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1950,275))
+	await travel(Vector2(1950,821))
+	await travel(Vector2(2390,821))
+	await travel(g.Town.DOORS[2])
+	await tap()
+	for surgery_guest in [6,8]:
+		for tick in 240:
+			var guest_point: Vector2=g.Town.indoor(surgery_guest,g.minutes)[0]
+			if g.inside.distance_to(guest_point)<13 and g.Town.contact(g)==surgery_guest:
+				break
+			steer(g.inside.direction_to(guest_point))
+			await frame()
+		steer(Vector2.ZERO)
+		await tap(KEY_C if surgery_guest==6 else KEY_E)
+		if surgery_guest==6:
+			check(g.library.unlocked(g) and g.book.wishes.has("Dr Dev"),"Wish Dr Dev a happy birthday")
+		else:
+			check(g.library.step==1,"Pick up Mabel's overdue book")
+		await tap()
+	await travel(g.EXIT)
+	await tap()
+	await travel(Vector2(2390,821))
+	await travel(Vector2(1950,821))
+	await travel(Vector2(1950,275))
+	await travel(Vector2(2640,275))
+	await travel(g.Civic.SCHOOL)
+	await tap()
+	await travel(Vector2(436,166))
+	await travel(g.library.DESK+Vector2(0,13))
+	await shot("school_library")
+	await tap()
+	check(g.chapter.scene=="library_card","Open the travelling library")
+	await tap()
+	await tap()
+	check(g.library.retry and g.library.stamped==0,"Try again with no fine")
+	for turn in [KEY_LEFT,KEY_RIGHT,KEY_RIGHT]:
+		await tap(turn)
+		await tap()
+		if g.library.stamped==2:
+			await shot("library_card")
+	var book_cash: int=g.coins
+	await tap()
+	check(g.coins==book_cash+10 and g.library.step==2,"Collect the tenner in the binding")
+	await tap()
+	check(g.library.pages==1 and g.conversation.contains("timetable"),"Read Mabel's first page")
+	await tap()
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

@@ -228,6 +228,11 @@ const SCENES := {
 		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
 		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
 	],
+	"library_card":[
+		["INSIDE THE COVER","Three stamps tied together with a bootlace. Underneath, a note in Grandad's writing. ‘No fines. A story in the back will do.’","library"],
+		["THE BOOK BOX","Match the three ferry stops on the card, starting at the top. Each stamp goes on the next blank line.","library"],
+		["A TENNER IN THE BINDING","Mabel left ten coins for the skipper. She's written the first page. The school wants another story every week from someone on the round.","library"]
+	],
 	"early_shift":[
 		["LAURA","Do you mind our first flat? We had one good mug and one with a chip in it. You always turned the chipped bit away from me.","early"],
 		["LAURA","These days you slip out before I wake and there's a cold cup sitting here by itself. I miss the ten minutes we had before the bus came.","early"],

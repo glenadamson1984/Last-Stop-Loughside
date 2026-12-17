@@ -578,6 +578,34 @@ func birthdays() -> void:
 	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
 	g._interact()
 	print("PASS birthday dialogue, annual rollover and five-heart bonus")
+	verify(g.library.unlocked(g))
+	g.library.step=1
+	g.tracked=g.library.TITLE
+	g.room=g.Room.SCHOOL
+	g.inside=g.library.DESK
+	g._interact()
+	g._interact()
+	g.library.stamped=2
+	reload_game()
+	verify(g.chapter.scene=="library_card" and g.library.stamped==2)
+	var pocket: int=g.coins
+	g._advance_scene(true)
+	g.library.finish(g)
+	verify(g.coins==pocket+10 and g.library.step==2)
+	var before_pages=g.book.hearts.duplicate()
+	for page in 4:
+		g._interact()
+		g._interact()
+		reload_game()
+		verify(g.library.pages==page+1 and g.library.selected==page)
+		g.minutes+=6*1440
+		g._interact()
+		g._interact()
+		verify(g.library.pages==page+1)
+		g.minutes+=1440
+	verify(g.book.hearts==before_pages and not g.tracked and g.library.entry(g)[2])
+	g.room=g.Room.OUTSIDE
+	print("PASS four weekly library pages, no duplicate tenner or remote friendship")
 	for i in 4:
 		var date: int=g.book.party.DATES[i]
 		var relative: String=g.Family.NAMES[i]
