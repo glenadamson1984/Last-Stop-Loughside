@@ -32,8 +32,8 @@ const NOTES := ["","Una spotted a blue lunch tin on the pier below Maeve's café
 var tin := 0
 var lunch_day := -1
 const LUNCH_ROUTES := {
-	5:[Vector3(1804,231,0),Vector3(1804,275,0),Vector3(1950,275,0),Vector3(1950,-58,0),Vector3(2350,-58,65),Vector3(1950,-58,0),Vector3(1950,275,0),Vector3(1804,275,0)],
-	3:[Vector3(2390,-84,0),Vector3(2390,-58,92)]
+	5:[Vector3(1785,231,0),Vector3(1785,275,0),Vector3(1950,275,0),Vector3(1950,-58,0),Vector3(2350,-58,65),Vector3(1950,-58,0),Vector3(1950,275,0),Vector3(1785,275,0)],
+	3:[Vector3(2410,-84,0),Vector3(2390,-58,92)]
 }
 
 
@@ -137,11 +137,111 @@ func film(g, beat: Array, progress: float) -> void:
 	g._draw_story(beat[0],beat[1])
 
 
+const BELLS := "Two Rings"
+const FIT := "Restore Grandad's bicycle"
+const PAINTS := ["38a79c","129969","dd4136"]
+var stops := 0
+var paint := 0
+var swatch := 1
+
+
+func ride_tip(person: int) -> int:
+	return 2 if paint and person in [0,1] else 0
+
+
+func next_stop(g) -> int:
+	for i in 2:
+		if not (stops & (1<<i)) and due(i,g._day()):
+			return i
+	return -1
+
+
+func destination(g) -> Vector2:
+	if stops==3:
+		return g.GARAGE
+	var stop := next_stop(g)
+	if stop<0 or not g.loaves:
+		return g.COTTAGE_DOOR
+	return g.Chapter.UNA if stop==0 else g.GARAGE
+
+
+func route_label(g) -> String:
+	if paint:
+		return "Grandad's bell rings again"
+	if stops==3:
+		return "Dismount at Bríd's garage"
+	var stop := next_stop(g)
+	if stop<0:
+		return "Cycle round   •   Rest until tomorrow"
+	if not g.loaves:
+		return "Pack bread for the cycle round"
+	return "Cycle to "+CUSTOMERS[stop]+" with a loaf"
+
+
+func cycle_entry(g) -> Array:
+	var guide := "Deliver a loaf by bike to Una and one to Bríd. Different days are fine. Press E / A at each doorstep while riding. Stow the bike with R / RB to board."
+	if stops==3:
+		guide="Walk up to the garage and show Bríd the bell." if not paint else "Ride to Una or Bríd with bread for two extra coins per delivery. The other three customers pay their usual rates."
+	return [BELLS,route_label(g),paint!=0,guide]
+
+
+func bell_film(g,beat: Array) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),Color("#28343e"))
+	for row in 12:
+		for col in 32:
+			o.draw_rect(Rect2(col*30+10,row*30+6,5,5),Color("#162431"))
+	for i in 3:
+		cog(o,Vector2(58+i*69,51+(i%2)*55),i*0.75)
+	for row in 5:
+		o.draw_rect(Rect2(0,208+row*33,960,31),Color("#945037" if row%2 else "#834632"))
+		for i in 9:
+			o.draw_rect(Rect2((row*41+i*137)%951,216+row*33+i%4*6,36,2),Color("#60333199"))
+	var kind := swatch if g.chapter.beat>0 else 0
+	var colour := Color(PAINTS[kind])
+	o.draw_rect(Rect2(0,127,960,33),g.INK)
+	o.draw_rect(Rect2(0,130,960,27),colour)
+	o.draw_rect(Rect2(0,133,960,6),colour.lightened(0.45))
+	for side in [-1,1]:
+		var grip := 0 if side==-1 else 736
+		o.draw_rect(Rect2(grip,120,224,46),Color("#201a2a"))
+		for j in 18:
+			o.draw_rect(Rect2(grip+6+j*12,123,7,38),Color("#493238"))
+			o.draw_rect(Rect2(grip+6+j*12,129,7,7),Color("#895341"))
+	var centre := Vector2(480,131)
+	var brass := Color("#ffce67") if g.chapter.beat>1 else Color("#b08356")
+	for radius in [90,84,76,67,63]:
+		var tint: Color = g.INK if radius==90 else Color("#864331") if radius in [84,67] else brass
+		o.draw_circle(centre,radius,tint)
+	o.draw_arc(centre,53,3.4,4.7,14,g.IVORY,6)
+	g._label(Vector2(430,143),"1974",34,Color("#7a3c32"))
+	if g.chapter.beat==1:
+		for i in 2:
+			var box := Rect2(169+i*347,255,275,62)
+			o.draw_rect(box,Color(PAINTS[i+1]).darkened(0.3))
+			o.draw_rect(box,g.GOLD if swatch==i+1 else g.INK,false,5)
+			g._label(box.position+Vector2(58,39),"Hedge green" if not i else "Postbox red",24,g.IVORY)
+	else:
+		var tag: String = "TWO RINGS     /     BREAD AT THE DOOR" if g.chapter.beat<2 else g.player_name.to_upper()+"     /     LOUGHSIDE"
+		o.draw_rect(Rect2(223,251,514,63),Color("#512734"))
+		g.PauseBoard.fit(g,Vector2(252,291),tag,459,24,g.GOLD)
+		if g.chapter.beat>=2:
+			for side in [-1,1]:
+				var start := -0.72 if side>0 else PI-0.72
+				for ring in 2:
+					var t := fposmod(g.chapter.elapsed*0.85+0.5*ring,1.0)
+					o.draw_arc(centre,100+t*89,start,start+1.44,20,Color(g.GOLD,1-t),5)
+	g._draw_story(beat[0],beat[1])
+
+
 func serialise() -> Dictionary:
-	return {"tin":tin,"lunch_day":lunch_day,"visits": visits.duplicate(), "sold": sold, "earnings": earnings, "invitation": invitation, "picnic": picnic, "fresh_berries":fresh_berries}
+	return {"stops":stops,"paint":paint,"swatch":swatch,"tin":tin,"lunch_day":lunch_day,"visits": visits.duplicate(), "sold": sold, "earnings": earnings, "invitation": invitation, "picnic": picnic, "fresh_berries":fresh_berries}
 
 
 func restore(state: Dictionary) -> void:
+	stops=clampi(state.get("stops",0),0,3)
+	paint=clampi(state.get("paint",0),0,2) if stops==3 else 0
+	swatch=clampi(state.get("swatch",1),1,2)
 	tin=clampi(state.get("tin",0),0,3)
 	lunch_day=state.get("lunch_day",-1)
 	visits = state.get("visits", {}).duplicate()

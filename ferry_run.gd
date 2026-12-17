@@ -244,7 +244,9 @@ var riding := false
 var pedal_distance := 0.0
 var van_owned := false
 var driving := false
-var van := Vector2(2170, -43)
+const SHOWROOM := Vector2(2215,-84)
+var van := SHOWROOM
+var van_facing := Vector2.RIGHT
 var mileage := 0.0
 var coast_trip = preload("res://north_coast.gd").new()
 const Calendar = preload("res://island_calendar.gd")
@@ -619,6 +621,9 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="shop_sign" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.choice=3-bakery.choice
 			sound.play("bell",0.35,1.2)
+		elif chapter.scene=="two_rings" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			orders.swatch=3-orders.swatch
+			sound.play("bell",0.45,1.25)
 		elif chapter.scene=="two_lights" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			works.paper=3-works.paper
 			sound.play("bell",0.35,1.2)
@@ -753,7 +758,7 @@ func _game_state() -> Dictionary:
 		"northern_shore":coast_trip.save(), "inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
-		"van": van, "mileage": mileage, "conversation": conversation, "speaker": speaker,
+		"van": van, "van_facing":van_facing, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
 		"cupboard":cupboard.stock.duplicate(), "lamps":fog.lit,"seed_letters":letters.save(),"penny_step":penny.step, "tape_step":tape.step, "festival":festival.save(), "petition":petition.save(), "works":works.save(), "pub_day":pub_day, "bell_leads":bell_leads, "bell_case":bell_case, "map_version": map_version, "stage": stage, "player": player, "ferry": ferry, "velocity": velocity,
@@ -855,6 +860,8 @@ func _apply_game_state(state: Dictionary) -> void:
 	_expire_pub_order()
 	if map_version == 1:
 		_migrate_location()
+	if not van_owned:
+		van=SHOWROOM
 	if room == Room.OUTSIDE and stage != Stage.SAILING and (Family.blocked(player) or works.water(player) or Civic.blocked(player) or Town.blocked(player) or COTTAGE.grow(5).has_point(player) or woods.nearby(player,true,driving).is_finite()):
 		player = _nearest_open(player)
 		if driving:
@@ -1061,7 +1068,16 @@ func _walk(direction: Vector2, delta: float) -> void:
 	if riding:
 		pedal_distance += previous.distance_to(player)
 	if driving:
+		var limit := _service_limit()
+		var old_distance := mileage
 		mileage += previous.distance_to(player)
+		if previous!=player:
+			van_facing=previous.direction_to(player)
+		if old_distance<limit and mileage>=limit:
+			_show_notice("Engine trouble   •   Park near Bríd's garage")
+			sound.play("splash",0.45,0.45)
+		elif old_distance<limit*0.85 and mileage>=limit*0.85:
+			_show_notice("Low oil   •   Garage beside Eastshore Motors")
 		van = player
 	walk_phase = walk_phase + previous.distance_to(player) if previous != player else 0.0
 	if direction.length() > 0.05:
@@ -1419,7 +1435,7 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.elapsed=0.0
 		return
 	# Skipping dialogue still leaves the design choice to the player.
-	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights"] and chapter.beat<2:
+	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights","two_rings"] and chapter.beat<2:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
@@ -1430,6 +1446,9 @@ func _advance_scene(skip: bool = false) -> void:
 	var completed := chapter.advance(skip)
 	if completed.is_empty():
 		match chapter.current()[2]:
+			"handlebars":
+				if chapter.beat>=2:
+					sound.play("bell",0.6,1.25)
 			"echo":
 				if chapter.beat<=4:
 					sound.play("bell",0.7,0.55 if chapter.beat==4 else 1.15)
@@ -1466,6 +1485,12 @@ func _advance_scene(skip: bool = false) -> void:
 			coins+=15
 			sound.play("till",0.5)
 			_show_notice("15 coins   •   Manage the bakery at the door")
+		return
+	if completed=="two_rings":
+		orders.paint=orders.swatch
+		if tracked==orders.BELLS:
+			tracked=""
+		_show_notice("Cycle deliveries   •   Una and Bríd tip 2 extra coins")
 		return
 	if completed=="two_lights":
 		works.light=works.paper
@@ -1608,8 +1633,16 @@ func _advance_scene(skip: bool = false) -> void:
 
 
 func _chapter_action() -> String:
+	if _at_van():
+		return ""
+	if riding and stage==Stage.EXPLORE and room==Room.OUTSIDE and chapter.step==Chapter.Step.REOPENED:
+		var person := _order_target()
+		if person in [0,1] and loaves>0 and orders.due(person,_day()):
+			return "Deliver to %s   +%d coins"%[RoundBook.CUSTOMERS[person],orders.price(person)+orders.ride_tip(person)]
 	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
 		return ""
+	if bike_owned and orders.stops==3 and not orders.paint and player.distance_to(GARAGE)<22:
+		return orders.FIT
 	var screening := festival.cinema_prompt(self)
 	if screening!="":
 		return screening
@@ -1713,6 +1746,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action==orders.FIT:
+		_start_scene("two_rings")
+		return
 	if action in [bakery.ASK,bakery.LIFT,bakery.TAKE]:
 		bakery.dozen_meet(self)
 		return
@@ -1890,6 +1926,8 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
+	if tracked==orders.BELLS:
+		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
 	if tracked==fields.FRIEND:
 		return EAST_BERTH
 	if tracked in [fields.TITLE,bakery.DOZEN]:
@@ -1960,6 +1998,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
+	if tracked==orders.BELLS:
+		return orders.destination(self)
 	if tracked==fields.FRIEND:
 		return fields.SCHOOL_BOX
 	if tracked==fields.TITLE:
@@ -2006,11 +2046,17 @@ func _chapter_goal(remote := false) -> Vector2:
 	return CAFE_DOOR
 
 
+func _at_van() -> bool:
+	return van_owned and stage==Stage.EXPLORE and room==Room.OUTSIDE and not riding and not driving and player.distance_to(van)<14
+
+
 func _local_action() -> String:
 	if stage == Stage.SAILING or _dialogue_open():
 		return ""
 	if riding:
 		return "Dismount bike"
+	if _at_van():
+		return "Drive van"
 	if driving:
 		if player.distance_to(CAFE_DOOR) < 38 or player.distance_to(_boarding_point()) < 42 or _near_resident(2, SALES, 33) or _near_resident(3, GARAGE, 33):
 			return "Move clear to park"
@@ -2037,8 +2083,6 @@ func _local_action() -> String:
 		return "Talk to Finn"
 	if player.distance_to(_neighbour_pose(3)[0]) < 22:
 		return "Talk to Bríd"
-	if van_owned and player.distance_to(van) < 14 and player.distance_to(_boarding_point()) > 24:
-		return "Drive van"
 	if _near_resident(5, Chapter.UNA, 25):
 		return "Talk to Una"
 	if equipped == Kit.Tool.ROD and _by_water():
@@ -2085,16 +2129,23 @@ func _interact() -> void:
 			"Park the van":
 				driving = false
 				van = player
+				for offset in [Vector2(0,17),Vector2(-28,2),Vector2(28,2),Vector2(0,-20)]:
+					if _can_walk(van+offset):
+						player=van+offset
+						break
 			"Dismount bike":
 				_toggle_bike()
 			"Drive van":
 				driving = true
+				player=van
+				equipped=Kit.Tool.NONE
+				cast_time=-1
 			"Talk to Finn":
 				_talk("FINN  /  EASTSHORE MOTORS", "That wee van will carry a fair few loaves.")
 			"Buy delivery van · 45 coins":
 				if _pay(45):
 					van_owned = true
-					_talk("FINN  /  EASTSHORE MOTORS", "There's your keys. Bríd's next door if she gives you bother.")
+					_talk("FINN  /  EASTSHORE MOTORS", "There's your keys. She's parked at the right of the showroom. Bríd's next door if she gives you bother.")
 				else:
 					_talk("FINN  /  EASTSHORE MOTORS", "Forty-five coins for the wee bread van. Call back any time.")
 			"Repair van · 3 coins", "Repair van · 1 coin":
@@ -2257,6 +2308,8 @@ func _trade() -> void:
 				_show_notice("Already yours   •   R / RB to ride")
 			elif _pay(BIKE_PRICE):
 				bike_owned = true
+				if chapter.step==Chapter.Step.REOPENED and tracked in ["","Bread round"] and not pin and mournes.tracking=="":
+					tracked=orders.BELLS
 				_show_notice("Bike bought   •   R / RB to ride")
 		9:
 			_sell("jam","blackberry jam",kitchen.JAM_PRICE)
@@ -2412,8 +2465,12 @@ func _draw() -> void:
 	_draw_motor_row()
 	if stage == Stage.WALK_TO_PIER:
 		_draw_crate(FLOUR)
+	if driving or stage==Stage.SAILING or player.y>=van.y:
+		_draw_delivery_van()
 	if stage != Stage.SAILING and not driving:
 		_draw_person(player)
+		if player.y<van.y:
+			_draw_delivery_van()
 	if not chapter.playing():
 		_draw_goal()
 
@@ -2820,7 +2877,95 @@ func _draw_motor_row() -> void:
 						at.y += t * t * 21
 						at = at.lerp(player + Vector2(0,-8), smoothstep(0.55,1,t))
 					Kit.icon(self, 11, Rect2(at.round()-Vector2(4,4),Vector2(9,9)))
-	draw_texture_rect_region(MOTORS, Rect2(van - Vector2(26, 31), Vector2(52, 38)), Rect2(1080, 142, 408, 297))
+
+
+func _draw_delivery_van() -> void:
+	if not _visible_area().grow(60).has_point(van):
+		return
+	var side := absf(van_facing.x)>=absf(van_facing.y)
+	draw_set_transform(van.round(),0,Vector2(-1 if side and van_facing.x<0 else 1,1))
+	var width := 44 if side else 28
+	draw_rect(Rect2(-width/2.0,3,width,4),Color("#37213158"))
+	if side:
+		draw_texture_rect_region(MOTORS,Rect2(-26,-31,52,38),Rect2(1080,142,408,297))
+		if driving and walk_phase>0:
+			for x in [-12,18]:
+				var hub := Vector2(x,2)
+				var spoke := Vector2.from_angle(mileage/5)*2
+				draw_line(hub-spoke,hub+spoke,Color("#7e5248"),1)
+		if driving:
+			_van_driver(Vector2(7,-23),true)
+	else:
+		_van_end(van_facing.y<0)
+	if driving and mileage>=_service_limit():
+		for i in 3:
+			var age := fposmod(time*1.1+i/3.0,1)
+			draw_circle(Vector2(21 if side else 10,-8)-Vector2(8*age,age*36),2+age*4,Color(0.21,0.2,0.23,0.8-age*0.8))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _van_driver(at: Vector2,side: bool) -> void:
+	var colours := {"#":Color("#382433"),"f":Color("#e7a875"),"s":Color("#ffd09c"),
+		"h":Color("#734030") if not hair_color else Color("#e5b963"),"t":TOP_COLORS[top_color]}
+	var front := ["..####..",".#hhhh#.","#hhhhh#.","#hssssh#",".s#ss#s.",".fssssf.","..#ff#..",".#tttt#.","#t####t#"]
+	var profile := ["..####..",".#hhhh#.","#hhhhh#.","#hhfsss.","#hhss#s.",".#hfsss#","..#fff..",".#ttt#..","..ttttff"]
+	_sprite_pixels(self,at,profile if side else front,colours,false)
+	draw_rect(Rect2(at,Vector2(8,9)),Color("#8cb8cd36"))
+
+
+func _van_end(rear: bool) -> void:
+	var edge := Color("#3d2932")
+	var cream := Color("#edc889")
+	var tan := Color("#bb8659")
+	var chrome := Color("#8197a3")
+	draw_rect(Rect2(-14,-30,28,31),edge)
+	draw_rect(Rect2(-12,-31,24,2),edge)
+	draw_rect(Rect2(-13,-28,26,17),cream)
+	draw_rect(Rect2(-12,-30,24,2),Color("#ffedb6"))
+	draw_rect(Rect2(-13,-27,26,1),tan)
+	draw_rect(Rect2(-13,-26,2,15),Color("#ffdda1"))
+	draw_rect(Rect2(11,-26,2,15),Color("#d59664"))
+	draw_rect(Rect2(-10,-29,20,1),cream)
+	draw_rect(Rect2(-13,-11,26,9),Color("#4b9191"))
+	draw_rect(Rect2(-13,-11,26,1),Color("#90c9be"))
+	draw_rect(Rect2(-13,-4,26,2),Color("#326471"))
+	draw_rect(Rect2(-13,-10,1,6),Color("#a2d6c5"))
+	draw_rect(Rect2(12,-10,1,6),Color("#275264"))
+	draw_rect(Rect2(-15,-2,30,4),edge)
+	draw_rect(Rect2(-14,-1,28,2),chrome)
+	draw_rect(Rect2(-14,-1,28,1),Color("#d2e2da"))
+	for x in ([-11,11] if rear else [0]):
+		draw_rect(Rect2(x-3,2,6,5),edge)
+		draw_rect(Rect2(x-2,2,3,4),Color("#383746"))
+	if rear:
+		for x in [-11,1]:
+			draw_rect(Rect2(x,-24,10,12),tan,false,1)
+		draw_rect(Rect2(-1,-26,1,22),tan)
+		draw_rect(Rect2(1,-16,4,1),edge)
+		_sprite_pixels(self,Vector2(-10,-23),["...yy..","..yy...","y..y.y.","yy.yyy.","..yy...","yy.y.yy",".yyyyy.","...y...","...y..."],{"y":Color("#bc6228")},false)
+		draw_rect(Rect2(-5,-7,10,4),edge)
+		draw_rect(Rect2(-4,-6,8,2),GOLD)
+	else:
+		draw_rect(Rect2(-12,-24,24,13),edge)
+		draw_rect(Rect2(-11,-23,22,11),Color("#536577"))
+		draw_rect(Rect2(-11,-23,22,2),Color("#3e3d49"))
+		if driving:
+			_van_driver(Vector2(-10,-21),false)
+		for x in [-9,2]:
+			draw_line(Vector2(x,-13),Vector2(x+6,-22),Color(chrome,0.55),2)
+			draw_line(Vector2(x+3,-13),Vector2(x+9,-22),Color("#bbdcee50"),1)
+		draw_rect(Rect2(-1,-24,2,13),cream)
+		draw_rect(Rect2(-5,-9,10,6),edge)
+		for y in [-8,-6,-4]:
+			draw_rect(Rect2(-4,y,8,1),chrome)
+	for sign_x in [-1,1]:
+		draw_rect(Rect2(sign_x*15-2,-19,4,5),edge)
+		draw_rect(Rect2(sign_x*15-1,-18,2,3),chrome)
+		draw_circle(Vector2(sign_x*10,-6),3,edge)
+		draw_circle(Vector2(sign_x*10,-6),2,Color("#bc3834") if rear else IVORY)
+		draw_rect(Rect2(sign_x*10-1,-7,1,1),Color.WHITE)
+		if driving and not rear and _night()>0.45:
+			draw_circle(Vector2(sign_x*10,-6),6,Color("#ffdc703a"))
 
 
 func _draw_shop_menu() -> void:
@@ -2914,7 +3059,7 @@ func _draw_person(at: Vector2) -> void:
 		_draw_crate(at.round() + Vector2(8, -3))
 
 
-func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node2D = self, villager := 0, crew := false) -> void:
+func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node2D = self, villager := 0, crew := false, mounted := false) -> void:
 	var hair := Color("#784434") if hair_color == 0 else Color("#efbd5f")
 	var shoes := Color("#fff6de") if footwear == 0 else Color("#784535")
 	var top: Color = TOP_COLORS[top_color]
@@ -2978,9 +3123,12 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 			"..#ddsrsss#s#.", "..#dddrssrr#..", "...##rsssss#..", ".....##rr##..."
 		]
 	var anchor := point - Vector2(7, 23 + bounce)
-	_sprite_pixels(target, point + Vector2(-8, 3), ["...##########...", ".##############.", "...##########..."], {"#": Color("#30243b55")}, false)
+	if not mounted:
+		_sprite_pixels(target, point + Vector2(-8, 3), ["...##########...", ".##############.", "...##########..."], {"#": Color("#30243b55")}, false)
 	var leg := ["#Ppp#", "#Ppp#", "#ppp#", "#ppp#", "#www#", "#www#", ".###."]
 	for sign_x in [-1, 1]:
+		if mounted:
+			break
 		var offset := Vector2(4 + sign_x * 2, 20 + sign_x * step * 2)
 		if side:
 			offset = Vector2(4 + sign_x * (1 + step * 3) * (-1 if mirror else 1), 20 - int(sign_x * step < 0))
@@ -2988,7 +3136,10 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 	var coat := ["...#bbbbbb#...", "..#TTtttttt#..", "..#Tttttttb#..", "..#Tttttttb#..", "..#tttttttb#..", "..#tttttttb#..", "..#bbbbbbbb#..", "...########..."]
 	_sprite_pixels(target, anchor + Vector2(0, 12), coat, palette, mirror)
 	var sleeve := ["#Tt#", "#tt#", "#tb#", "#bb#", "#ss#", ".##."]
-	if side:
+	if mounted and side:
+		var arm := [".###.......","#TTt##.....","#Ttttt#####",".#bbttttss#","..########."]
+		_sprite_pixels(target,anchor+Vector2(-3 if mirror else 6,12),arm,palette,mirror)
+	elif side:
 		_sprite_pixels(target, anchor + Vector2(5 - step * 2 * (-1 if mirror else 1), 13), sleeve, palette, mirror)
 	else:
 		_sprite_pixels(target, anchor + Vector2(0, 13 - step), sleeve, palette, false)
@@ -3133,6 +3284,8 @@ func _draw_goal() -> void:
 				return
 			at+=festival.STAND
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
+	if stage==Stage.EXPLORE and absf(marker.x-player.x)<15 and marker.y>player.y-41 and marker.y<player.y+6:
+		marker.y=player.y-43
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
 
 
@@ -3473,6 +3626,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
+			elif tracked==orders.BELLS:
+				objective=orders.route_label(self)
 			elif tracked==fields.FRIEND:
 				objective=fields.club_goal(self)
 			elif tracked==fields.TITLE:
@@ -3513,7 +3668,8 @@ func _draw_hud() -> void:
 	if bike_owned and not driving and not riding and room == Room.OUTSIDE and stage == Stage.EXPLORE:
 		detail += "   •   RB Bike" if controller else "   •   R Bike"
 	if driving:
-		objective = "Van needs repairs" if mileage >= _service_limit() else "Delivery van"
+		var condition := maxi(0,ceili(100*(1.0-mileage/_service_limit())))
+		objective = "Van needs repairs   •   Bríd's garage" if not condition else "Delivery van   •   %d%% condition"%condition
 	if room != Room.OUTSIDE:
 		objective = "Home  /  Cottage" if room == Room.HOME else "Maeve's café"
 		home_action = _room_action()
@@ -3718,6 +3874,9 @@ func _draw_cutscene() -> void:
 	if cue=="boot":
 		mournes.boot_film(self,beat)
 		return
+	if cue=="handlebars":
+		orders.bell_film(self,beat)
+		return
 	if cue=="paper":
 		Family.paper_film(self,beat)
 		return
@@ -3857,6 +4016,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left,18 if relative>=0 and line.length()>177 else 20)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.scene in ["two_rings","two_lights"] and chapter.beat==1:
+		hint="Left / Right   Choose       "+("A" if controller else "E")+"   Confirm"
 	if chapter.scene=="seed_club" and chapter.beat==1:
 		hint="Left / Right   Choose a shoot       "+("A" if controller else "E")+"   Pick"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
@@ -4272,6 +4433,14 @@ func _fill_order() -> void:
 		return
 	loaves -= 1
 	var payment := orders.deliver(person, _day())
+	if riding and person in [0,1]:
+		orders.stops|=1<<person
+		var tip := orders.ride_tip(person)
+		orders.earnings+=tip
+		payment+=tip
+		sound.play("bell",0.55,1.25)
+		if not orders.paint:
+			_show_notice(orders.route_label(self))
 	coins += payment
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
@@ -4283,7 +4452,7 @@ func _fill_order() -> void:
 	elif person==0 and orders.tin==3:
 		line="Lunch at Bríd's again. She's put a wee chair in the garage for me. It's the passenger seat out of a Cortina."
 	elif person==1 and orders.tin==3:
-		line="Twelve coins, as promised. Una brings the butter. I supply a perfectly clean screwdriver to spread it with."
+		line="Una brings the butter. I supply a perfectly clean screwdriver to spread it with."
 	if person==4 and petition.breakfasts<3 and not petition.renewed:
 		line=Lost.RECEIPTS[petition.breakfasts]
 		petition.breakfasts+=1
@@ -4393,6 +4562,8 @@ func _round_log() -> void:
 		var y := 225 + person*28
 		var complete := not orders.due(person, day)
 		var status := "Paid" if complete else "%d coins" % orders.price(person)
+		if not complete and orders.ride_tip(person):
+			status+=" + 2 bike"
 		_label(Vector2(160,y), RoundBook.CUSTOMERS[person])
 		_label(Vector2(338,y), RoundBook.PLACES[person],17)
 		_label(Vector2(660,y),status,17, Color("#9edacc") if complete else IVORY)
@@ -4475,17 +4646,24 @@ func _toggle_bike() -> void:
 	cast_time = -1
 	equipped = Kit.Tool.NONE
 	sound.play("bell",0.26,2.4)
-	_show_notice("Riding   •   Interact to dismount" if riding else "Bike stowed")
+	_show_notice(("Riding   •   RB to stow" if input_hint.begins_with("Stick") else "Riding   •   R to stow") if riding else "Bike stowed")
 
 
 func _draw_bicycle(at: Vector2) -> void:
 	var direction := -1.0 if walk_direction.x < 0 else 1.0
 	var ink := Color("#21242e")
 	var rim := Color("#c4cbc0")
-	var frame := Color("#38a79c")
-	var side := absf(walk_direction.x) > 0.1
+	var frame := Color(orders.PAINTS[orders.paint])
+	var side := absf(walk_direction.x)>absf(walk_direction.y)
 	var spacing := 11.0 if side else 0.0
+	var away := not side and walk_direction.y<0
+	var crank := Vector2.from_angle(pedal_distance/16)*3.6
+	var trousers: Color=TROUSER_COLORS[trouser_color]
+	var shoes := Color("#fff6de") if footwear==0 else Color("#784535")
 	draw_set_transform(at, 0, Vector2(direction,1))
+	draw_rect(Rect2(-spacing-5,3,spacing*2+10,3),Color("#30243b55"))
+	if side:
+		_cycle_leg(-crank,trousers.darkened(0.35),shoes.darkened(0.3))
 	for sign_x in [-1,1]:
 		var hub := Vector2(sign_x * spacing, -3)
 		if side:
@@ -4507,10 +4685,28 @@ func _draw_bicycle(at: Vector2) -> void:
 		draw_rect(Rect2(-8,-14,8,2),ink)
 		draw_circle(Vector2(0,-4),2.5,ink)
 		draw_circle(Vector2(0,-4),1.5,rim)
+		_cycle_leg(crank,trousers,shoes)
+		draw_rect(Rect2(-16,-12,7,2),ink)
+		draw_rect(Rect2(-17,-12,2,2),Color("#e84937"))
+		if orders.paint:
+			draw_circle(Vector2(6,-19),2,ink)
+			draw_circle(Vector2(6,-19),1.5,GOLD)
+	else:
+		draw_rect(Rect2(-2,-10,4,8),frame)
+		draw_rect(Rect2(-8,-16,16,2),ink)
+		for sign_x in [-1,1]:
+			var pedal := Vector2(sign_x*4,roundi(-4+sign_x*crank.y))
+			draw_line(Vector2(sign_x*2,-14),pedal,ink,5)
+			draw_line(Vector2(sign_x*2,-14),pedal,trousers,3)
+			draw_rect(Rect2(pedal-Vector2(2,1),Vector2(4,3)),ink)
+			draw_rect(Rect2(pedal-Vector2(1,1),Vector2(3,2)),shoes)
+		if away:
+			draw_rect(Rect2(-2,-8,4,3),ink)
+			draw_rect(Rect2(-1,-8,2,2),Color("#eb322e"))
 	draw_set_transform(Vector2.ZERO)
-	_draw_avatar(at + Vector2(-direction * spacing * 0.27,-9),walk_direction,pedal_distance * .72)
-	if not side:
-		draw_line(at + Vector2(-8,-16),at + Vector2(8,-16),ink,2)
+	_draw_avatar(at+Vector2(-direction*2 if side else 0,-9),walk_direction,0,self,0,false,true)
+	if away:
+		return
 	var basket := at + Vector2(direction * spacing - 5,-17 if side else -14)
 	draw_rect(Rect2(basket,Vector2(11,7)),Color("#693c28"))
 	draw_rect(Rect2(basket+Vector2.ONE,Vector2(9,5)),Color("#d69044"))
@@ -4519,6 +4715,19 @@ func _draw_bicycle(at: Vector2) -> void:
 	if loaves > 0:
 		Kit.icon(self,8,Rect2(basket-Vector2(0,7),Vector2(11,11)))
 	draw_rect(Rect2(basket-Vector2(1,0),Vector2(13,2)),Color("#ffcc72"))
+
+
+func _cycle_leg(crank: Vector2,trousers: Color,shoes: Color) -> void:
+	var pedal := Vector2(0,-4)+crank
+	var hip := Vector2(-4,-13)
+	# Two fixed-length segments meet at the forward intersection of the knee arcs.
+	var reach := pedal-hip
+	var knee := hip+reach*0.5+reach.orthogonal().normalized()*sqrt(maxf(0,49-reach.length_squared()*0.25))
+	var leg := PackedVector2Array([hip,knee.round(),pedal.round()])
+	draw_polyline(leg,INK,5)
+	draw_polyline(leg,trousers,3)
+	draw_rect(Rect2(pedal.round()-Vector2(2,2),Vector2(7,4)),INK)
+	draw_rect(Rect2(pedal.round()-Vector2(1,1),Vector2(5,2)),shoes)
 
 func _season() -> int:
 	return floori((_day() % 112) / 28.0)

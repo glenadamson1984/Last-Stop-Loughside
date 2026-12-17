@@ -3201,6 +3201,72 @@ func round_trip() -> void:
 	g._sleep()
 	verify(g._day() == 1 and g.orders.remaining(g._day()) == 4)
 	print("PASS round, picnic, save, bike and sleep")
+	g.room=g.Room.OUTSIDE
+	g.stage=g.Stage.EXPLORE
+	g.tracked=g.orders.BELLS
+	g.loaves=3
+	g.player=g.Chapter.UNA
+	g.orders.tin=3
+	g._toggle_bike()
+	verify(g.riding and g.orders.cycle_entry(g) in g.book.quests(g))
+	verify(g._objective_berth()==g.EAST_BERTH and g._chapter_goal(true)==g.Chapter.UNA)
+	g._interact()
+	g._interact()
+	verify(g.orders.stops==1 and g._chapter_goal(true)==g.GARAGE and g.loaves==2)
+	reload_game()
+	verify(g.riding and g.orders.stops==1 and g._local_action()=="Dismount bike")
+	g.minutes+=1440
+	g.player=g.GARAGE
+	g._interact()
+	g._interact()
+	verify(g.orders.stops==3 and g.loaves==1 and not g.orders.paint)
+	g._interact()
+	verify(not g.riding and g._chapter_action()==g.orders.FIT)
+	g._interact()
+	g._advance_scene(true)
+	verify(g.chapter.scene=="two_rings" and g.chapter.beat==1)
+	g._advance_scene()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.orders.paint==1 and not g.orders.ride_tip(2) and g.tracked=="")
+	var purse: int=g.coins
+	var earned: int=g.orders.earnings
+	g.player=g.Chapter.UNA
+	g._toggle_bike()
+	g._interact()
+	verify(g.loaves==0 and g.coins==purse+11 and g.orders.earnings==earned+11)
+	g._interact()
+	g._interact()
+	verify(not g.riding and g.coins==purse+11)
+	print("PASS multi-day bike deliveries, crossed islands, repaint choice, tips and no repeat payments")
+	g.van_owned=true
+	g.van=g.SHOWROOM
+	g.player=g.van
+	g._interact()
+	verify(g.driving and g._can_walk(g.player))
+	g.mileage=g._service_limit()-1
+	g._walk(Vector2.DOWN,0.03)
+	verify(g.mileage>=g._service_limit() and "Engine trouble" in g.notice)
+	reload_game()
+	verify(g.driving and g.van_facing==Vector2.DOWN and g.van==g.player)
+	var before_repair: Vector2=g.player
+	g._walk(Vector2.DOWN,0.1)
+	verify(g.player.distance_to(before_repair)<5)
+	g._interact()
+	verify(not g.driving and not g._at_van())
+	g.player=g.GARAGE
+	g.coins=0
+	g._interact()
+	verify(g.mileage>=g._service_limit())
+	g.book.hearts["Bríd"]=5
+	g.coins=1
+	g._interact()
+	verify(g.mileage==0 and g.coins==0)
+	g._interact()
+	g.player=g.van
+	g._interact()
+	verify(g.driving)
+	print("PASS van start, breakdown, reload, safe parking, repair cost and restart")
 
 
 func walk(point: Vector2) -> void:

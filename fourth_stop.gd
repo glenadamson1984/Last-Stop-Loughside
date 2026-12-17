@@ -147,6 +147,12 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"two_rings":[
+		["BRÍD","Una heard the rattle before she saw the bike. Your grandad used to give two rings for bread. One for the post. Three if he'd spotted the school inspector.","handlebars"],
+		["BRÍD","Look under the rust. That's his first winter on the ferry. I've time for a lick of paint while the bell's off. What colour?","handlebars"],
+		["UNA","There it is! I heard that sound every morning for thirty years. Went straight to the drawer for the bread knife there.","handlebars"],
+		["BRÍD","Your name on the crossbar now. We'll put two extra coins by for every loaf you bring either of us on that bike.","handlebars"]
+	],
 	"two_lights":[
 		["SOPHIE","When they took the boards away I found a wee blue sweet wrapper stuck in the corner. Look what happens when I hold it up.","paper"],
 		["SOPHIE","I've enough wrappers for two the same. One for here and one for the boat. Which will we make?","paper"],
