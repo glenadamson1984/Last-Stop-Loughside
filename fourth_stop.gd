@@ -99,7 +99,7 @@ const SCENES := {
 	],
 	"regatta_start":[
 		["ERIN","It's the summer regatta! Red flags first, yellow next, mint last. I'll start the watch when you reach the red pair.","festival"],
-		["ERIN","No hurry. Grandad once stopped halfway to make a pot of tea. His time's still on the board, in hours.","festival"]
+		["ERIN","Joshua and the school built the Wee Rocket. Beat her nine seconds for a gold pennant. Every finisher gets twenty coins. Come back here before midnight.","festival"]
 	],
 	"regatta_end":[
 		["ERIN","There we are! {time} from red to mint. Your best is {best}. Twenty coins and a flag for your mantelpiece.","festival"],

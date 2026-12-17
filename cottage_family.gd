@@ -491,6 +491,20 @@ static func chat(g,i: int) -> void:
 	var kind: int=g.festival.today(g)
 	if kind in [0,1]:
 		line=AFTER_BELLS[kind][i] if g.festival.played else HOLIDAY[kind][i]
+	elif kind==g.festival.SUMMER:
+		line=[
+			"Joshua took the works out of my alarm clock for the school boat. If we sleep in tomorrow you'll know why.",
+			"Erin's in Market Square. Go on, race the Wee Rocket! Nine seconds flat. We timed her in the bath.",
+			"I painted the roof yellow so the fish would know it's a school boat.",
+			"Cookie tilts his head. There's a faint ticking from Joshua's schoolbag."
+		][i]
+		if g.festival.played:
+			line=[
+				"There's a clock back on my bedside table. It smells of seaweed and it's going backwards.",
+				"I want a rematch! I had another turn left in that key." if g.festival.beat_rocket(g.festival.result) else "Did you see her go? I nearly fell in cheering!",
+				"I cheered for you both. One hand each.",
+				"Cookie drops a very small, very wet life ring at your feet."
+			][i]
 	elif stamp_ready(g):
 		if i==1:
 			g._start_scene("bread_stamp")

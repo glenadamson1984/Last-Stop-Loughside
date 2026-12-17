@@ -2765,6 +2765,11 @@ func _draw_ferry() -> void:
 	draw_circle(Vector2(0,7),12,Color("#0e344764"))
 	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)),Color("#d5b798") if works.ferry==0 else Color.WHITE)
 	fog.pennant(self)
+	if festival.gold_flag:
+		draw_rect(Rect2(-5,-35,1,23),Color("#302234"))
+		for stripe in 11:
+			var y := -25+roundi(sin(time*5+stripe*0.46))
+			draw_rect(Rect2(-6-stripe,y,1,6-floori(stripe/2.0)),IVORY if stripe==2 else GOLD)
 	if works.ferry==0 and frame.x==0:
 		draw_line(Vector2(-11,9),Vector2(1,10),Color("#623c29"),4)
 		draw_line(Vector2(-11,8),Vector2(1,9),Color("#a47349"),2)

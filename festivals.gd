@@ -91,7 +91,7 @@ func watch(g, kind: int, choir := false) -> void:
 
 
 func save() -> Dictionary:
-	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
+	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"gold_flag":gold_flag,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
 
 
 func restore(data: Dictionary) -> void:
@@ -99,6 +99,7 @@ func restore(data: Dictionary) -> void:
 	start_time=data.get("start_time",-1.0)
 	result=data.get("result",-1.0)
 	best=data.get("best",-1.0)
+	gold_flag=data.get("gold_flag",false)
 	voices=clampi(data.get("voices",0),0,31)
 	played=data.get("played",false)
 	supper=played and data.get("supper",false)
@@ -170,6 +171,12 @@ const CHAT := {
 
 func chat(g, who: String) -> String:
 	var kind := today(g)
+	if kind==SUMMER and who=="Dessie":
+		if played:
+			return "She'll do nine seconds on the nose. Faster if you leave off the wee sailor. He won't hear of it."
+		return "The school asked for an old alarm clock. Turns out they only wanted the spring. If the wee boat rings at seven, that's why."
+	if kind==SUMMER and who=="Bríd":
+		return "They've a wind-up boat in the race. I fitted a propeller. Wouldn't start the first time. Had the key in my pocket."
 	if kind==SPRING and who=="Niall":
 		if played:
 			return "Thirty points! I had to come round the counter to see how Ronan made eleven with one card."
@@ -210,7 +217,7 @@ func choir_entry(g) -> Array:
 
 func objective(g) -> String:
 	if racing(g):
-		return COURSE[step-1]+"   •   "+clock(g) if g.stage==g.Stage.SAILING else "Board the ferry for the regatta"
+		return COURSE[step-1]+"   •   "+clock(g)+"   /   Rocket 9.0 s" if g.stage==g.Stage.SAILING else "Board the ferry for the regatta"
 	if step==0:
 		return TITLES[today(g)]+" at Market Square"
 	if step==4:
@@ -231,7 +238,7 @@ func entry(g) -> Array:
 		if g.bakery.hamper(g):
 			hint+=" Niall left flour and yeast outside your gate."
 	if step in [1,2,3]:
-		hint="Sail through the red, yellow and mint flags in order. Timing starts at red. Every finisher wins. Return to Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else riddle(g) if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
+		hint="Red, yellow, then mint. Beat the Wee Rocket's 9 seconds for a gold pennant. Every finisher earns 20 coins from Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else riddle(g) if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
 		hint="Meet Erin by the fountain for the last surprise."
 	return [TITLES[today(g)],objective(g),step==5,hint]
@@ -376,10 +383,11 @@ func complete(g, scene: String) -> void:
 		keepsakes |= 1<<today(g)
 		if today(g)==SUMMER:
 			played=true
+			gold_flag=gold_flag or beat_rocket(result)
 			g.coins+=20
 			sync(g)
 			g.sound.play("bell")
-			g._show_notice("20 coins   •   Regatta flag   •   "+clock(g))
+			g._show_notice("20 coins   •   "+("Gold pennant" if beat_rocket(result) else "Regatta flag")+"   •   "+clock(g))
 			return
 		if today(g)==SPRING:
 			played=true
@@ -695,6 +703,8 @@ func tasting(g,beat: Array,pan: float) -> void:
 
 
 const SUMMER := 3
+const ROCKET_TIME := 9.0
+var gold_flag := false
 const GATES := [Vector2(1030,184),Vector2(580,475),Vector2(1080,505)]
 const COURSE := ["Beacon turn","Home turn","Willow turn"]
 const COLOURS := ["#f87154","#ffcc46","#84efbd"]
@@ -741,12 +751,52 @@ func flag(o, at: Vector2, colour: Color) -> void:
 	o.draw_rect(Rect2(at+Vector2(-6,1),Vector2(12,3)),colour)
 
 
+func beat_rocket(seconds: float) -> bool:
+	return seconds>=0 and roundi(seconds*10)<roundi(ROCKET_TIME*10)
+
+
+func rocket_position(seconds: float) -> Vector2:
+	var leg := 0 if seconds<ROCKET_TIME/2 else 1
+	var fraction := clampf(seconds*2.0/ROCKET_TIME-leg,0,1)
+	return GATES[leg].lerp(GATES[leg+1],fraction)+Vector2(0,-24)
+
+
+func rocket(g,o,at: Vector2,scale_factor: float,facing: int,moving: bool) -> void:
+	o.draw_set_transform(at.round(),0,Vector2(scale_factor*facing,scale_factor))
+	if moving:
+		for i in 12:
+			var age := fposmod(g.time*1.7+i*0.083,1.0)
+			o.draw_rect(Rect2(-13-age*24,-1+sin(i*4)*age*5,5,1.5),Color(0.86,1,1,1-age))
+	var edge := Color("#392636")
+	o.draw_rect(Rect2(-9,-12,16,10),edge)
+	o.draw_rect(Rect2(-7,-11,13,7),Color("#fff2bf"))
+	for x in [-6,-1,4]:
+		o.draw_rect(Rect2(x,-10,3,4),Color("#206081"))
+	o.draw_rect(Rect2(-10,-14,19,3),edge)
+	o.draw_rect(Rect2(-9,-14,17,2),g.GOLD)
+	o.draw_rect(Rect2(-2,-20,2,7),edge)
+	var offset := 4*absf(cos(g.time*6)) if moving else 4.0
+	for side in [-1,1]:
+		var centre := Vector2(-1+side*offset,-20)
+		o.draw_circle(centre,4,edge)
+		o.draw_circle(centre,3,g.GOLD)
+		o.draw_circle(centre,1.5,edge)
+	for i in 7:
+		o.draw_rect(Rect2(-15+floori(i/2.0),i-6,32-i*2,1),edge)
+		if i in [1,2,3,4,5]:
+			o.draw_rect(Rect2(-14+floori(i/2.0),i-6,30-i*2,1),g.GOLD if i==1 else Color("#2677bc"))
+	o.draw_set_transform(Vector2.ZERO)
+
+
 func course(g) -> void:
-	if not racing(g):
+	if not racing(g) and step!=4:
 		return
-	for i in range(step-1,3):
+	var seconds: float=(g.minutes-start_time)/2.0 if start_time>=0 else 0.0
+	var pos := rocket_position(seconds)+Vector2(0,roundf(sin(g.time*4)))
+	rocket(g,g,pos,1,-1 if seconds<ROCKET_TIME/2 else 1,step>1 and seconds<ROCKET_TIME)
+	for i in 3:
 		var at: Vector2 = GATES[i]
-		var colour := Color(COLOURS[i])
+		var colour := Color(COLOURS[i]) if i>=step-1 else Color("#9ea6aa")
 		for side in [-1,1]:
 			flag(g,at+Vector2(0,side*46+roundf(sin(g.time*3))),colour)
 		if step-1==i:
@@ -756,6 +806,8 @@ func course(g) -> void:
 func chart(g, origin: Vector2, factor: float) -> void:
 	if not racing(g):
 		return
+	var seconds: float=(g.minutes-start_time)/2.0 if start_time>=0 else 0.0
+	g.overlay.draw_circle(origin+rocket_position(seconds)*factor,5,g.GOLD)
 	for i in 3:
 		var at: Vector2 = origin+GATES[i]*factor
 		if i<2:
@@ -783,4 +835,11 @@ func race_film(g, beat: Array, pan: float) -> void:
 	for i in 10:
 		o.draw_rect(Rect2(hull.x-180+i*6,hull.y+24+i*4,250-i*22,3),Color("#b7ede2"))
 	o.draw_texture_rect_region(g.FERRY_ART,Rect2(hull-Vector2(122,122),Vector2(244,216)),Rect2(0,512,512,512))
-	g._draw_story(beat[0],beat[1].replace("{time}","%.1f s"%best if replay==SUMMER else clock(g)).replace("{best}","%.1f s"%best))
+	var seconds := best if replay==SUMMER else result
+	var won := beat_rocket(seconds)
+	var x := hull.x+(-143 if won else 142)
+	rocket(g,o,Vector2(x,193+roundi(4*sin(g.time*3))),3,1,true)
+	var words: String=beat[1].replace("{time}","%.1f s"%seconds).replace("{best}","%.1f s"%best)
+	if g.chapter.scene==END[SUMMER] and g.chapter.beat==0 and won:
+		words="You beat the Wee Rocket in %.1f seconds! Twenty coins and a gold pennant for your ferry. Your best time is %.1f seconds."%[seconds,best]
+	g._draw_story(beat[0],words)

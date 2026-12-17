@@ -1432,9 +1432,19 @@ func regatta() -> void:
 	g._interact()
 	finish_scene("regatta_end")
 	verify(g.coins==before+20 and f.keepsakes==8 and f.step==5)
+	verify(not f.gold_flag and not f.beat_rocket(8.99) and f.beat_rocket(8.9))
 	verify(f.choir_entry(g) not in g.book.quests(g))
 	g._rest_until(148*1440+600)
 	verify(f.today(g)==f.SUMMER and f.step==0 and f.best==10 and f.result<0)
+	f.step=4
+	f.result=8.2
+	f.best=8.2
+	f.complete(g,"regatta_end")
+	reload_game()
+	f.complete(g,"regatta_end")
+	verify(f.gold_flag and g.coins==before+40)
+	g._rest_until(260*1440+600)
+	verify(f.gold_flag and f.best==8.2 and f.result<0 and f.step==0)
 	print("PASS regatta, out of order flags, resume, award and record")
 
 func spring_fair() -> void:
