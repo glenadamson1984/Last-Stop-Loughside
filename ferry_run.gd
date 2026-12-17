@@ -1399,6 +1399,7 @@ func _inside_interaction() -> void:
 			_start_scene("blue_letter")
 		SLEEP_ACTION:
 			if wake_fade<=0:
+				kitchen.tonight=false
 				sleep_prompt=true
 		"Bring Maeve the flue":
 			_start_scene("return")
@@ -1529,6 +1530,10 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed=="early_shift":
+		kitchen.rota=true
+		if tracked==kitchen.EARLY:
+			tracked=""
 	if completed=="good_for_it":
 		bakery.terms=true
 		book.greet("Niall",_day())
@@ -2054,7 +2059,7 @@ func _objective_berth() -> Vector2:
 		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
 	if tracked==fields.FRIEND:
 		return EAST_BERTH
-	if tracked in [fields.TITLE,bakery.DOZEN,bakery.SLATE,bakery.griddle.TITLE]:
+	if tracked in [fields.TITLE,bakery.DOZEN,bakery.SLATE,bakery.griddle.TITLE,kitchen.EARLY]:
 		return WEST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
@@ -2124,6 +2129,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
+	if tracked==kitchen.EARLY:
+		return COTTAGE_DOOR
 	if tracked==bakery.SLATE:
 		return bakery.BOOK
 	if tracked==bakery.DOZEN:
@@ -3804,6 +3811,8 @@ func _draw_hud() -> void:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
+			elif tracked==kitchen.EARLY:
+				objective="Talk to Laura in the cottage"
 			elif tracked==bakery.SLATE:
 				objective="Read Niall's ledger"
 			elif tracked==bakery.DOZEN:
@@ -4059,6 +4068,9 @@ func _draw_journal() -> void:
 
 func _draw_cutscene() -> void:
 	var beat := chapter.current()
+	if chapter.scene=="early_shift":
+		kitchen.early_film(self,beat)
+		return
 	if chapter.scene=="good_for_it":
 		bakery.ledger_film(self,beat)
 		return
@@ -4846,6 +4858,7 @@ func _sleep() -> void:
 	var morning := _day() * 1440.0 + WAKE_TIME
 	if morning <= minutes:
 		morning += 1440.0
+	kitchen.prepare(self,morning)
 	_rest_until(morning)
 
 
@@ -5164,6 +5177,9 @@ func _season_input() -> bool:
 	if sleep_prompt:
 		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
 			sleep_prompt=false
+			kitchen.tonight=false
+		elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
+			kitchen.tonight=not kitchen.tonight and kitchen.night_batch(self)>0
 		elif Input.is_action_just_pressed("interact"):
 			sleep_prompt=false
 			_sleep()
@@ -5218,13 +5234,15 @@ func _draw_sleep_prompt() -> void:
 	var season := floori((day%112)/28.0)
 	var weather := "Showers 09:00–15:00" if VillageLife.wet_day(day) else ("Cold all day" if season==3 else "Dry")
 	overlay.draw_rect(Rect2(0,0,960,540),Color("#08182680"))
-	overlay.draw_rect(Rect2(110,135,740,270),INK)
-	overlay.draw_rect(Rect2(110,135,740,270),GOLD,false,2)
+	var height:=318 if kitchen.rota else 270
+	overlay.draw_rect(Rect2(110,135,740,height),INK)
+	overlay.draw_rect(Rect2(110,135,740,height),GOLD,false,2)
 	_label(Vector2(148,185),"Sleep until 07:00?",27,GOLD)
 	_label(Vector2(148,229),"%s   •   %s   Day %d   Year %d"%[RoundBook.DAYS[day%7],SEASONS[season],day%112+1,1+floori(day/112.0)],21,IVORY)
 	_label(Vector2(148,263),"Forecast   /   "+weather,18,IVORY)
 	_paragraph(Vector2(148,310),_sleep_note(day),660,19)
 	_label(Vector2(148,369),"E / A   Sleep        Esc / B   Stay up",18,GOLD)
+	kitchen.bedtime(self)
 
 
 func _festival_stop() -> int:

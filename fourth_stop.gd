@@ -228,6 +228,12 @@ const SCENES := {
 		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
 		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
 	],
+	"early_shift":[
+		["LAURA","Do you mind our first flat? We had one good mug and one with a chip in it. You always turned the chipped bit away from me.","early"],
+		["LAURA","These days you slip out before I wake and there's a cold cup sitting here by itself. I miss the ten minutes we had before the bus came.","early"],
+		["LAURA","What if I take the first bake? We'll set the flour and yeast out at bedtime. You put the kettle on. Two cups, mind.","early"],
+		["THE EARLY SHIFT","At the bed, press left or right to choose a batch for the morning. Sleep to use those ingredients. Collect the bread from the oven.","early"]
+	],
 	"good_for_it":[
 		["NIALL","Twelve loaves and more. That's long enough to know you'll turn up. Have a look at the first page of my da's ledger.","ledger"],
 		["NIALL","Your granda never had enough for flour on a Monday. Da took it off Friday's takings. The pair of them kept that up for twenty years.","ledger"],

@@ -720,6 +720,9 @@ static func chat(g,i: int) -> void:
 	if i==0 and measure_ready(g):
 		g._start_scene("doorpost" if g.works.seasons==0 else "another_mark")
 		return
+	if i==0 and g.bakery.terms and not g.kitchen.rota and g.room==g.Room.HOME and g.festival.today(g)<0:
+		g._start_scene("early_shift")
+		return
 	var line: String=HOME[i][g._day()%2]
 	if g.room==g.Room.OUTSIDE:
 		line=WAITING[i] if g.legacy.step<g.legacy.Step.NOTE else GARDEN[i]
@@ -749,6 +752,8 @@ static func chat(g,i: int) -> void:
 			"Someone's coming to the pictures this week. Take a wee look at the projector by the gate.",
 			"I made tickets out of old ferry stubs. Cookie's on the door. She'll let you in for a scratch.",
 			"Cookie's sitting in the laundry basket. She's guarding the screen."][i]
+	elif i==0 and g.kitchen.last_bake==g._day():
+		line="There's a lovely crust on those. You'd think the two of us had been at this all our lives. Now, where's that tea?"
 	elif g.coast_trip.window.answered and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
 		line="I saw your three! I only meant to do two back but Cookie knocked the chair. She was that pleased to see you."
 	elif g.works.light and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:

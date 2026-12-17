@@ -10,10 +10,15 @@ var bake_seconds := 12
 var jam_at := -1.0
 var bread_rang := false
 var jam_rang := false
+const EARLY := "The Early Shift"
+var rota := false
+var tonight := false
+var last_bake := -1
 
 
 func save() -> Dictionary:
-	return {"batch":batch,"bread_at":bread_at,"bake_seconds":bake_seconds,"jam_at":jam_at,"bread_rang":bread_rang,"jam_rang":jam_rang}
+	return {"batch":batch,"bread_at":bread_at,"bake_seconds":bake_seconds,"jam_at":jam_at,"bread_rang":bread_rang,"jam_rang":jam_rang,
+		"rota":rota,"last_bake":last_bake}
 
 
 func restore(state: Dictionary) -> void:
@@ -23,6 +28,80 @@ func restore(state: Dictionary) -> void:
 	jam_at=state.get("jam_at",-1.0)
 	bread_rang=state.get("bread_rang",false)
 	jam_rang=state.get("jam_rang",false)
+	rota=state.get("rota",false)
+	last_bake=state.get("last_bake",-1)
+	tonight=false
+
+
+func too_late(g) -> bool:
+	var clock:=fposmod(g.minutes,1440.0)
+	return clock<g.WAKE_TIME and g.WAKE_TIME-clock<2.0*g.bakery.batch_seconds()
+
+
+func night_batch(g) -> int:
+	if not rota or batch or g.room!=g.Room.HOME or too_late(g):
+		return 0
+	return mini(g.cupboard.batch(g),g.Kit.CAPACITY-g._used()+g.flour_bags+g.yeast)
+
+
+func prepare(g, morning: float) -> void:
+	if tonight and night_batch(g)>0:
+		oven(g)
+		last_bake=floori(morning/1440.0)
+		# Leave the morning notice free for birthdays, festivals and repairs.
+		bread_rang=true
+	tonight=false
+
+
+func bedtime(g) -> void:
+	if not rota:
+		return
+	var count:=night_batch(g)
+	var text: String="Oven in use" if batch else "Bring flour and yeast and leave space in your bag."
+	if not batch and too_late(g):
+		text="Too close to seven for another batch."
+	if count>0:
+		text="Left / Right    ‹  No overnight baking  ›"
+		if tonight:
+			text="Left / Right    ‹  Bake %d  ›    Use %d flour + %d yeast from bag or cupboard"%[count,count,count]
+	g.PauseBoard.fit(g,Vector2(148,405),text,657,18,g.GOLD if tonight else g.IVORY)
+
+
+func early_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	o.draw_texture_rect_region(g.INTERIORS,Rect2(0,0,960,380),Rect2(320,0,716,310))
+	o.draw_rect(Rect2(0,0,960,380),Color("#341f4855"))
+	g.Family.actor(g,o,0,Vector2(311,247),7,Vector2.DOWN)
+	g.Family.actor(g,o,3,Vector2(787,227+roundi(sin(g.time*4)*3)),5,Vector2.LEFT)
+	for i in 5:
+		o.draw_rect(Rect2(0,208+i*33,960,34),Color("#4a2631"))
+		o.draw_rect(Rect2(0,211+i*33,960,30),Color("#96583a"))
+	for j in 2:
+		var x:=192+172*j
+		var ink:=Color("#301930")
+		var glaze:=Color("#479c7c") if j==0 else Color("#42738f")
+		o.draw_circle(Vector2(x+28,276),22,ink)
+		o.draw_circle(Vector2(x+28,276),18,glaze)
+		o.draw_circle(Vector2(x+28,276),10,Color("#96583a"))
+		o.draw_rect(Rect2(x-35,246,70,64),ink)
+		o.draw_rect(Rect2(x-31,250,62,56),glaze)
+		o.draw_rect(Rect2(x-31,250,62,6),g.IVORY)
+		o.draw_rect(Rect2(x-24,262,6,35),Color("#ffffff55"))
+		if j==0:
+			o.draw_rect(Rect2(x+13,246,9,9),ink)
+		for k in 10:
+			var h:=fposmod(g.time*24+k*6,60)
+			o.draw_rect(Rect2(x+roundi(7*sin(g.time*3+h*0.11)),238-h,5,6),Color(1,1,0.85,0.55-h/110))
+	var y:=roundi(66*(1-smoothstep(0,0.45,g.chapter.elapsed))) if n==0 else 0
+	o.draw_rect(Rect2(506,231+y,370,115),Color("#412134"))
+	o.draw_rect(Rect2(502,226+y,370,115),Color("#fff0c7"))
+	g._label(Vector2(528,259+y),"FIRST BOAT    /    07:00",20,Color("#773443"))
+	if n>0:
+		g._label(Vector2(528,292),"Oven     "+("Laura" if n>=2 else "________"),19,Color("#365357"))
+	if n>=2:
+		g.PauseBoard.fit(g,Vector2(528,322),"Kettle    "+g.player_name,320,19,Color("#365357"))
+	g._draw_story(beat[0],beat[1])
 
 
 func tick(g) -> void:

@@ -2305,6 +2305,25 @@ func bedtime() -> void:
 	g._sleep()
 	verify(not g.tired and g.minutes == 2 * 1440 + 420)
 	print("PASS bedtime, morning and overnight saves")
+	g.kitchen.rota=true
+	g.bakery.level=3
+	g.flour_bags=1
+	g.yeast=2
+	g.cupboard.stock.flour_bags=2
+	g.cupboard.stock.yeast=1
+	g._sleep()
+	verify(g.kitchen.batch==0 and g.flour_bags==1)
+	g.minutes=4*1440+419
+	verify(g.kitchen.night_batch(g)==0)
+	g.minutes+=1
+	g.kitchen.tonight=true
+	g._sleep()
+	reload_game()
+	verify(g.kitchen.rota and not g.kitchen.tonight and g.kitchen.batch==3 and g.kitchen.bread_rang)
+	verify(g.kitchen.last_bake==g._day() and g.cupboard.batch(g)==0 and g.kitchen.night_batch(g)==0)
+	g.kitchen.oven(g)
+	verify(g.loaves==3 and not g.kitchen.batch)
+	print("PASS overnight baking is opt-in, draws mixed stock and survives reload")
 
 
 func climate() -> void:
