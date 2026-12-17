@@ -83,6 +83,7 @@ var festival := preload("res://festivals.gd").new()
 var petition := preload("res://ferry_petition.gd").new()
 var bell_case := 0
 var bell_leads := 0
+var bell_echo := false
 var statement := Bell.new()
 const Repairs = preload("res://repairs.gd")
 var works := Repairs.new()
@@ -611,7 +612,9 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if not _dialogue_open():
+		var previous_minute := minutes
 		minutes += delta * 2.0
+		Bell.chime(self,previous_minute)
 		_expire_pub_order()
 		bakery.tick(self)
 		kitchen.tick(self)
@@ -724,6 +727,7 @@ func _toggle_pause() -> void:
 
 func _game_state() -> Dictionary:
 	return {
+		"bell_echo":bell_echo,
 		"northern_shore":coast_trip.save(), "inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
@@ -1392,6 +1396,9 @@ func _advance_scene(skip: bool = false) -> void:
 	var completed := chapter.advance(skip)
 	if completed.is_empty():
 		match chapter.current()[2]:
+			"echo":
+				if chapter.beat<=4:
+					sound.play("bell",0.7,0.55 if chapter.beat==4 else 1.15)
 			"tea":
 				if chapter.beat == 1:
 					sound.play("bell",0.6)
@@ -1465,6 +1472,10 @@ func _advance_scene(skip: bool = false) -> void:
 		return
 	if completed=="pub_reel":
 		_show_notice("16 coins    •    Friday orders at the Copper Hare")
+		return
+	if completed=="roll_call":
+		bell_echo=true
+		_show_notice("A voice in the Mournes   •   Look for Etta's tent" if mournes.giant==0 else "Roll call   •   Seven present, six desks")
 		return
 	if completed in Bell.SCENES:
 		Bell.complete(self,completed)
@@ -1634,7 +1645,12 @@ func _chapter_interact(action: String) -> void:
 		Bell.investigate(self)
 		return
 	if action=="Speak to Constable Kerr":
-		_talk("CONSTABLE KERR",Bell.HINTS[bell_case])
+		var line: String=Bell.HINTS[bell_case]
+		if bell_case==5:
+			line="Erin wants you to try the new rope left of the school door. Go during class, nine to three. It's her science project."
+			if bell_echo:
+				line="I've had three reports of a missing pupil, thirty feet tall and wearing one boot. Tell Erin the experiment worked."
+		_talk("CONSTABLE KERR",line)
 		return
 	if action=="Enter Eastshore Primary":
 		_enter(Room.SCHOOL)
@@ -3495,6 +3511,9 @@ func _draw_cutscene() -> void:
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
 		return
+	if cue=="echo":
+		Bell.echo_film(self,beat)
+		return
 	if cue=="measure":
 		Family.measure(self,beat)
 		return
@@ -3608,6 +3627,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.scene=="roll_call" and chapter.beat<3:
+		hint="A   Pull rope" if controller else "E / Space   Pull rope"
 	if title==mournes.VIEWFINDER:
 		hint = "A   Take photo" if controller else "E / Space   Take photo"
 	if chapter.playing() or stage == Stage.INTRO:

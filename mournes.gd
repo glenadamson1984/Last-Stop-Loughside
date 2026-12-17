@@ -136,7 +136,10 @@ func etta(g) -> void:
 	g.book.greet("Etta",g._day())
 	if giant==0:
 		giant = 1
-		g._talk("ETTA","I'm here to prove Finn McCool exists. Got a photo of him yesterday. Turned out to be my thumb. Would ye measure that print down the track?")
+		if g.bell_echo:
+			g._talk("ETTA","Three rings then PRESENT, MISS? I thought it was the wireless. Look down the track. There's a boot print big enough to take a bath in. Measure it for me?")
+		else:
+			g._talk("ETTA","I'm here to prove Finn McCool exists. Got a photo of him yesterday. Turned out to be my thumb. Would ye measure that print down the track?")
 	elif giant==3:
 		giant = 4
 		g.coins += 12

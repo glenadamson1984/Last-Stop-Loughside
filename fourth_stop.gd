@@ -179,6 +179,14 @@ const SCENES := {
 		["A MAN IN A FLAT CAP","I paid good money for that haddock. I mean... ah, away on.","theft"],
 		["THE SKIPPER","That's Davy Cole from the scrap yard. Funny thing is, the tag's still in my pocket. I haven't shown it to a soul.","theft"]
 	],
+	"roll_call":[
+		["ERIN","That's the new rope. Give it three good pulls. We're doing an experiment. Miss says it's acoustics. Ronan says it's a man.","echo"],
+		["CONOR","One. Hear it going over the roofs?","echo"],
+		["LUCY","Two. The gulls are away.","echo"],
+		["RONAN","Three. Now listen towards the Mournes.","echo"],
+		["A VOICE FROM THE RIDGE","PRESENT, MISS! Sorry I'm late. I couldn't get the other boot on.","echo"],
+		["ERIN","Put him down for a school dinner, would ye? Better tell Etta at the ridge tent. She's been up there for weeks looking for him.","echo"]
+	],
 	"bell_award":[
 		["CONSTABLE KERR","Ye were right about the haddock, {name}. Davy admitted writing the tag. Says he was only borrowing the bell till the price of brass went up.","theft"],
 		["EASTSHORE PRIMARY","The children take turns ringing the bell. By the sixth go, half the village is outside with their coats on.","theft"],

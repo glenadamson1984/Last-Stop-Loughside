@@ -209,6 +209,26 @@ func school_bell() -> void:
 	g._interact()
 	g._interact()
 	verify(g.coins==before+25)
+	g.player=g.Bell.target(1)
+	verify(g.Bell.action(g)=="")
+	g.minutes=84*1440+541
+	g.festival.sync(g)
+	verify(g.Bell.action(g)==g.Bell.RING)
+	g._interact()
+	verify(g.chapter.scene=="roll_call")
+	g._interact()
+	reload_game()
+	verify(g.chapter.scene=="roll_call" and g.chapter.beat==1)
+	finish_scene("roll_call")
+	verify(g.bell_echo and g.coins==before+25)
+	g._interact()
+	g._advance_scene(true)
+	verify(g.bell_echo and g.coins==before+25)
+	g.mournes.etta(g)
+	verify(g.mournes.giant==1 and "PRESENT" in g.conversation)
+	g._interact()
+	g.minutes=84*1440+901
+	verify(g.Bell.action(g)=="")
 	print("PASS six weekday school runs, classroom, clue saves, statement retries and deductions, recovered bell and police medal")
 
 
