@@ -27,6 +27,189 @@ var working := false
 var flowing := 0.0
 
 
+const FRIEND := "For a Friend"
+const SCHOOL_BOX := Vector2(2695,237)
+const SOW := "Plant Granny's third packet"
+const WATER := "Water the school box"
+const CHECK := "Read the garden diary"
+const VISIT := "Meet the gardening club"
+const SHARE := "Collect three seed packets"
+const EXTRA := "Collect four seed packets"
+const HEIGHTS := [10,14,8,20,12,18]
+var guess := 0
+var prize := false
+const NOTES := [
+	"I measured the wheat against the wall. It's taller than the dog but shorter than my da. I don't know it in centimetres.",
+	"I asked the skipper if the seeds needed a ticket. Only if they want a seat, apparently.",
+	"I did the labels in joined-up writing. Miss says next time could I leave the words separate.",
+	"I put a conker in beside the wheat. If there's a tree up through the roof on Monday, it was already there.",
+	"We've hired a scarecrow. He's on six crumbs a day and the gull's sitting on his head.",
+	"I put a plank over the puddle so the worms could get to school without getting wet."
+]
+var planted := false
+var watered := -1
+var club := false
+var last_pick := -1
+var visits := 0
+
+
+func due(g) -> bool:
+	return club and (last_pick<0 or g._day()>=last_pick+7)
+
+
+func club_action(g) -> String:
+	if not learnt or g.player.distance_to(SCHOOL_BOX)>19:
+		return ""
+	if not planted:
+		return SOW
+	if watered<0:
+		return WATER
+	if due(g):
+		return EXTRA if prize else SHARE
+	if not club and g._day()>=watered+2 and g.Civic.in_class(g.minutes):
+		return VISIT
+	return CHECK
+
+
+func diary(g) -> String:
+	if club:
+		if due(g):
+			return "Four seed packets including Tara's prize. Leave four spaces in your bag." if prize else "The class left three seed packets in the box. Leave three spaces in your bag."
+		var days: int=last_pick+7-g._day()
+		return "Our next three seed packets will be ready in %d day%s."%[days,"" if days==1 else "s"]
+	if g._day()<watered+2:
+		return "Meet the class at the school planter after the shoots come up. School days only, from 09:00 to 15:00."
+	return g.Civic.next_class(g) if not g.Civic.in_class(g.minutes) else "The class is out measuring the shoots."
+
+
+func club_goal(g) -> String:
+	if club:
+		var remaining_days: int=last_pick+7-g._day()
+		if due(g):
+			return "Seed packets ready"
+		return "More seed tomorrow" if remaining_days==1 else "More seed in %d days"%remaining_days
+	if not planted:
+		return "Sow at Eastshore Primary"
+	if watered<0:
+		return "Water the school box"
+	var sleeps: int=watered+2-g._day()
+	if sleeps>0:
+		return "School shoots in %d sleep%s"%[sleeps,"" if sleeps==1 else "s"]
+	if not g.Civic.in_class(g.minutes):
+		return g.Civic.next_class(g)
+	return "Meet the gardening club"
+
+
+func entry(g) -> Array:
+	var note := "Kate tucked a packet marked FOR A FRIEND inside Granny's book. Plant it in the box right of the school door. Bring your watering can."
+	if planted:
+		note="Equip the can with Up, then water the planter to the right of Eastshore Primary."
+	if watered>=0:
+		note=diary(g)
+	return [FRIEND,club_goal(g),club,note]
+
+
+func garden(g) -> void:
+	match club_action(g):
+		SOW:
+			planted=true
+			g.sound.play("bell",0.4)
+			g._talk("EASTSHORE PRIMARY","You shake the last grains from the fold in Granny's book. A message on the little slate reads, 'Water once. The gardening club will do the rest.'")
+		WATER:
+			if g.equipped!=g.Kit.Tool.CAN:
+				g._show_notice("Up   •   Equip the watering can")
+				return
+			watered=g._day()
+			g.sound.play("splash",0.5)
+			g._show_notice("Come back in two days during school hours")
+		VISIT:
+			g._start_scene("seed_club")
+		CHECK:
+			g._talk("GARDEN DIARY",diary(g))
+		SHARE, EXTRA:
+			var count := 4 if prize else 3
+			if not g._space(count):
+				return
+			g.seeds+=count
+			prize=false
+			last_pick=g._day()
+			var child := visits%NOTES.size()
+			visits+=1
+			g.sound.play("bell",0.5)
+			g._talk(g.Civic.NAMES[child].to_upper()+"  /  GARDEN DIARY",NOTES[child])
+			g._show_notice("%d seed packets   •   More in seven days"%count)
+
+
+func planter(g) -> void:
+	if not learnt or not g._visible_area().grow(60).has_point(SCHOOL_BOX):
+		return
+	var p := SCHOOL_BOX
+	g.draw_rect(Rect2(p+Vector2(-24,-4),Vector2(49,8)),Color("#30223966"))
+	g.draw_rect(Rect2(p+Vector2(-21,-15),Vector2(42,16)),Color("#452337"))
+	g.draw_rect(Rect2(p+Vector2(-19,-14),Vector2(38,6)),Color("#45211b") if watered>=0 else Color("#905032"))
+	for i in 6:
+		var stem := p+Vector2(-15+6*i,-11)
+		if watered>=0 and g._day()>watered:
+			shoot(g,stem,6+i%3+(6 if g._day()>watered+1 else 0),1)
+		elif planted:
+			g.draw_rect(Rect2(stem,Vector2(2,1)),g.GOLD)
+		var plank := stem+Vector2(-3,4)
+		g.draw_rect(Rect2(plank,Vector2(5,7)),Color("#b7653e") if i%2 else Color("#d88841"))
+		g.draw_rect(Rect2(plank,Vector2(1,6)),Color("#ffb955"))
+		g.draw_rect(Rect2(plank+Vector2(2+i%2,2),Vector2(1,2+i%3)),Color("#864027"))
+		g.draw_rect(Rect2(plank+Vector2(1,6),Vector2(4,1)),Color("#703332"))
+	g.draw_rect(Rect2(p+Vector2(-22,-9),Vector2(44,3)),Color("#f4af59"))
+	g.draw_rect(Rect2(p+Vector2(-22,-9),Vector2(44,1)),g.IVORY if g._season()==3 else Color("#ffdb76"))
+	for side in [-1,1]:
+		g.draw_rect(Rect2(p+Vector2(18*side-2,-10),Vector2(4,10)),Color("#453142"))
+		g.draw_rect(Rect2(p+Vector2(18*side-1,-9),Vector2(2,8)),Color("#736265"))
+		g.draw_rect(Rect2(p+Vector2(18*side-1,-8),Vector2(1,1)),g.IVORY)
+	if watered<0 or due(g) or (not club and g._day()>=watered+2):
+		g.Kit.icon(g,0 if planted and watered<0 else 6,Rect2(p+Vector2(-8,-48+roundi(2*sin(g.time*3))),Vector2(16,16)))
+
+
+func shoot(o,p: Vector2,height: int,s:int) -> void:
+	o.draw_rect(Rect2(p-Vector2(0,height*s),Vector2(s,(height+1)*s)),Color("#507330"))
+	for side in [-1,1]:
+		for j in 4:
+			var at := p+Vector2(side*(j+1),-height+3-j+(1 if side==1 else 0))*s
+			o.draw_rect(Rect2(at,Vector2(s,s*(1 if j==3 else 2))),Color("#96bf3b" if side==1 else "#bdda59"))
+
+
+func class_film(g,beat: Array) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),Color("#473444"))
+	for y in 8:
+		for x in 12:
+			o.draw_rect(Rect2(x*90-y%2*45,y*41,86,37),Color("#91483e" if (x+y)%3 else "#9d5749"))
+	o.draw_rect(Rect2(40,14,880,237),Color("#402033"))
+	o.draw_rect(Rect2(48,22,864,221),Color("#25504c"))
+	g._label(Vector2(104,69),"EASTSHORE PRIMARY     /     THE SEED LIBRARY",26,g.IVORY)
+	for j in 7:
+		o.draw_rect(Rect2(147,88+21*j,658,2),Color("#d8d9af43"))
+		g._label(Vector2(109,94+21*j),str(6-j),15,g.IVORY)
+	for i in 6:
+		var x := 194+i*114
+		var rise := smoothstep(0.07*i,0.7+0.07*i,g.chapter.elapsed) if g.chapter.beat==0 else 1.0
+		shoot(o,Vector2(x,257),6+roundi(HEIGHTS[i]*rise),5)
+		o.draw_rect(Rect2(x-56,250,114,45),Color("#3d2432"))
+		var highlight: bool=g.chapter.beat==1 and i==guess
+		o.draw_rect(Rect2(x-54,254,110,38),g.GOLD if highlight else Color("#b96839"))
+		o.draw_rect(Rect2(x-56,250,114,7),Color("#ffb45b"))
+		g._label(Vector2(x-36,281),g.Civic.NAMES[i],17,g.INK if highlight else g.IVORY)
+		if highlight:
+			o.draw_rect(Rect2(x-56,113,114,183),g.GOLD,false,3)
+			g._label(Vector2(x-35,329),"Pick me",18,g.GOLD)
+		if g.chapter.beat>=2 and i%2==0:
+			g.Kit.icon(o,6,Rect2(x+28,287,66,66))
+	if g.chapter.beat>=2 and prize:
+		g.Kit.icon(o,6,Rect2(711,287,66,66))
+	if g.chapter.beat==2:
+		g._draw_story("TARA","That's me! Take an extra packet. I measured it three times in case the ruler got longer." if prize else "It's mine! Ronan nearly had me. He's asking for a recount, so I've given him the ruler.")
+	else:
+		g._draw_story(beat[0],beat[1])
+
+
 func objective() -> String:
 	if working:
 		return "Water now reaches all four beds."
@@ -58,11 +241,19 @@ func hint(g) -> String:
 
 func save() -> Dictionary:
 	return {"crops":crops.slice(1),"remaining":remaining.slice(1),"claimed":claimed,"learnt":learnt,
-		"elbows":elbows.duplicate(),"working":working}
+		"elbows":elbows.duplicate(),"working":working,"planted":planted,"watered":watered,
+		"club":club,"last_pick":last_pick,"visits":visits,"guess":guess,"prize":prize}
 
 
 func restore(state: Dictionary) -> void:
 	learnt=state.get("learnt",false)
+	planted=learnt and state.get("planted",false)
+	watered=state.get("watered",-1) if planted else -1
+	club=watered>=0 and state.get("club",false)
+	last_pick=state.get("last_pick",-1) if club else -1
+	visits=maxi(0,state.get("visits",0)) if club else 0
+	guess=clampi(state.get("guess",0),0,5)
+	prize=watered>=0 and not visits and state.get("prize",false)
 	claimed=state.get("claimed",false)
 	working=claimed and state.get("working",false)
 	var stored: Array=state.get("elbows",[])

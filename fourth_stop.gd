@@ -103,10 +103,18 @@ const SCENES := {
 		["MILL BURN","Turn the bends to carry water from the wheel on the right, through all four numbers in order, to the fields on the left.","sluice"],
 		["KATE","Listen to her go! That's the first drink sorted. Come back to the wheel when the blue drops appear and give the shoots another.","sluice"]
 	],
+	"seed_club":[
+		["RONAN","Kate showed us your granny's book. We found our school stamp on the very last page. We owed her a packet from 1974.","sprouts"],
+		["ERIN","Which of us grew the tallest shoot? There's a spare packet for you if you can pick the winner.","sprouts"],
+		["TARA","","sprouts"],
+		["KATE","I've brought three from my own store till the wee ones get a crop. Every week we'll put three packets in that box, even in the holidays.","sprouts"],
+		["ERIN","You can borrow them forever. That's what makes it a library. You do have to read our diary, mind.","sprouts"]
+	],
 	"paper_bags":[
 		["KATE'S NOTE","Your granny saved her best wheat in three paper bags. She'd make me write the labels because my writing was that bit bigger.","seed_book"],
 		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],
-		["KATE'S NOTE","Half the island came up the lane that evening, each with a wee paper bag in their hand. I've left you the book.   — Kate","seed_book"]
+		["KATE'S NOTE","Half the island came up the lane that evening, each with a wee paper bag in their hand. I've left you the book.   — Kate","seed_book"],
+		["FOR A FRIEND","There's a packet inside the back cover. 'For the box to the right of the school door, Eastshore.' Underneath, in pencil, 'Don't forget to water.'","seed_book"]
 	],
 	"regatta_start":[
 		["ERIN","It's the summer regatta! Red flags first, yellow next, mint last. I'll start the watch when you reach the red pair.","festival"],

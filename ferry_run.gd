@@ -601,6 +601,9 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="seed_club" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			fields.guess=wrapi(fields.guess+(-1 if Input.is_action_just_pressed("move_left") else 1),0,6)
+			sound.play("bell",0.28,0.8+0.1*fields.guess)
 		elif chapter.scene=="mill_burn" and chapter.beat==1:
 			fields.turn(self)
 		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
@@ -1420,6 +1423,8 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
+	if chapter.scene=="seed_club" and chapter.beat==1 and not skip:
+		fields.prize=fields.HEIGHTS[fields.guess]==fields.HEIGHTS.max()
 	var folded := chapter.scene=="fold_dough" and chapter.beat==4
 	var watched := chapter.scene=="garden_film" and chapter.beat==5
 	var completed := chapter.advance(skip)
@@ -1513,8 +1518,17 @@ func _advance_scene(skip: bool = false) -> void:
 		else:
 			_show_notice("Return to the wheel to finish the pipes")
 		return
+	if completed=="seed_club":
+		fields.club=true
+		book.greet("Kate",_day())
+		if tracked==fields.FRIEND:
+			tracked=""
+		_show_notice("Seed library open   •   "+fields.club_action(self))
+		return
 	if completed==fields.SCENE:
 		fields.learnt=true
+		if tracked=="" and mournes.tracking=="":
+			tracked=fields.FRIEND
 		_show_notice("West sign   •   Split one wheat into three seed packets")
 		return
 	if completed==fog.SCENE:
@@ -1627,6 +1641,9 @@ func _chapter_action() -> String:
 			return recording
 		if penny.prompt(self)!="":
 			return penny.prompt(self)
+		var school_box := fields.club_action(self)
+		if school_box!="":
+			return school_box
 		var wheel := fields.wheel_action(self)
 		if wheel!="":
 			return wheel
@@ -1722,6 +1739,9 @@ func _chapter_interact(action: String) -> void:
 		return
 	if action!="" and action==penny.prompt(self):
 		penny.meet(self)
+		return
+	if action!="" and action==fields.club_action(self):
+		fields.garden(self)
 		return
 	if action!="" and action==fields.wheel_action(self):
 		fields.pull(self)
@@ -1870,6 +1890,8 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
+	if tracked==fields.FRIEND:
+		return EAST_BERTH
 	if tracked in [fields.TITLE,bakery.DOZEN]:
 		return WEST_BERTH
 	if tracked==works.TITLE:
@@ -1938,6 +1960,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
+	if tracked==fields.FRIEND:
+		return fields.SCHOOL_BOX
 	if tracked==fields.TITLE:
 		return fields.PUMP if fields.claimed else fields.SIGN
 	if tracked==works.TITLE:
@@ -2772,6 +2796,7 @@ func _draw_bakery_landmarks() -> void:
 	draw_texture_rect_region(HARBOUR, Rect2(-470, 201, 32, 36), OVEN_ART)
 	fields.bed(self,WHEAT_PLOT,0)
 	fields.draw(self)
+	fields.planter(self)
 	draw_texture_rect_region(FARM, Rect2(123, 336, 65, 79), Rect2(45, 25, 436, 541))
 	bakery.draw_basket(self)
 
@@ -3320,6 +3345,8 @@ func _draw_chart() -> void:
 		var text: String = sites[chart_row][0] if chart_row else book.current(self)
 		if text in ["Mill & wheat","West fields"]:
 			text+="   /   "+fields.report(self,text)
+		elif text in [Civic.TITLES[0],fields.FRIEND] and fields.learnt:
+			text+="   /   "+fields.club_goal(self)
 		if text == "":
 			text = "You"
 		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+24
@@ -3446,6 +3473,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
+			elif tracked==fields.FRIEND:
+				objective=fields.club_goal(self)
 			elif tracked==fields.TITLE:
 				objective=fields.objective()
 			elif tracked==works.TITLE:
@@ -3734,6 +3763,9 @@ func _draw_cutscene() -> void:
 	if cue=="sluice":
 		fields.wheel_film(self,beat)
 		return
+	if cue=="sprouts":
+		fields.class_film(self,beat)
+		return
 	if cue=="seed_book":
 		fields.film(self,beat,progress)
 		return
@@ -3825,6 +3857,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left,18 if relative>=0 and line.length()>177 else 20)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.scene=="seed_club" and chapter.beat==1:
+		hint="Left / Right   Choose a shoot       "+("A" if controller else "E")+"   Pick"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
 	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
@@ -4410,6 +4444,9 @@ func _rest_until(morning: float) -> void:
 	woods.tick(skipped, minutes, player, van)
 	var field_jobs := fields.report(self)
 	_show_notice("Good morning   •   " + RoundBook.DAYS[_day() % 7])
+	if fields.due(self) and fields.last_pick>=0 and _day()==fields.last_pick+7:
+		_show_notice("Eastshore Primary   •   Three more seed packets ready")
+		notice_time=7.0
 	if field_jobs!="":
 		_show_notice("Wheat   •   "+field_jobs+"   •   Check Map for beds")
 		notice_time=7.0

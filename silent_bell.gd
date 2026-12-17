@@ -78,6 +78,15 @@ static func interview(g, i: int) -> void:
 		line=g.petition.FOLLOW_UP[i]
 	elif g.festival.school_review(g,i)!="":
 		line=g.festival.school_review(g,i)
+	elif g.fields.club and g._day()%2==1:
+		line=[
+			"Our dog stood still at last. The wheat's four inches ahead. I don't suppose you'd measure Cookie as well?",
+			"That's my pot, beside the book. I turn it every day so the wheat can see the ferry coming.",
+			"Do you want a label for your garden? I can spell everything in it. Unless you've planted a rhododendron.",
+			"I've lent Ronan the ruler. He says the plant grows quicker when he isn't watching.",
+			"I've a worm called Brian. He lives under the box by the school door. Give him a wave when you pass.",
+			"Tara beat me by half a leaf. We're growing beans next. I've been practising."
+		][i]
 	elif g.bell_case==5 and g._day()%2==0:
 		line=AFTER[i]
 	g._talk(Civic.NAMES[i].to_upper(),line)

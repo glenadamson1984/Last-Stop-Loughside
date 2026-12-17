@@ -89,9 +89,52 @@ static func commute(i: int, minutes: float) -> Array:
 
 
 static func child(g, i: int, at: Vector2, direction: Vector2, stride := 0.0) -> void:
-	g.draw_set_transform(at,0,Vector2(0.76,0.76))
+	var uniform := {"#":Color("#342035"),"t":Color("#1c514e"),"g":g.GOLD,"w":g.IVORY,"r":Color("#b54439"),
+		"h":Color(["6b3e2e","c47c3b","e2bc69","432a25","704728","35251d"][i])}
+	var side := absf(direction.x)>absf(direction.y)
+	var left := direction.x<0
+	var back := not side and direction.y<0
+	var bounce: int=absi([0,1,0,-1][int(stride/9)%4])
+	g.draw_set_transform(at.round(),0,Vector2.ONE*[0.82,0.83,0.79,0.84,0.76,0.81][i])
 	g._draw_avatar(Vector2.ZERO,direction,stride,g,25+i)
-	g.draw_rect(Rect2(-5,-14,10,2),g.GOLD)
+	var head := Vector2(-7,-23-bounce)
+	if not side and not back:
+		g._sprite_pixels(g,head+Vector2(4,12),["wwggww",".wggw.","..gg..","..tt..","..gg.."],uniform,false)
+	if g.room==g.Room.OUTSIDE:
+		var satchel := ["..####..",".#rrrr#.","#rggggr#","#rrwwrr#","#rrrrrr#","#r####r#","#rrrrrr#",".######."]
+		if side:
+			satchel=[".##.","#rr#","#gg#","#rr#","#rr#","#rr#","#rr#",".##."]
+		if side or back:
+			g._sprite_pixels(g,head+Vector2((12 if left else -2) if side else 3,12),satchel,uniform,left)
+	match i:
+		0:
+			g._sprite_pixels(g,head+Vector2(8 if left else -1,2),["rr..rr","rrwwrr","rr..rr",".r..r."],uniform,left)
+		1:
+			if not side and not back:
+				g._sprite_pixels(g,head+Vector2(2,6),[".###..###.","#...##...#","#...##...#",".###..###."],uniform,false)
+		2:
+			g._sprite_pixels(g,head+Vector2(11 if left else -3,3),[".###.","#hhh#","#hhh#",".#hh#",".#hh#",".#gg#","..#h#","...##"],uniform,left)
+		3:
+			g._sprite_pixels(g,head+Vector2(2,-2),[".##.##.##.","#hh#hh#hh#","#hhhhhhhh#",".hhhhh.hh."],uniform,false)
+			g._sprite_pixels(g,head+Vector2(10 if left else 0,3),[".ww.","wggw",".ww."],uniform,false)
+		4:
+			g._sprite_pixels(g,head-Vector2(0,1),["....######....","..##ttggtt##..",".#ttttggtttt#.",".############.","....#ttttttt##"],uniform,left)
+		5:
+			g._sprite_pixels(g,head+Vector2(4,-2),[".#...#.","#hh#hh#",".hhhhh."],uniform,left)
+			g.draw_rect(Rect2(head+Vector2(1,12),Vector2(12,2)),Color("#b64e39"))
+	g.draw_set_transform(Vector2.ZERO)
+
+
+static func school_clock(g,centre: Vector2,scale_factor: Vector2) -> void:
+	g.draw_set_transform(centre,0,scale_factor)
+	g.draw_circle(Vector2.ZERO,12.4,Color("#543332"))
+	g.draw_circle(Vector2.ZERO,11.6,Color("#ffdfab"))
+	for tick in 12:
+		var axis := Vector2.UP.rotated(tick*TAU/12)
+		g.draw_line(axis*10.8,axis*(8.5 if tick%3==0 else 9.7),Color("#673827"),1)
+	g.draw_line(Vector2.ZERO,Vector2.UP.rotated(TAU*fposmod(g.minutes,720)/720)*6,g.INK,1.6)
+	g.draw_line(Vector2.ZERO,Vector2.UP.rotated(TAU*fposmod(g.minutes,60)/60)*9,g.INK,1)
+	g.draw_circle(Vector2.ZERO,1.3,Color("#9a4428"))
 	g.draw_set_transform(Vector2.ZERO)
 
 
@@ -101,6 +144,8 @@ static func draw(g) -> void:
 		var door: Vector2 = DOORS[i]
 		if view.has_point(door):
 			g.draw_texture_rect_region(ART,Rect2(door-Vector2(73,147),Vector2(146,141)),REGIONS[i])
+			if i==0:
+				school_clock(g,SCHOOL+Vector2(0,-94),Vector2(1,0.76))
 			if i==0 and g.bell_case in [1,2,3,4]:
 				g.draw_rect(Rect2(door-Vector2(8,123),Vector2(16,14)),Color("#281e1c"))
 				g.draw_line(door-Vector2(0,123),door-Vector2(0,118),Color("#b09274"),2)
@@ -158,6 +203,7 @@ static func desk(g, at: Vector2, i: int) -> void:
 
 static func classroom(g) -> void:
 	g.draw_texture_rect(CLASSROOM,Rect2(0,0,480,188),false)
+	school_clock(g,Vector2(355,19),Vector2(0.86,0.8))
 	for i in 6:
 		var at: Vector2 = DESKS[i]
 		if in_class(g.minutes):
@@ -166,6 +212,12 @@ static func classroom(g) -> void:
 				g.draw_circle(at-Vector2(0,26),4,g.INK)
 				g.draw_circle(at-Vector2(0,26),3,g.GOLD)
 		desk(g,at,i)
+		if g.fields.club:
+			var pot := at+Vector2(-16,-5)
+			g.fields.shoot(g,pot,4+floori(g.fields.HEIGHTS[i]/4.0),1)
+			g.draw_rect(Rect2(pot-Vector2(3,0),Vector2(7,6)),Color("#713030"))
+			g.draw_rect(Rect2(pot-Vector2(2,0),Vector2(5,5)),Color("#cf5835"))
+			g.draw_rect(Rect2(pot-Vector2(4,1),Vector2(9,2)),Color("#f09248"))
 	if g.penny.step>=3:
 		g.draw_rect(Rect2(216,68,48,9),Color("#8d5137"))
 		g.draw_rect(Rect2(216,68,48,3),Color("#e6ae6e"))

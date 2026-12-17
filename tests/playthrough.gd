@@ -823,6 +823,46 @@ func west_fields() -> void:
 	var timers: Array=w.remaining.duplicate()
 	g._interact()
 	verify(w.remaining==timers)
+	g.tracked=w.FRIEND
+	g.player=w.SCHOOL_BOX
+	g.minutes=5*1440+600
+	verify(g._chart_focus()==w.SCHOOL_BOX and g._objective_berth()==g.EAST_BERTH and w.entry(g) in g.book.quests(g))
+	verify(g._can_walk(g.player) and w.club_action(g)==w.SOW)
+	g.equipped=g.Kit.Tool.AXE
+	g._interact()
+	g._interact()
+	g._interact()
+	verify(w.planted and w.watered==-1 and g.seeds==3)
+	g.equipped=g.Kit.Tool.CAN
+	g._interact()
+	reload_game()
+	verify(w.watered==5 and w.club_action(g)==w.CHECK and "2 sleeps" in w.club_goal(g))
+	g.minutes+=1440
+	verify(w.club_action(g)==w.CHECK)
+	g.minutes+=1440
+	verify(w.club_action(g)==w.VISIT)
+	g.minutes+=1440
+	verify(w.club_action(g)==w.CHECK)
+	g.minutes=10*1440+540
+	g._interact()
+	reload_game()
+	finish_scene("seed_club")
+	verify(w.club and g.tracked=="" and w.due(g) and not w.prize)
+	g._interact()
+	verify(w.last_pick==-1 and w.visits==0 and g.seeds==3)
+	g.wood=0
+	g._interact()
+	verify(w.visits==1 and g.seeds==6 and w.last_pick==10)
+	g._interact()
+	reload_game()
+	g.minutes+=6*1440
+	verify(w.club_action(g)==w.CHECK)
+	g.minutes+=1440
+	verify(w.club_action(g)==w.SHARE)
+	g._interact()
+	verify(g.speaker.begins_with("CONOR") and g.seeds==9 and w.visits==2)
+	g._interact()
+	print("PASS school box, watering, class days, bag space and seven-day seed library")
 	w.restore({"claimed":true})
 	verify(w.connected()==0 and not w.working)
 	g.works.bridge=0
