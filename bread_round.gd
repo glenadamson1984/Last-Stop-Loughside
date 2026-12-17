@@ -5,6 +5,11 @@ const CUSTOMERS := ["Una", "Bríd", "Rosie", "Finn McCool", "Schoolhouse"]
 const PLACES := ["First house east of the café", "Eastshore garage", "Willow Bank boat shed", "Willow Bank shelter bell", "Rowan Bank school"]
 const PRICES := [9, 9, 11, 12, 14]
 const DAYS := ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
+const INVITATIONS := [
+	"Rosie rang while you were out. Tea at Willow Bank! Bring a loaf and jam or three loads of berries. She said to bring your appetite too.",
+	"That's the round done. Rosie's after inviting you to Willow Bank. A loaf and jam or three loads of berries. Mind the grease on that note.",
+	"Sit down for tea with me at Willow Bank some day, will ye? Bring a loaf and jam or three loads of berries. I'll get the good cups out."
+]
 const GREETINGS := [
 	["You're a dote. Give us a shout next time you're passing.", "That's my lunch sorted. Have you tried it toasted with a bit of butter?"],
 	["Ach, brilliant. I've a pair of clean hands here somewhere.", "Stick it on the bench there, would ye? Well away from that tin of grease."],

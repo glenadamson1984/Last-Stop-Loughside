@@ -2528,6 +2528,9 @@ func round_trip() -> void:
 		print(g.conversation)
 		g._interact()
 	verify(g.orders.sold == 3 and g.coins == 37 and g.orders.invitation)
+	g._interact()
+	verify("barrow" in g.conversation)
+	g._interact()
 	verify(g.book.benefit(g,"Bread round").begins_with("All paid"))
 	g.cupboard.stock["berries"]=2
 	g.berries=1

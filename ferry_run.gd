@@ -1651,7 +1651,15 @@ func _chapter_interact(action: String) -> void:
 		"Ring the bell for tea":
 			_start_scene("bell")
 		"Talk to Rosie":
-			_talk("ROSIE", "I'll have to get a bigger teapot if you keep bringing that great lump with you.")
+			if orders.picnic:
+				_talk("ROSIE", "I'll have to get a bigger teapot if you keep bringing that great lump with you.")
+			elif orders.invitation:
+				if loaves==0:
+					_talk("ROSIE", "No rush, love. Bring another loaf and a jar of jam or three loads of blackberries. Tomorrow's grand too.")
+				else:
+					_talk("ROSIE", "That's the bread sorted. A jar of jam or three loads of berries now. Try the bushes round your cottage with the barrow.")
+			else:
+				_talk("ROSIE", "Your grandad never sat down till the last loaf was delivered. Then he'd spend two hours here telling me how busy he was.")
 
 
 func _available_berths() -> Array:
@@ -3841,8 +3849,8 @@ func _fill_order() -> void:
 		petition.breakfasts=mini(3,petition.breakfasts+1)
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
-	if orders.remaining(_day()) == 0 and not orders.picnic:
-		line = "That's the last one today. Rosie's putting the kettle on at Willow Bank. Bring a loaf and either jam or three loads of berries."
+	if orders.remaining(_day()) == 0 and not orders.picnic and person<RoundBook.INVITATIONS.size():
+		line = RoundBook.INVITATIONS[person]
 	_talk(customer + "  /  +%d COINS" % payment, line)
 
 
@@ -3936,7 +3944,8 @@ func _round_log() -> void:
 	var day := _day()
 	var supply := "Loaves    %d packed    •    %d baking    •    %d stored" % [loaves,kitchen.batch,cupboard.stock.get("loaves",0)]
 	PauseBoard.fit(self,Vector2(450,110),supply,352,16,IVORY)
-	var title := _tea_task() if orders.invitation and not orders.picnic else orders.objective(day)
+	var invited := orders.invitation and not orders.picnic
+	var title := "Rosie's picnic   •   "+_tea_task() if invited else orders.objective(day)
 	PauseBoard.fit(self,Vector2(160,155),title,636,27,IVORY)
 	_label(Vector2(160,199), "CUSTOMER", 15, GOLD)
 	_label(Vector2(338,199), "DROP-OFF", 15, GOLD)
@@ -3966,7 +3975,10 @@ func _round_log() -> void:
 	_label(Vector2(160,375),hint,17,GOLD)
 	_label(Vector2(160,407),"Total deliveries   %d     •     Earnings   %d coins" % [orders.sold, orders.earnings], 16)
 	_label(Vector2(160,446),"J  /  X    Close log",16,GOLD)
-	PauseBoard.fit(self,Vector2(335,446),"Niall   •   "+orders.shopping_label(self),460,16,IVORY)
+	var footer := "Niall   •   "+orders.shopping_label(self)
+	if orders.remaining(day)==0:
+		footer="Round complete   •   Come for tea any day" if invited else "Round complete   •   New orders tomorrow"
+	PauseBoard.fit(self,Vector2(335,446),footer,460,16,IVORY)
 
 
 func _sleep() -> void:

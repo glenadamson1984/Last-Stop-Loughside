@@ -143,7 +143,7 @@ Use the Steam Deck export preset with the standard Godot Linux x86_64 templates.
 
 Run `godot --resolution 1280x800 --fixed-fps 60 --script res://tests/first_day.gd -- --deck` from the project directory. Set `LOUGHSIDE_TEST_SAVE_PATH` to a new absolute scratch directory for screenshots. With the variable unset the test uses isolated slots and skips captures. The window stays still between captures to speed up the run.
 
-This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
+This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening, baking three loaves, delivering to Una, Bríd and Rosie, and checking the picnic invitation. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
 
 ## Regression playtest
 
