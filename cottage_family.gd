@@ -749,6 +749,8 @@ static func chat(g,i: int) -> void:
 			"Someone's coming to the pictures this week. Take a wee look at the projector by the gate.",
 			"I made tickets out of old ferry stubs. Cookie's on the door. She'll let you in for a scratch.",
 			"Cookie's sitting in the laundry basket. She's guarding the screen."][i]
+	elif g.coast_trip.window.answered and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
+		line="I saw your three! I only meant to do two back but Cookie knocked the chair. She was that pleased to see you."
 	elif g.works.light and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
 		line="I flashed twice and somebody flashed back three times. Do you think that means they've had their tea?"
 	elif stamp_ready(g):

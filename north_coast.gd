@@ -17,6 +17,7 @@ const WALLS := [Rect2(645,-513,24,17),Rect2(572,-1076,170,78),Rect2(817,-1064,19
 var step := 0
 var last_delivery := -1
 var connected := false
+var window = preload("res://signal_window.gd").new()
 var digit := 0
 var dialled := ""
 var wrong := false
@@ -24,13 +25,19 @@ const EXTENSION := "1974"
 
 
 func save() -> Dictionary:
-	return {"step":step,"last":last_delivery,"connected":connected}
+	return {"step":step,"last":last_delivery,"connected":connected,"window":window.save(),"number":dialled}
 
 
 func restore(state: Dictionary) -> void:
 	step = clampi(state.get("step",0),0,4)
 	last_delivery = state.get("last",-1)
 	connected = state.get("connected",false)
+	window.restore(state.get("window",{}))
+	dialled=state.get("number","")
+	if not EXTENSION.begins_with(dialled):
+		dialled=""
+	wrong=false
+	digit=0
 
 
 func blocked(p: Vector2) -> bool:
@@ -51,6 +58,8 @@ func price(g) -> int:
 
 
 func action(g) -> String:
+	if window.ready(g) and g.player.distance_to(g.BEACON_DOOR)<26:
+		return window.PROMPT
 	if g.player.distance_to(BOARD)<19:
 		return "Check the ferry timetable"
 	if g.player.distance_to(PHONE)<22:
@@ -69,6 +78,9 @@ func action(g) -> String:
 
 
 func interact(g, prompt: String) -> void:
+	if prompt==window.PROMPT:
+		window.start(g)
+		return
 	match prompt:
 		"Ring the old malt house":
 			digit=0

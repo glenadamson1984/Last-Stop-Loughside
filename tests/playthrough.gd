@@ -3160,6 +3160,26 @@ func doorpost() -> void:
 	reload_game()
 	verify(g.works.light==1 and not g.Family.paper_ready(g))
 	print("PASS Sophie keeps both lights after skipping dialogue and reloading")
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.room=g.Room.OUTSIDE
+	g.player=g.BEACON_DOOR
+	g.beacon_lit=false
+	verify(not g.coast_trip.window.ready(g))
+	g.beacon_lit=true
+	g.tracked=g.coast_trip.window.TITLE
+	verify(g._objective_berth()==g.BEACON_BERTH and g._chapter_goal(true)==g.BEACON_DOOR)
+	g._interact()
+	g._interact()
+	verify(g.chapter.scene=="three_home" and g.chapter.beat==1)
+	g.coast_trip.window.place=0
+	g.coast_trip.window.flashes=2
+	reload_game()
+	g._interact()
+	verify(g.chapter.beat==1 and g.coast_trip.window.flashes==2 and g.coast_trip.window.pan==0)
+	g.coast_trip.window.flashes=3
+	finish_scene("three_home")
+	verify(g.coast_trip.window.answered and g.tracked=="")
+	print("PASS lighthouse requires paper lights, keeps two flashes and unlocks home compass")
 
 
 func family_stamp() -> void:

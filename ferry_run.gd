@@ -619,6 +619,8 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="birthday_card" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			book.party.choice=1-book.party.choice
 			sound.play("bell",0.25,1.35)
+		elif chapter.scene=="three_home" and chapter.beat==1:
+			coast_trip.window.steer(self,delta)
 		elif chapter.scene=="extension" and chapter.beat==1:
 			coast_trip.dial(self)
 		elif chapter.scene=="white_star" and chapter.beat==0:
@@ -1473,6 +1475,8 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	if chapter.scene=="three_home" and chapter.beat==1 and not skip and coast_trip.window.flashes<3:
+		return
 	if chapter.scene=="extension" and chapter.beat==1 and not skip and coast_trip.dialled!=coast_trip.EXTENSION:
 		return
 	if chapter.scene=="farls" and chapter.beat==1 and not skip and bakery.griddle.turned<4:
@@ -1513,6 +1517,10 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed=="three_home":
+		coast_trip.window.answered=true
+		if tracked==coast_trip.window.TITLE:
+			tracked=""
 	if completed=="extension":
 		coast_trip.connected=true
 		if tracked==coast_trip.CALL:
@@ -2030,7 +2038,7 @@ func _objective_berth() -> Vector2:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
 	if tracked==Bell.TITLE:
 		return WEST_BERTH if bell_case==3 else EAST_BERTH
-	if tracked==coast_trip.CALL:
+	if tracked in [coast_trip.CALL,coast_trip.window.TITLE]:
 		return BEACON_BERTH
 	if tracked==coast_trip.TITLE:
 		return WEST_BERTH if coast_trip.step==3 and loaves==0 else BEACON_BERTH
@@ -2112,6 +2120,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return works.target(self)
 	if tracked==Bell.TITLE:
 		return Bell.target(bell_case)
+	if tracked==coast_trip.window.TITLE:
+		return BEACON_DOOR
 	if tracked==coast_trip.CALL:
 		return coast_trip.PHONE
 	if tracked==coast_trip.TITLE:
@@ -3381,6 +3391,7 @@ func _story_goal() -> Vector2:
 
 
 func _draw_goal() -> void:
+	coast_trip.window.compass(self)
 	var destination := _goal_position()
 	var at := lost.course(self,destination)
 	if not at.is_finite():
@@ -3769,6 +3780,8 @@ func _draw_hud() -> void:
 				objective=works.objective(self)
 			elif tracked==Bell.TITLE:
 				objective=Bell.TASKS[bell_case]
+			elif tracked==coast_trip.window.TITLE:
+				objective="Climb Beacon lighthouse"
 			elif tracked==coast_trip.CALL:
 				objective="Ring the old malt house"
 			elif tracked==coast_trip.TITLE:
@@ -4002,6 +4015,9 @@ func _draw_journal() -> void:
 
 func _draw_cutscene() -> void:
 	var beat := chapter.current()
+	if chapter.scene=="three_home":
+		coast_trip.window.landscape(self,beat)
+		return
 	if chapter.scene=="extension":
 		coast_trip.exchange(self,beat)
 		return
@@ -4193,6 +4209,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
+	if chapter.scene=="three_home" and chapter.beat==1:
+		hint="Left / Right   Scan shore       "+("A" if controller else "E")+"   Flash mirror"
 	if chapter.scene=="extension" and chapter.beat==1:
 		hint="Left / Right   Choose number     "+("A" if controller else "E")+"   Dial"
 	if chapter.scene=="white_star" and chapter.beat==0:

@@ -228,6 +228,12 @@ const SCENES := {
 		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
 		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
 	],
+	"three_home":[
+		["THE LANTERN ROOM","A little hand mirror hangs beside the big lens. On its back, in Grandad's writing, ‘Two from the kitchen. Three from the boat. Means I'm on my way.’","lookout"],
+		["THE LANTERN ROOM","Find the paper lamp Sophie made for the kitchen window. Send three flashes back with the mirror.","lookout"],
+		["THE KITCHEN WINDOW","Two flashes. Then a dozen more, all over the place. Someone very small is jumping up and down on a chair.","lookout"],
+		["THREE FOR HOME","Out on the lough, follow the little paper light beside your ferry. It points to West Pier, wherever you sail.","lookout"]
+	],
 	"extension":[
 		["THE RED BOX","A ten pence piece rattles into the tray. Someone's wrapped it in a scrap of paper. 'Your turn to ring me. M.'","phone"],
 		["BEACON EXCHANGE","Dial the year on the ferry receipt. The exchange holds each correct digit for you.","phone"],
