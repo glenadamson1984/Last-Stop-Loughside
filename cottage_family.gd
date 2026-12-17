@@ -394,6 +394,73 @@ static func print_bags(g,beat: Array) -> void:
 		g._label(Vector2(48,502),"Left / Right    Choose a stamp       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Print the bags",18,g.GOLD)
 
 
+static func measure_ready(g) -> bool:
+	return g.works.house>0 and not (g.works.seasons & (1<<g._season())) and g.room==g.Room.HOME and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed)
+
+
+static func measure(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=g.chapter.elapsed
+	var ink := Color("#442835")
+	var cream := Color("#ffdfa0")
+	o.draw_texture_rect_region(g.INTERIORS,Rect2(0,0,960,381),Rect2(44,58,865,442))
+	o.draw_rect(Rect2(0,0,960,381),Color("#3b1d3170"))
+	for i in 4:
+		var at := Vector2(181+i*199,27)
+		o.draw_rect(Rect2(at-Vector2(77,17),Vector2(154,34)),ink)
+		var recorded: bool=(g.works.seasons & (1<<i))!=0 or (i==g._season() and n==3)
+		if i==g._season():
+			o.draw_rect(Rect2(at-Vector2(77,17),Vector2(154,34)),g.GOLD,false,2)
+		o.draw_string(ThemeDB.fallback_font,at+Vector2(-75,7),g.SEASONS[i],HORIZONTAL_ALIGNMENT_CENTER,150,19,cream if recorded else Color("#b89998"))
+		if recorded:
+			o.draw_circle(at+Vector2(55,0),5,g.GOLD)
+	o.draw_rect(Rect2(383,53,194,310),ink)
+	o.draw_rect(Rect2(389,53,177,310),Color("#bd7145"))
+	o.draw_rect(Rect2(392,53,163,310),Color("#ebaa67"))
+	for i in 23:
+		o.draw_rect(Rect2(396+i*7,58+(i*47)%140,2,51+i%6*20),Color("#89463135"))
+	var visits := 0
+	for season in 4:
+		visits+=int((g.works.seasons & (1<<season))!=0)
+	for i in 3:
+		var y: int=[176,137,214][i]
+		if i>0:
+			for previous in visits:
+				o.draw_rect(Rect2(519,y-3*previous,33,2),Color("#98613c"))
+			y-=3*visits
+		if n<i:
+			continue
+		var fraction := clampf(t*2.6,0,1) if n==i else 1.0
+		o.draw_rect(Rect2(395,y,158*fraction,4),ink)
+		if fraction<1:
+			var tip := Vector2(395+158*fraction,y)
+			o.draw_line(tip,tip+Vector2(78,-51),ink,14)
+			o.draw_line(tip+Vector2(9,-6),tip+Vector2(77,-50),g.GOLD,8)
+		else:
+			g.PauseBoard.fit(g,Vector2(402,y+23),[g.player_name,"Joshua","Sophie"][i],148,18,ink)
+	if n>=1:
+		actor(g,o,1,Vector2(311,349),10.5+visits*0.15,Vector2.RIGHT)
+	if n>=2:
+		actor(g,o,2,Vector2(645,349),8.2+visits*0.18,Vector2.LEFT)
+	actor(g,o,0,Vector2(118,349),9,Vector2.RIGHT)
+	actor(g,o,3,Vector2(831,349),6,Vector2.LEFT)
+	var line: String=beat[1]
+	if n==1 and visits==2:
+		line="Cookie's up half an inch. No, hang on. He's standing on a slipper."
+	if n==2 and visits==2:
+		line="My wee line's catching up with yours. When I get there can I drive the ferry?"
+	if n==1 and visits==3:
+		line="That's the pencil down to a stub. I'll keep it for when I'm tall enough to reach the top shelf."
+	if n==2 and visits==3:
+		line="Mum said to take the ribbon out of my hair first. It's only a wee ribbon. It was only a wee bit cheating."
+	if n==3 and (g.works.seasons | (1<<g._season()))==15:
+		line="Four seasons of us, on one bit of wood. Come outside. I've trained the sweet peas up the fence, just like I promised."
+		if g._season()==3:
+			line="Four seasons of us, on one bit of wood. We've tied ribbons to the fence. A wee promise of the sweet peas we'll have in spring."
+	g._draw_story(beat[0],line)
+
+
 static func stamp_ready(g) -> bool:
 	return g.room==g.Room.HOME and g.bakery.level>=2 and not g.bakery.stamp and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed)
 
@@ -411,9 +478,14 @@ static func chat(g,i: int) -> void:
 		if i==0 or i==1:
 			g._talk(NAMES[i].to_upper(),"Has Sophie seen the picture the council sent back? She's been rooting through the drawer for her pencils.")
 			return
+	if i==0 and measure_ready(g):
+		g._start_scene("doorpost" if g.works.seasons==0 else "another_mark")
+		return
 	var line: String=HOME[i][g._day()%2]
 	if g.room==g.Room.OUTSIDE:
 		line=WAITING[i] if g.legacy.step<g.legacy.Step.NOTE else GARDEN[i]
+		if i==0 and g.works.seasons==15:
+			line="Do you remember the day I said we'd plant sweet peas? It's the first thing I smell when I open the front door."
 	elif g.legacy.step==g.legacy.Step.NOTE and i==0:
 		line="We're in at last, love. There's something on the table by the stove. That's your grandad's writing, isn't it?"
 	var kind: int=g.festival.today(g)
@@ -490,6 +562,11 @@ static func draw(g) -> void:
 	var at: Vector2=g.player if g.room==g.Room.OUTSIDE else g.inside
 	for i in 4:
 		var p := position(g,i)
+		if i==0 and measure_ready(g):
+			var hint := p-Vector2(5,44+roundi(sin(g.time*3)))
+			g.draw_rect(Rect2(hint,Vector2(10,12)),g.INK)
+			g.draw_rect(Rect2(hint+Vector2(4,2),Vector2(2,5)),g.GOLD)
+			g.draw_rect(Rect2(hint+Vector2(4,8),Vector2(2,2)),g.GOLD)
 		var walking: bool = g.room==g.Room.OUTSIDE and g.legacy.step==g.legacy.Step.HOME
 		var face := Vector2.RIGHT if walking and cos(g.time*0.68+i)>0 else Vector2.LEFT if walking else Vector2.DOWN
 		if i==3 and walking:
@@ -518,6 +595,27 @@ static func fence(g) -> void:
 			g.draw_rect(Rect2(p-Vector2(2,13),Vector2(2,12)),Color("#edac62"))
 			g.draw_rect(Rect2(p-Vector2(2,14),Vector2(5,2)),Color("#ffcf82"))
 			g.draw_rect(Rect2(p-Vector2(0,10),Vector2(1,2)),Color("#583929"))
+	if g.works.seasons==15:
+		if g._season()==3:
+			for side in [-1,1]:
+				for i in 6:
+					var post := Vector2(-510+side*(24+16*i),255)
+					g.draw_rect(Rect2(post-Vector2(4,4),Vector2(9,2)),Color("#e7faff"))
+					g._sprite_pixels(g,post-Vector2(4,2),["rr....rr","rpr..rpr",".rryyrr.","..rrrr..","..r..r..",".r....r."],{"r":Color("#b52a47"),"p":Color("#ff96ab"),"y":g.GOLD},false)
+			return
+		for side in [-1,1]:
+			for i in 26:
+				var stem := Vector2(-510+side*(26+3*i),266)
+				var bud := stem-Vector2(roundi(sin(g.time*1.6+i)),10+(i*11)%9)
+				g.draw_line(stem,bud,Color("#34512f"),2)
+				g.draw_rect(Rect2(bud+Vector2(-3,4),Vector2(4,3)),Color("#88ab48"))
+				g.draw_rect(Rect2(bud+Vector2(1,2),Vector2(3,2)),Color("#b4c558"))
+				var bloom := Color(["#da538f","#ac6ed4","#ffdb91"][i%3])
+				g.draw_rect(Rect2(bud-Vector2(2,1),Vector2(5,4)),Color("#612e52"))
+				g.draw_rect(Rect2(bud-Vector2(2,2),Vector2(3,3)),bloom)
+				g.draw_rect(Rect2(bud+Vector2(1,-1),Vector2(2,3)),bloom.darkened(0.18))
+				g.draw_rect(Rect2(bud-Vector2(1,2),Vector2(2,1)),Color("#ffe6ce"))
+				g.draw_rect(Rect2(bud,Vector2(1,2)),Color("#ffdc89"))
 
 
 static func arrival(g, beat: int) -> void:

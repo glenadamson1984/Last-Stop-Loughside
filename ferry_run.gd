@@ -1404,6 +1404,14 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed in ["doorpost","another_mark"]:
+		works.seasons |= 1<<_season()
+		sound.play("bell",0.5,1.2)
+		if works.seasons==15:
+			_show_notice("Winter ribbons   •   Sweet peas in spring" if _season()==3 else "Sweet peas along the cottage fence")
+		else:
+			_show_notice("Family heights recorded   •   Visit Laura next season")
+		return
 	if completed=="bread_stamp":
 		bakery.stamp=bakery.design
 		sound.play("till",0.5)
@@ -3480,6 +3488,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
+		return
+	if cue=="measure":
+		Family.measure(self,beat)
 		return
 	if cue=="stamp":
 		Family.print_bags(self,beat)

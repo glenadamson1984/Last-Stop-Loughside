@@ -34,6 +34,7 @@ func test() -> void:
 	round_trip()
 	blue_tin()
 	family_stamp()
+	doorpost()
 	friday_post()
 	lost_island()
 	await morning_ferry()
@@ -2685,6 +2686,30 @@ func shopping_round() -> void:
 	g.cupboard.stock["loaves"]=1
 	verify(g.orders.shopping(g)==Vector2i.ZERO)
 	print("PASS daily shopping, cupboard, oven, space and affordability")
+
+
+func doorpost() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g._enter(g.Room.HOME)
+	verify(not g.Family.measure_ready(g))
+	g.works.restore({"house":1})
+	g.minutes=108*1440+480
+	verify(not g.Family.measure_ready(g))
+	for visit in 4:
+		var season := (3+visit)%4
+		g.minutes=(85+28*visit)*1440+480
+		verify(g._season()==season and g.Family.measure_ready(g))
+		g.Family.chat(g,0)
+		finish_scene("doorpost" if season==3 else "another_mark")
+		verify(not g.Family.measure_ready(g) and (g.works.seasons & (1<<season))!=0)
+	verify(g.works.seasons==15)
+	g.minutes+=28*1440
+	verify(not g.Family.measure_ready(g))
+	print("PASS family height marks across the year boundary and all four seasons")
 
 
 func family_stamp() -> void:

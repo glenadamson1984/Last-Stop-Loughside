@@ -128,6 +128,18 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"doorpost":[
+		["LAURA","Kelly took the rotten trim off while he was fixing the leak. Look, under the paint. That's your name, love.","measure"],
+		["JOSHUA","That's you? I'm taller than you! Well, taller than you were. Could we put our names beside yours?","measure"],
+		["SOPHIE","I've taken my shoes off. Make Joshua take his off too. And his hair.","measure"],
+		["LAURA","Your grandad marked it every season. Let's do that too. Four visits, then I'll put sweet peas along that bare fence.","measure"]
+	],
+	"another_mark":[
+		["LAURA","Backs against the post. Feet flat, please. That goes for all four of yours too, Cookie.","measure"],
+		["JOSHUA","I've kept the pencil in the biscuit tin so nobody would lose it. Didn't want to risk leaving the biscuits in there.","measure"],
+		["SOPHIE","I've grown! Write it down quick before I get little again.","measure"],
+		["LAURA","Another line on the old wood. Your grandad would have loved this.","measure"]
+	],
 	"bread_stamp":[
 		["JOSHUA","We had two loaves cooling, and I thought, how will anybody know they're ours once they're in the bag? So we cut up two of Mum's spuds.","stamp"],
 		["SOPHIE","Joshua did the ferry. I did Cookie's paw. He wouldn't sit for a portrait. Which one goes on the bags?","stamp"],

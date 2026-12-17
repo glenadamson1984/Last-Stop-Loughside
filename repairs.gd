@@ -18,6 +18,7 @@ const DETAILS := [
 	["Reopen the track to Grandad's timber cache. Kate will plough four wheat beds on the west bank."],
 	["Make two loaves at a time.","Build west of the pier. Hire two bakers.","Add a delivery depot and a van.","Make room for five staff and a second van."]]
 var house := 0
+var seasons := 0
 var ferry := 0
 var bridge := 0
 var pending := -1
@@ -29,11 +30,12 @@ var message := ""
 
 
 func save() -> Dictionary:
-	return {"house":house,"ferry":ferry,"bridge":bridge,"pending":pending,"collected":collected}
+	return {"house":house,"seasons":seasons,"ferry":ferry,"bridge":bridge,"pending":pending,"collected":collected}
 
 
 func restore(state: Dictionary) -> void:
 	house=clampi(state.get("house",0),0,3)
+	seasons=clampi(state.get("seasons",0),0,15) if house else 0
 	ferry=clampi(state.get("ferry",0),0,2)
 	bridge=clampi(state.get("bridge",0),0,1)
 	pending=clampi(state.get("pending",-1),-1,3)
@@ -166,6 +168,8 @@ func morning(g) -> void:
 	if complete() and g.tracked==TITLE:
 		g.tracked=""
 	g._show_notice("Bridge open   •   Kate left seeds by the west fields" if done==PROJECTS[2] else "Work complete   •   "+done)
+	if done==PROJECTS[0] and house==1:
+		g._show_notice("Roof repaired   •   Laura found something under the trim")
 	g.sound.play("bell",0.5)
 
 
@@ -216,6 +220,13 @@ func board(g) -> void:
 			g._label(Vector2(443,339),"Hugh's salvaged timber saves 1 wood.",16,g.GOLD)
 	else:
 		g._label(Vector2(443,151),"Fully restored",21,g.GOLD)
+	if row==0 and house>0:
+		var marks := PackedStringArray()
+		for i in 4:
+			if seasons & (1<<i):
+				marks.append(g.SEASONS[i])
+		var caption := "Ask Laura about the doorpost" if marks.is_empty() else "Doorpost   •   "+", ".join(marks)
+		g.PauseBoard.fit(g,Vector2(443,268),caption,408,16,g.GOLD)
 	var tip := message if message!="" else blocked(g,row)
 	if tip=="":
 		tip="Confirm this order?" if confirm else "The crew finishes one job while you sleep."
