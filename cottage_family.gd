@@ -466,6 +466,13 @@ static func stamp_ready(g) -> bool:
 
 
 static func chat(g,i: int) -> void:
+	if g.festival.keepsakes==15:
+		if i==3 and g.festival.cinema==0:
+			g.festival.follow_cookie(g)
+			return
+		if i==2 and g.festival.cinema==2:
+			g.festival.picture_house(g)
+			return
 	if i==0 and supper_ready(g):
 		g.chapter.start("mug_song")
 		g.notice_time=0
@@ -505,6 +512,11 @@ static func chat(g,i: int) -> void:
 				"I cheered for you both. One hand each.",
 				"Cookie drops a very small, very wet life ring at your feet."
 			][i]
+	elif g.festival.guest(g)>=0 and g._day()%7==0:
+		line=["I've had half the street asking what time the pictures start. We'll need more clothes pegs.",
+			"Someone's coming to the pictures this week. Take a wee look at the projector by the gate.",
+			"I made tickets out of old ferry stubs. Cookie's on the door. He'll let you in for a scratch.",
+			"Cookie's sitting in the laundry basket. He's guarding the screen."][i]
 	elif stamp_ready(g):
 		if i==1:
 			g._start_scene("bread_stamp")
@@ -583,7 +595,7 @@ static func draw(g) -> void:
 	var at: Vector2=g.player if g.room==g.Room.OUTSIDE else g.inside
 	for i in 4:
 		var p := position(g,i)
-		if i==0 and measure_ready(g):
+		if (i==0 and measure_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
 			var hint := p-Vector2(5,44+roundi(sin(g.time*3)))
 			g.draw_rect(Rect2(hint,Vector2(10,12)),g.INK)
 			g.draw_rect(Rect2(hint+Vector2(4,2),Vector2(2,5)),g.GOLD)
@@ -597,7 +609,123 @@ static func draw(g) -> void:
 		actor(g,g,i,p,1.0,face,g.time*21 if walking else 0.0)
 
 
+static func projector(g,o,at: Vector2,scale_factor: float) -> void:
+	o.draw_set_transform(at,0,Vector2.ONE*scale_factor)
+	var ink := Color("#281e35")
+	o.draw_rect(Rect2(-8,-10,16,11),ink)
+	o.draw_rect(Rect2(-7,-9,14,7),Color("#657082"))
+	o.draw_rect(Rect2(-5,-7,7,1),g.GOLD)
+	o.draw_rect(Rect2(7,-8,5,5),ink)
+	o.draw_rect(Rect2(11,-8,2,5),g.IVORY)
+	for side in [-1,1]:
+		var spindle := Vector2(6*side,-14)
+		o.draw_circle(spindle,6,ink)
+		o.draw_circle(spindle,5,Color("#d69750"))
+		for i in 4:
+			o.draw_circle(spindle+Vector2.RIGHT.rotated(g.time*3+i*PI/2)*3,1.4,ink)
+	o.draw_set_transform(Vector2.ZERO)
+
+
+static func garden_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=floorf(g.chapter.elapsed*16)/16
+	var sky := Color("#22233c")
+	o.draw_rect(Rect2(0,0,960,540),sky)
+	for i in 95:
+		o.draw_rect(Rect2((i*137)%960,(i*17)%275,2,2),Color("#fff5bfaa"))
+	for i in 28:
+		var x := 36*i
+		o.draw_circle(Vector2(x,257+sin(i)*28),51,Color("#121f30"))
+		o.draw_rect(Rect2(x,291,32,89),Color("#472e3e"))
+	o.draw_rect(Rect2(110,20,740,5),Color("#99634b"))
+	var frame := Rect2(147,31,666,287)
+	o.draw_rect(frame.grow(10),Color("#e5d7b5"))
+	for x in [166,781]:
+		o.draw_rect(Rect2(x,9,12,30),Color("#bd7642"))
+		o.draw_rect(Rect2(x+2,9,3,28),g.GOLD)
+	var backwards: bool=n>0 and g.festival.backwards
+	var tick := -t if backwards else t
+	var flicker := 1.0-0.045*absf(sin(t*73))
+	o.draw_texture_rect(g.memory.DAWN,frame,false,Color(1.0,0.84,0.61)*flicker)
+	var ferry_x := 374+roundi(77*sin(tick*0.55))
+	o.draw_texture_rect(g.memory.BOAT,Rect2(ferry_x,80+roundi(2*sin(t*4)),247,121),false,Color("#e9ba88"))
+	o.draw_rect(Rect2(147,266,371,36),Color("#553436"))
+	for i in 14:
+		o.draw_rect(Rect2(148+i*26,266,24,8),Color("#c98a50"))
+	for x in [170,455]:
+		o.draw_rect(Rect2(x,251,19,67),Color("#482936"))
+		o.draw_rect(Rect2(x+2,259,5,50),Color("#8f4e3b"))
+		o.draw_rect(Rect2(x+10,261,3,42),Color("#653537"))
+		o.draw_rect(Rect2(x,251,15,7),Color("#e8a767"))
+	for i in 33:
+		var px := 521+fposmod(i*113-tick*(18+i%22),268)
+		o.draw_rect(Rect2(px,230+i*23%84,11+i%11,3),Color("#ffe09388"))
+	o.draw_set_transform(Vector2(293,253),0,Vector2.ONE*5)
+	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0,o,7)
+	g._sprite_pixels(o,Vector2(-7,-27),g.memory.CAP,{"#":Color("#302538"),"B":Color("#566986"),"b":Color("#283a58"),"Y":g.GOLD},false)
+	g._sprite_pixels(o,Vector2(-6,-15),g.memory.BEARD,{"#":Color("#483446"),"S":Color("#e6d9bb")},false)
+	o.draw_set_transform(Vector2.ZERO)
+	var run := smoothstep(0.1,1.9,t) if n==3 else 1.0 if n>=4 else 0.0
+	if n==1:
+		run=smoothstep(0.1,1.9,fposmod(t,2.6))
+	if backwards:
+		run=1-run
+	var bob := roundi(5*sin(tick*9))
+	var dog := Vector2(390+roundi(285*run),259+bob+roundi(30*run-72*sin(run*PI)))
+	actor(g,o,3,dog,4,Vector2.RIGHT)
+	var mail := dog+Vector2(33,-25)
+	o.draw_line(mail+Vector2(0,-4),mail+Vector2(31,2),Color("#482936"),4)
+	o.draw_rect(Rect2(mail,Vector2(39,28)),Color("#69342c"))
+	o.draw_rect(Rect2(mail+Vector2(3,3),Vector2(33,13)),Color("#c87b34"))
+	o.draw_rect(Rect2(mail+Vector2(17,11),Vector2(6,7)),g.GOLD)
+	if run>0.85:
+		var surface := dog+Vector2(-53,-8)
+		for i in 5:
+			o.draw_rect(Rect2(surface+Vector2(sin(tick*5+i)*8,i*3),Vector2(98,3)),Color("#3c696c") if i!=1 else Color("#ffdb91"))
+		for i in 22:
+			var age := fposmod(t*1.6+i*0.178,1.0)
+			var spray := Vector2((i-11)*age*8,5-(45 if n==3 else 13)*age*(1-age)*3)
+			o.draw_rect(Rect2(dog+spray,Vector2(9,4)),g.IVORY)
+	for i in 13:
+		o.draw_rect(Rect2(153+fposmod(83*i+271*t,646),39+fposmod(61*i+450*t,263),3,4),Color("#ffeadf77"))
+	o.draw_rect(Rect2(171+fposmod(tick*13,580),32,2,285),Color("#ffffdd55"))
+	o.draw_rect(frame,Color("#c7803028"))
+	for i in 2:
+		actor(g,o,i+1,Vector2(118+727*i,353),6,Vector2.UP)
+	o.draw_colored_polygon(PackedVector2Array([Vector2(248,332),Vector2(793,226),Vector2(811,316)]),Color("#ffdc8629"))
+	projector(g,o,Vector2(211,350),3)
+	var visitor: int=g.festival.guest(g)
+	if visitor>=0:
+		o.draw_set_transform(Vector2(49,342),0,Vector2.ONE*5)
+		g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0,o,[4,8,1,3][visitor])
+		o.draw_set_transform(Vector2.ZERO)
+	if n==5 and visitor>=0:
+		g._draw_story(g.festival.GUESTS[visitor].to_upper(),g.festival.MEMORIES[visitor])
+	elif n==2 and backwards:
+		g._draw_story("LAURA","There's your grandad on the pier! Hold on, is that a postbag coming out of the lough?")
+	elif n==3 and backwards:
+		g._draw_story("SOPHIE","He's jumping out of the water backwards! He's rescued the whole island's post and he hasn't even turned round!")
+	elif n==4 and backwards:
+		g._draw_story("JOSHUA","Granny wrote on the film. Hang on... 'tsop eht no yad tsal dna tsriF'. Aye, I think you had that the wrong way round.")
+	else:
+		g._draw_story(beat[0],beat[1])
+	if n==1:
+		o.draw_rect(Rect2(42,477,880,38),Color("#142832"))
+		var direction := "Backwards" if backwards else "Forwards"
+		g._label(Vector2(48,502),direction+"    •    Left / Right    Reverse film       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Play",18,g.GOLD)
+
+
 static func fence(g) -> void:
+	if g.festival.cinema==1:
+		for i in 6:
+			var paw: Vector2=g.festival.REEL+Vector2(12*i,12+3*(i%2))
+			g._sprite_pixels(g,paw,[".#.#.","#...#","..#..",".###."],{"#":Color("#80442f")},false)
+		var star: Vector2=g.festival.REEL-Vector2(0,23+roundi(sin(g.time*4)*2))
+		g.draw_rect(Rect2(star-Vector2(4,0),Vector2(9,2)),g.GOLD)
+		g.draw_rect(Rect2(star-Vector2(0,4),Vector2(2,10)),g.IVORY)
+	elif g.festival.cinema==3:
+		projector(g,g,g.festival.REEL+Vector2(14,-14),1)
 	for box: Rect2 in RAILS:
 		var across := box.size.x>box.size.y
 		var start := box.position+Vector2(3,3)

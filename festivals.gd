@@ -5,7 +5,45 @@ extends RefCounted
 const DATES := [82,108,8,36]
 const TITLES := ["Turnip Night","The Christmas Parcel","The Spring Tasting","Summer Regatta"]
 const BELLS := "Five Little Bells"
-const TASKS := [TITLES[0],TITLES[1],TITLES[2],TITLES[3],BELLS]
+const CINEMA := "The Garden Picture House"
+const TASKS := [TITLES[0],TITLES[1],TITLES[2],TITLES[3],BELLS,CINEMA]
+const REEL := Vector2(-585,264)
+const HUNT := ["Speak to Cookie at home","Search the west garden rail","Show Sophie the film tin","Watch again at the garden rail"]
+const HINTS := [
+	"All four festival keepsakes are home. Talk to Cookie with C or Y. Check the garden on dry, mild afternoons.",
+	"Cookie found a rusty lid. Look for a loose board on the left of the cottage gate, near the flowers.",
+	"Take the reel to Sophie at home. Talk with C or Y. She plays outside on mild, dry afternoons.",
+	"Return to the garden fence left of the gate whenever you fancy another screening."
+]
+var cinema := 0
+var backwards := false
+var guest_week := -1
+const GUESTS := ["Rosie","Niall","Maeve","Bríd"]
+const MEMORIES := [
+	"That's our Moss. The envelopes dried out on my washing line. Every letter on the island came smelling of lavender.",
+	"I'd forgotten that bag! Your granny made it out of my old school satchel. See the buckle? I put that dent in it with a conker.",
+	"Your grandad came into the café that day dripping wet. Ordered two teas. One for him, one in a saucer for the dog.",
+	"I'm the one shaking the camera. Your granny handed it to me while she went in after the letters. I was laughing that hard."
+]
+
+
+func guest(g) -> int:
+	var week := floori(g._day()/7.0)
+	return week%GUESTS.size() if cinema==3 and guest_week<week else -1
+
+
+func finish_film(g,seen: bool) -> void:
+	var visitor := guest(g)
+	if visitor>=0 and seen:
+		guest_week=floori(g._day()/7.0)
+		var who: String=GUESTS[visitor]
+		g.book.hearts[who]=mini(10,g.book.hearts.get(who,0)+1)
+		g._show_notice(who+" stayed for the pictures   •   New guest next week")
+	elif cinema!=3:
+		g._show_notice("Play the film for a guest at the garden fence")
+	cinema=3
+	if g.tracked==CINEMA:
+		g.tracked=""
 const SQUARE := Vector2(2023,809)
 const STAND := Vector2(0,-28)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
@@ -91,7 +129,7 @@ func watch(g, kind: int, choir := false) -> void:
 
 
 func save() -> Dictionary:
-	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"gold_flag":gold_flag,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
+	return {"cinema":cinema,"guest_week":guest_week,"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"gold_flag":gold_flag,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
 
 
 func restore(data: Dictionary) -> void:
@@ -106,6 +144,9 @@ func restore(data: Dictionary) -> void:
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
 	keepsakes=clampi(data.get("keepsakes",0),0,15)
+	cinema=clampi(data.get("cinema",0),0,3) if keepsakes==15 else 0
+	guest_week=data.get("guest_week",-1) if cinema==3 else -1
+	backwards=false
 	tasting_day=data.get("tasting_day",date if step==5 and date%112==8 else -1)
 	songs=clampi(data.get("songs",0),0,3) & keepsakes
 	# Older saves only recorded the current year's performance.
@@ -293,6 +334,40 @@ func singer(g) -> int:
 	return -1
 
 
+func cinema_goal(g) -> Vector2:
+	if cinema in [1,3]:
+		return REEL
+	if g.Family.outside(g):
+		return g.Family.YARD[3 if cinema==0 else 2]
+	return g.COTTAGE_DOOR
+
+
+func cinema_prompt(g) -> String:
+	if keepsakes!=15 or g.player.distance_to(REEL)>19:
+		return ""
+	var visitor := guest(g)
+	if visitor>=0:
+		return "Invite "+GUESTS[visitor]+" to the film"
+	return ["","Lift the loose board","","Show the garden film"][cinema]
+
+
+func follow_cookie(g) -> void:
+	cinema=1
+	g.tracked=CINEMA
+	g.mournes.tracking=""
+	g.pin=0
+	g._talk("COOKIE","Cookie puts a rusty lid at your feet. There's a wee trail of earth going out to the garden rail, left of the gate.")
+
+
+func picture_house(g) -> void:
+	if cinema==1:
+		cinema=2
+		g._talk("UNDER THE RAIL","A round film tin wrapped in oilcloth. Someone's scratched 'West Pier, 1974' into the lid. Sophie will want a look at this.")
+	elif cinema in [2,3]:
+		backwards=false
+		g._start_scene("garden_film")
+
+
 func prompt(g) -> String:
 	if today(g)<0:
 		return ""
@@ -372,7 +447,7 @@ func complete(g, scene: String) -> void:
 		songs |= 1<<ENCORE.find(scene)
 		played=true
 		sync(g)
-		g._show_notice("Christmas dinner   •   Talk to Laura at home" if today(g)==1 else "The school bells   •   See you next year!")
+		g._show_notice("Christmas dinner   •   Talk to Laura at home" if today(g)==1 else "Four keepsakes   •   Talk to Cookie at home" if keepsakes==15 and cinema==0 else "The school bells   •   See you next year!")
 	elif scene in OPEN and step==0:
 		step=1
 		g.tracked=TITLES[today(g)]
@@ -387,7 +462,7 @@ func complete(g, scene: String) -> void:
 			g.coins+=20
 			sync(g)
 			g.sound.play("bell")
-			g._show_notice("20 coins   •   "+("Gold pennant" if beat_rocket(result) else "Regatta flag")+"   •   "+clock(g))
+			g._show_notice("20 coins   •   "+("Gold pennant" if beat_rocket(result) else "Regatta flag")+"   •   "+("See Cookie" if keepsakes==15 and cinema==0 else clock(g)))
 			return
 		if today(g)==SPRING:
 			played=true
@@ -395,12 +470,12 @@ func complete(g, scene: String) -> void:
 			g.coins+=30
 			sync(g)
 			g.sound.play("bell")
-			g._show_notice("30 coins   •   Spring ribbon for the cottage")
+			g._show_notice("30 coins   •   See Cookie at home" if keepsakes==15 and cinema==0 else "30 coins   •   Spring ribbon for the cottage")
 			return
 		g.coins+=12
 		sync(g)
 		g.sound.play("bell")
-		g._show_notice("12 coins   •   A keepsake for your cottage")
+		g._show_notice("12 coins   •   See Cookie at home" if keepsakes==15 and cinema==0 else "12 coins   •   A keepsake for your cottage")
 
 
 func token(o, at: Vector2, winter: bool, lit := true) -> void:

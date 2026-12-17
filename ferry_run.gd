@@ -601,6 +601,9 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			festival.backwards=not festival.backwards
+			sound.play("till",0.4)
 		elif chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
 			bakery.fold(self)
 		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
@@ -1413,6 +1416,7 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.elapsed=0.0
 		return
 	var folded := chapter.scene=="fold_dough" and chapter.beat==4
+	var watched := chapter.scene=="garden_film" and chapter.beat==5
 	var completed := chapter.advance(skip)
 	if completed.is_empty():
 		match chapter.current()[2]:
@@ -1438,6 +1442,9 @@ func _advance_scene(skip: bool = false) -> void:
 			_show_notice("Winter ribbons   •   Sweet peas in spring" if _season()==3 else "Sweet peas along the cottage fence")
 		else:
 			_show_notice("Family heights recorded   •   Visit Laura next season")
+		return
+	if completed=="garden_film":
+		festival.finish_film(self,watched)
 		return
 	if completed=="fold_dough":
 		if folded:
@@ -1563,6 +1570,9 @@ func _advance_scene(skip: bool = false) -> void:
 func _chapter_action() -> String:
 	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
 		return ""
+	var screening := festival.cinema_prompt(self)
+	if screening!="":
+		return screening
 	if bakery.hamper(self) and player.distance_to(bakery.HAMPER)<21:
 		return bakery.OPEN_HAMPER
 	if bakery.on_shift(self) and player.distance_to(bakery.BENCH)<21:
@@ -1654,6 +1664,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action!="" and action==festival.cinema_prompt(self):
+		festival.picture_house(self)
+		return
 	if action==bakery.OPEN_HAMPER:
 		bakery.unwrap(self)
 		return
@@ -1811,6 +1824,8 @@ func _objective_berth() -> Vector2:
 		return WEST_BERTH if penny.step<3 else EAST_BERTH
 	if tracked==tape.TITLE:
 		return tape.berth(self)
+	if tracked==festival.CINEMA:
+		return WEST_BERTH
 	if book.current(self) in festival.TASKS:
 		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
@@ -1861,6 +1876,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==festival.CINEMA:
+		return festival.cinema_goal(self)
 	if tracked==orders.TIN:
 		return orders.PIER if orders.tin==1 else GARAGE
 	if tracked==sunday.TITLE:
@@ -2825,7 +2842,7 @@ func _draw_person(at: Vector2) -> void:
 		_draw_crate(at.round() + Vector2(8, -3))
 
 
-func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node2D = self, villager := 0) -> void:
+func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node2D = self, villager := 0, crew := false) -> void:
 	var hair := Color("#784434") if hair_color == 0 else Color("#efbd5f")
 	var shoes := Color("#fff6de") if footwear == 0 else Color("#784535")
 	var top: Color = TOP_COLORS[top_color]
@@ -2860,6 +2877,9 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		"s": Color("#ffca94"), "r": Color("#cc795f"), "t": top, "T": top.lightened(0.27),
 		"b": top.darkened(0.32), "p": trousers, "P": trousers.lightened(0.24), "w": shoes
 	}
+	if villager==2 and not crew:
+		palette.s=Color("#b96c45")
+		palette.r=Color("#874128")
 	if villager in [13,16,24,28]:
 		palette.s = Color("#a75d3e")
 		palette.r = Color("#763f33")
@@ -2907,6 +2927,8 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
 		if not side:
 			_sprite_pixels(target, anchor + Vector2(9, 9), locks, palette, false)
+	if not crew and villager in [1,2,3,4,5,8]:
+		_islander_details(target,anchor,villager,side,mirror,back,palette)
 	if villager==0 and target==self and _wearing_scarf():
 		var scarf := ["..#RRrrrrrr#..","..#rrrddddr#..","...###rrr##...",".....#rrr#....",".....#yyy#....",".....#rdr#....","......#.#....."]
 		if side:
@@ -2914,6 +2936,43 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		elif back:
 			scarf.resize(2)
 		_sprite_pixels(target,anchor+Vector2(0,12),scarf,{"#":Color("#492530"),"R":Color("#ff9470"),"r":Color("#d83e39"),"d":Color("#972234"),"y":GOLD},mirror)
+
+
+func _islander_details(o: Node2D,a: Vector2,id: int,side: bool,left: bool,back: bool,p: Dictionary) -> void:
+	p.merge({"y":GOLD,"c":Color("#fff0c8"),"a":Color("#b34737"),"f":Color("#633842")})
+	match id:
+		1: # Maeve's high knot and café apron
+			_sprite_pixels(o,a+Vector2(1 if not left else 5,-4),["..####..",".#HHhh#.","#Hhhddh#","#hhHhhh#",".#hhdhd."],p,left)
+			if not back:
+				_sprite_pixels(o,a+Vector2(5 if not side else 3 if left else 7,13),["c..c","c..c","cccc","cccc","cccc","cccc","cccc"],p,false)
+		2: # Finn's striped jacket, curls and close beard
+			_sprite_pixels(o,a+Vector2(0,-1),["...####.###...","..#dHdHdhhd#..",".#HdhhHhddhH#.","..hHdhdhdhhd.."],p,left)
+			if not back:
+				_sprite_pixels(o,a+Vector2(4 if not side else 2 if left else 6,9),["dssssd","hdrsdh",".#dd#."],p,left)
+				_sprite_pixels(o,a+Vector2(5 if not side else 3 if left else 7,12),["cyyc",".yy.","..c."],p,left)
+		3: # Bríd's tied headscarf
+			_sprite_pixels(o,a+Vector2(0,-2),["..##..##......",".#ac##ca#.....","..#aaaa#......","..aacaaacaa...","..a.......aa.."],p,left)
+			var pony := ["..###..",".#HHh#.","#Hhhdd#","#hhd#.#","#hh#...","#hd#...",".#h#...","..##..."]
+			_sprite_pixels(o,a+Vector2(12 if left else -5,3),pony,p,left)
+			if not back:
+				o.draw_rect(Rect2(a+Vector2(4 if left else 8,14),Vector2(2,2)),GOLD)
+		4: # Rosie's braid and yellow scarf
+			_sprite_pixels(o,a+Vector2(0,11),["..fycycycycf..","...fyyyyyyf...",".....fycyf....","......fyf....."],p,left)
+			_sprite_pixels(o,a+Vector2(11 if left or back else 0,7),["#Hhd#","#hHd#",".#hd#","#Hhd#",".#Hd#",".#hh#","..yy.","..hd."],p,left)
+		5: # Una wears her reading glasses on a chain
+			_sprite_pixels(o,a+Vector2(0,-1),["..##..####....",".#HH#HhhHH##..","#HHhhHhhhhhH#.","#hdhhdhdhdhhH#",".#hh..hh..#hd#"],p,left)
+			if not side and not back:
+				_sprite_pixels(o,a+Vector2(3,12),["y......y",".y....y.","..yyyy..",".#c##c#.",".#H##H#."],p,false)
+		8: # Niall's tweed cap, moustache and green waistcoat
+			_sprite_pixels(o,a+Vector2(-1,-3),[".....#######....","...##HhHhHhh##..","..#HhHhHhHhHhh#.",".#hhhhhhhhhhhd#.",".#dddddddddddd##","..###########..."],p,left)
+			if not back:
+				_sprite_pixels(o,a+Vector2(4 if not side else 1 if left else 7,9),[".dddd.","dd..dd"],p,left)
+			var waistcoat := ["vvccccvv","vvvccvvv","vvvvvvvv","vvvvyvvv","vvvvvvvv","vvvvyvvv"]
+			if side:
+				waistcoat=["v.cccc.v","v.ccccvv","v.ccccvy","v.ccccvv","v.ccccvy","v.ssssvv"]
+			elif back:
+				waistcoat=["vvccccvv","vvvvvvvv","vvvvvvvv","vvvvvvvv","vvvvvvvv","vvvvvvvv"]
+			_sprite_pixels(o,a+Vector2(3,13),waistcoat,{"v":Color("#4b5437"),"c":IVORY,"y":GOLD,"s":p.s},left)
 
 
 func _sprite_pixels(target: Node2D, origin: Vector2, rows: Array, palette: Dictionary, mirror: bool) -> void:
@@ -3330,6 +3389,8 @@ func _draw_hud() -> void:
 				objective=penny.TASKS[penny.step]
 			elif tracked==tape.TITLE:
 				objective=tape.TASKS[tape.step]
+			elif tracked==festival.CINEMA:
+				objective=festival.HUNT[festival.cinema]
 			elif book.current(self) in festival.TASKS:
 				objective=festival.objective(self)
 			elif book.current(self)==petition.TITLE:
@@ -3579,6 +3640,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="measure":
 		Family.measure(self,beat)
+		return
+	if cue=="projector":
+		Family.garden_film(self,beat)
 		return
 	if cue=="dough":
 		bakery.dough_film(self,beat)

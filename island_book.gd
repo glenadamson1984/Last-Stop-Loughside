@@ -194,6 +194,13 @@ func quests(g) -> Array:
 	if g.legacy.pending():
 		entries.append([g.legacy.NAME,g.legacy.GOALS[g.legacy.step],false,g.legacy.HINTS[g.legacy.step]])
 		return entries
+	if g.festival.keepsakes==15:
+		var phase: int=g.festival.cinema
+		var guest: int=g.festival.guest(g)
+		var hint: String=g.festival.HINTS[phase]
+		if guest>=0:
+			hint="Invite %s this week. Start the projector left of the cottage gate and stay to hear their story."%g.festival.GUESTS[guest]
+		entries.append([g.festival.CINEMA,g.festival.HUNT[phase],phase==3,hint])
 	if g.festival.today(g)>=0:
 		entries.append(g.festival.entry(g))
 		if g.festival.step==5 and g.festival.today(g) in [0,1]:
@@ -242,6 +249,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.festival.CINEMA:
+		return "FAMILY    /    COOKIE & SOPHIE"
 	if title==g.orders.TIN:
 		return "FRIENDSHIP    /    UNA & BRÍD"
 	if title==g.sunday.TITLE:
@@ -272,6 +281,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.festival.CINEMA:
+		return "A home movie from the old West Pier"
 	if title==g.orders.TIN:
 		return "Garage orders pay 12 coins per loaf"
 	if title==g.fog.TITLE:

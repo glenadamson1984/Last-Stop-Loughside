@@ -24,6 +24,8 @@ On Summer Day 37, join the **Summer Regatta** at the fountain. Sail through red,
 
 After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. After the finale, track **Five Little Bells** in Quests to find the five pupils marked with notes in the square. Speak to each, then cue Erin for a different bell performance each holiday. Both school holidays return every year. The children rotate three lantern routes on Turnip Night. Listen to Erin’s rhyme for the first stop.
 
+Collect a keepsake from each of the four festivals, even across different years, to unlock **The Garden Picture House**. Talk to Cookie with **C / Y** at home. Follow the paw prints and take what you find to Sophie. Use **Left / Right** to try both directions on the projector. The projector stays at the garden fence. Invite a different neighbour each week and watch to the end to hear a memory and earn a friendship heart.
+
 ## First crossing
 
 Import `project.godot` in the standard Godot 4.8 editor and press **F5**. No add-ons, downloaded music or .NET SDK are needed. Choose one of four local saves. In an empty slot, pick a name and appearance. The default name is Glen.

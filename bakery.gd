@@ -560,16 +560,16 @@ func draw_shop(g) -> void:
 			var at := Vector2(-44+sin(g.time+i)*4,119-fposmod(g.time*11+9*i,27))
 			g.draw_circle(at,3,Color("#eee9db90"))
 	if on_shift(g):
-		g._draw_avatar(BENCH,Vector2.DOWN,0,g,2)
+		g._draw_avatar(BENCH,Vector2.DOWN,0,g,2,true)
 		g.draw_rect(Rect2(BENCH+Vector2(-3,-11),Vector2(6,9)),g.IVORY)
 		g.draw_rect(Rect2(BENCH+Vector2(-7,-23),Vector2(14,3)),g.IVORY)
 		g.draw_rect(Rect2(BENCH+Vector2(-5,-26),Vector2(10,4)),g.IVORY)
 		if helped!=day_started:
 			g.draw_circle(BENCH+Vector2(0,-34+sin(g.time*4)*2),3,g.GOLD)
 		if staff>=2:
-			g._draw_avatar(Vector2(-47+roundi(5*sin(g.time*2)),255),Vector2.LEFT,g.time*25,g,3)
+			g._draw_avatar(Vector2(-47+roundi(5*sin(g.time*2)),255),Vector2.LEFT,g.time*25,g,3,true)
 		if staff>=4:
-			g._draw_avatar(Vector2(-147+roundi(4*sin(g.time*2)),250),Vector2.RIGHT,g.time*25,g,5)
+			g._draw_avatar(Vector2(-147+roundi(4*sin(g.time*2)),250),Vector2.RIGHT,g.time*25,g,5,true)
 	for i in FLEET[level-1]:
 		var place := van_position(i,g.minutes)
 		g.draw_texture_rect_region(g.MOTORS,Rect2(place.round()-Vector2(26,31),Vector2(52,38)),Rect2(1080,142,408,297),Color.WHITE if i==0 else Color("#abb8ff"))

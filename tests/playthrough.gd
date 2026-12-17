@@ -1693,6 +1693,44 @@ func festivals() -> void:
 	g._rest_until((224+83)*1440.0+500)
 	verify(g.tracked=="" and f.today(g)==-1 and f.keepsakes==3)
 	print("PASS seasonal clues, gifts, cutscenes, keepsakes, reload and annual reset")
+	verify(not g.book.quests(g).any(func(q):return q[0]==f.CINEMA))
+	f.keepsakes=15
+	verify(g.book.quests(g).any(func(q):return q[0]==f.CINEMA and not q[2]))
+	g._chat(34)
+	g._interact()
+	reload_game()
+	verify(g.tracked==f.CINEMA and g._objective_berth()==g.WEST_BERTH and g._chapter_goal(true)==f.REEL)
+	g.ferry=g.WEST_BERTH
+	g.docked_berth=g.WEST_BERTH
+	g.player=f.REEL+Vector2(0,13)
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(f.cinema==2 and f.cinema_goal(g)==g.COTTAGE_DOOR)
+	g._chat(33)
+	finish_scene("garden_film")
+	reload_game()
+	verify(f.cinema==3 and g.tracked=="" and g.book.quests(g).any(func(q):return q[0]==f.CINEMA and q[2]))
+	var guest: int=f.guest(g)
+	verify(guest>=0)
+	var name_on_ticket: String=f.GUESTS[guest]
+	g.book.hearts[name_on_ticket]=9
+	g._interact()
+	g._advance_scene(true)
+	verify(f.guest(g)==guest and g.book.hearts[name_on_ticket]==9)
+	g._interact()
+	finish_scene("garden_film")
+	reload_game()
+	verify(f.guest(g)==-1 and g.book.hearts[name_on_ticket]==10)
+	g._rest_until(g.minutes+7*1440)
+	verify(f.guest(g)==(guest+1)%4)
+	g._rest_until(g.minutes+21*1440)
+	verify(f.guest(g)==guest)
+	f.finish_film(g,true)
+	verify(g.book.hearts[name_on_ticket]==10)
+	f.restore({"keepsakes":15})
+	verify(f.cinema==0 and f.guest(g)==-1)
+	print("PASS hidden film, calendar unlock, tracking, skipping, replay and rotating guests")
 
 
 func morning_ferry() -> void:

@@ -140,6 +140,14 @@ const SCENES := {
 		["SOPHIE","I've grown! Write it down quick before I get little again.","measure"],
 		["LAURA","Another line on the old wood. Your grandad would have loved this.","measure"]
 	],
+	"garden_film":[
+		["SOPHIE","Mum's lent us a sheet. Joshua's borrowed a projector from school. Cookie's eaten the tickets. Can we start?","projector"],
+		["JOSHUA","There's no arrow on the reel. Which way does it go? Try it both ways and see.","projector"],
+		["LAURA","There's your grandad on the pier! And look who's taking the postbag off him.","projector"],
+		["SOPHIE","A springer! He's got Cookie's one brown sock. Look, he's taking the letters straight into the water!","projector"],
+		["JOSHUA","Granny's written on the last bit of film. 'First and last day on the post. Promoted to passenger.'","projector"],
+		["SOPHIE","Let's leave the hooks up. We could have a picture house right here in our own back garden.","projector"]
+	],
 	"fold_dough":[
 		["MOIRA","Got a pair of hands free? I'll show you how your grandad used to fold a loaf. He learnt it here before he ever took the ferry out.","dough"],
 		["MOIRA","Bring the left edge into the middle. Nice and easy.","dough"],
