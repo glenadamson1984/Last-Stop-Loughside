@@ -1517,6 +1517,8 @@ func _advance_scene(skip: bool = false) -> void:
 func _chapter_action() -> String:
 	if stage != Stage.EXPLORE or room != Room.OUTSIDE or driving or riding:
 		return ""
+	if bakery.hamper(self) and player.distance_to(bakery.HAMPER)<21:
+		return bakery.OPEN_HAMPER
 	if bakery.level >= 3 and player.distance_to(bakery.DOOR)<23:
 		return "Manage bakery"
 	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
@@ -1604,6 +1606,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action==bakery.OPEN_HAMPER:
+		bakery.unwrap(self)
+		return
 	if action!="" and action==orders.tin_prompt(self):
 		orders.find_tin(self)
 		return
@@ -2620,6 +2625,7 @@ func _draw_home_island() -> void:
 		_terrain(bed, Vector2(627, 627))
 	draw_texture_rect_region(Chapter.LANDING_ART,Rect2(Bell.SHED-Vector2(39,76),Vector2(78,68)),Rect2(20,18,519,475))
 	draw_texture_rect_region(HARBOUR, Rect2(-564, 145, 109, 100), COTTAGE_ART)
+	bakery.draw_hamper(self)
 	draw_texture_rect_region(HARBOUR, Rect2(140, 109, 109, 92), SHOP_ART)
 	if bakery.stamp and bakery.stamp_day==_day():
 		Family.bag(self,self,Vector2(216,168),0.5,bakery.stamp)
@@ -4191,6 +4197,9 @@ func _rest_until(morning: float) -> void:
 		_show_notice("Today is "+Calendar.birthday(_day())+"'s birthday   •   See Calendar")
 		notice_time=7.0
 	works.morning(self)
+	if bakery.hamper(self) and _day()%112==0:
+		_show_notice("New year   •   Niall left a basket outside the cottage gate")
+		notice_time=8.0
 	if festival.today(self)>=0:
 		_show_notice(festival.TITLES[festival.today(self)]+" today at Eastshore Market Square")
 		notice_time=9.0
@@ -4470,6 +4479,8 @@ func _sleep_note(day: int) -> String:
 			return "Christmas dinner is waiting. Talk to Laura before bed."
 	var next_event := festival.DATES.find(day%112)
 	if next_event>=0 and cafe_open and not legacy.pending():
+		if next_event==festival.SPRING:
+			return "Spring Tasting   •   Bring one loaf, jam and berries"
 		return festival.TITLES[next_event]+"   •   Eastshore Market Square"
 	var friend := Calendar.birthday(day)
 	if friend!="":
@@ -4519,6 +4530,8 @@ func _draw_season_prompt() -> void:
 	var today := festival.today(self)
 	if today>=0 and (festival.step<5 or not festival.played and today in [0,1]):
 		_label(Vector2(148,264),_sleep_note(_day()+1),18,GOLD)
+	elif stop>=0 and stop%112==festival.DATES[festival.SPRING] and not _waiting():
+		_label(Vector2(148,264),"Pack one loaf, jam and berries for the judges in Market Square.",18,GOLD)
 	elif orders.school:
 		_label(Vector2(148,264),"Find Erin in Eastshore Market Square.",18,GOLD)
 	elif stop>=0:

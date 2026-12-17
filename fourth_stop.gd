@@ -110,8 +110,8 @@ const SCENES := {
 		["CONOR","It was a sandwich. Anyway, bring me a loaf, then Tara a jar of jam and Ronan some fresh berries. Come back to Erin for the results.","festival"]
 	],
 	"tasting_end":[
-		["ERIN","All three judges agree. Best picnic on the lough. Thirty coins and the red ribbon!","festival"],
-		["RONAN","There's one more prize. The last slice. We saved it for the baker this year.","festival"]
+		["ERIN","Nine, ten and... Ronan, it's out of ten! Ah well. Thirty points, thirty coins and the red ribbon!","festival"],
+		["RONAN","I borrowed the point Conor didn't use. Here's your last slice. We saved it for the baker this year.","festival"]
 	],
 	"turnip_start":[
 		["ERIN","Happy Halloween! We grew the turnips at school. Conor was meant to carve a giant. He's done the headmaster.","festival"],

@@ -73,6 +73,7 @@ var keepsakes := 0
 var replay := -1
 var songs := 0
 var supper := false
+var tasting_day := -1
 
 
 func can_replay(g, kind: int) -> bool:
@@ -90,7 +91,7 @@ func watch(g, kind: int, choir := false) -> void:
 
 
 func save() -> Dictionary:
-	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
+	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
 
 
 func restore(data: Dictionary) -> void:
@@ -104,6 +105,7 @@ func restore(data: Dictionary) -> void:
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
 	keepsakes=clampi(data.get("keepsakes",0),0,15)
+	tasting_day=data.get("tasting_day",date if step==5 and date%112==8 else -1)
 	songs=clampi(data.get("songs",0),0,3) & keepsakes
 	# Older saves only recorded the current year's performance.
 	if played and step==5 and date>=0 and date%112 in [82,108]:
@@ -168,6 +170,14 @@ const CHAT := {
 
 func chat(g, who: String) -> String:
 	var kind := today(g)
+	if kind==SPRING and who=="Niall":
+		if played:
+			return "Thirty points! I had to come round the counter to see how Ronan made eleven with one card."
+		if g.bakery.hamper(g):
+			return "Did you check outside your cottage gate? I left the makings of a loaf there. Take jam and berries to the square as well."
+		return "Erin's running the tasting. One loaf, a jar of jam and a few berries. Don't let Conor near the bread till she's ready."
+	if kind==SPRING and who=="Maeve":
+		return "Ronan gave my sponge a twelve once. Out of ten. I kept the card." if played else "You'd best get down to the fountain. I heard the judges practising their serious faces."
 	if kind not in [0,1] or not CHAT.has(who):
 		return ""
 	if step==5 and not played:
@@ -216,6 +226,10 @@ func objective(g) -> String:
 
 func entry(g) -> Array:
 	var hint := "Today only. Find the fountain between the pub and vets in Eastshore. Come back before midnight."
+	if step==0 and today(g)==SPRING:
+		hint="Bring one loaf, one jar of jam and one load of berries to Erin at Eastshore fountain before midnight."
+		if g.bakery.hamper(g):
+			hint+=" Niall left flour and yeast outside your gate."
 	if step in [1,2,3]:
 		hint="Sail through the red, yellow and mint flags in order. Timing starts at red. Every finisher wins. Return to Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else riddle(g) if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
@@ -369,6 +383,7 @@ func complete(g, scene: String) -> void:
 			return
 		if today(g)==SPRING:
 			played=true
+			tasting_day=g._day()
 			g.coins+=30
 			sync(g)
 			g.sound.play("bell")
@@ -545,6 +560,22 @@ func film(g, beat: Array, pan: float) -> void:
 
 
 const SPRING := 2
+const SCHOOL_REVIEWS := [
+	"I've put a lid on the scores for next year. Ten means ten. Ronan's appealing.",
+	"I gave your loaf a nine so you'd have to come back next year. Clever, eh?",
+	"I did all the sums twice. Thirty points, and one of them wasn't even on the scale.",
+	"Would you ever write down how you make that jam? My granny's had three goes at it.",
+	"The ducks followed the crumbs all the way from the square. Miss says they can't enrol.",
+	"I gave the berries eleven. They were a ten, but there was a wee one hiding under the leaf."
+]
+
+
+func school_review(g, pupil: int) -> String:
+	if tasting_day>=0 and g._day()-tasting_day in range(1,8):
+		return SCHOOL_REVIEWS[pupil]
+	return ""
+
+
 const JUDGES := [0,2,4]
 const FOOD := ["loaves","jam","berries"]
 const PLATES := [8,12,11]
@@ -618,12 +649,33 @@ func fair(g) -> void:
 
 func tasting(g,beat: Array,pan: float) -> void:
 	var o=g.overlay
+	var results: bool=g.chapter.scene==END[SPRING]
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
 	o.draw_texture_rect_region(g.INTERIORS,Rect2(-20*pan,0,980,392),Rect2(0,627,1254,627))
 	for i in 3:
-		o.draw_set_transform(Vector2(230+i*250,253),0,Vector2(5,5))
+		var x := 230+i*250
+		var lift := 1.0 if g.chapter.beat>0 else smoothstep(0.12+i*0.36,0.42+i*0.36,g.chapter.elapsed)
+		o.draw_set_transform(Vector2(x,253-roundf(5*sin(lift*PI))),0,Vector2(5,5))
 		g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o,JUDGES[i]+26)
-	o.draw_set_transform(Vector2.ZERO)
+		o.draw_set_transform(Vector2.ZERO)
+		if results:
+			var y := 266-roundi(151*lift)
+			o.draw_rect(Rect2(x+65,y,9,164),Color("#6d382b"))
+			o.draw_rect(Rect2(x+67,y,4,164),Color("#dd9b54"))
+			o.draw_rect(Rect2(x+34,y-46,72,58),Color("#432d37"))
+			o.draw_rect(Rect2(x+38,y-42,64,50),Color("#fff0be"))
+			o.draw_string(ThemeDB.fallback_font,Vector2(x+38,y-5),str(9+i),HORIZONTAL_ALIGNMENT_CENTER,64,36,Color("#a73443"))
+			var hand_y := 247-5*roundi(10*lift)
+			var outline := Color("#332739")
+			var sleeve := Color("#2f6465")
+			o.draw_rect(Rect2(x+26,202,16,27),outline)
+			o.draw_rect(Rect2(x+27,207,10,22),sleeve)
+			for j in 6:
+				var elbow := Vector2(x+35+5*j,220+5*roundi((hand_y-220)*j/25.0))
+				o.draw_rect(Rect2(elbow-Vector2(5,10),Vector2(14,20)),outline)
+				o.draw_rect(Rect2(elbow-Vector2(6,5),Vector2(12,10)),sleeve)
+			o.draw_rect(Rect2(x+59,hand_y-10,20,20),outline)
+			o.draw_rect(Rect2(x+62,hand_y-6,14,12),Color("#a75d3e" if i==1 else "#ffca94"))
 	o.draw_rect(Rect2(0,227,960,142),Color("#ffe6bd"))
 	for i in 24:
 		o.draw_rect(Rect2(i*40,227,20,142),Color("#cb505467"))
@@ -633,9 +685,9 @@ func tasting(g,beat: Array,pan: float) -> void:
 		var pos := Vector2(230+i*250,286)
 		o.draw_circle(pos,56,g.IVORY)
 		o.draw_arc(pos,48,0,TAU,48,Color("#599ab5"),3)
-		if step==4:
+		if results:
 			g.Kit.icon(o,PLATES[i],Rect2(pos-Vector2(44,44),Vector2(88,88)))
-	if step==4:
+	if results:
 		o.draw_set_transform(Vector2(598,326-18*pan),0,Vector2(4,4))
 		ribbon(o,Vector2.ZERO)
 		o.draw_set_transform(Vector2.ZERO)

@@ -23,6 +23,9 @@ const RED := Color("#ff9972")
 var level := 1
 var stamp := 0
 var stamp_day := -1
+var hamper_year := 0
+const HAMPER := Vector2(-558,279)
+const OPEN_HAMPER := "Open Niall's hamper"
 var design := 1
 var staff := 0
 var day_started := -1
@@ -42,7 +45,7 @@ var history := []
 
 func save() -> Dictionary:
 	return {"level":level,"staff":staff,"day_started":day_started,"quantity":quantity,
-		"stamp":stamp,"stamp_day":stamp_day,
+		"stamp":stamp,"stamp_day":stamp_day,"hamper_year":hamper_year,
 		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
 		"current":current.duplicate(),"history":history.duplicate(true)}
 
@@ -51,6 +54,7 @@ func restore(state: Dictionary) -> void:
 	level = clampi(state.get("level",1),1,5)
 	stamp = clampi(state.get("stamp",0),0,2)
 	stamp_day = state.get("stamp_day",-1)
+	hamper_year = maxi(0,state.get("hamper_year",0))
 	design = 1
 	staff = clampi(state.get("staff",0),0,LIMIT[level-1])
 	day_started = state.get("day_started",-1)
@@ -84,6 +88,41 @@ func batch_seconds() -> int:
 
 func stamp_bonus(day: int) -> int:
 	return 2 if stamp and stamp_day!=day else 0
+
+
+func hamper(g) -> bool:
+	return stamp>0 and stamp_day>=0 and g._season()==0 and floori(g._day()/112.0)>hamper_year
+
+
+func unwrap(g) -> void:
+	if not hamper(g) or not g._space(2):
+		return
+	hamper_year=floori(g._day()/112.0)
+	g.flour_bags+=1
+	g.yeast+=1
+	g.sound.play("bell",0.5)
+	var note := "Your grandad used to leave a loaf on my step every spring. Here's the makings of one for you. One flour, one yeast."
+	if g._day()%112<=8:
+		note+=" Bring a loaf, jam and berries to the Spring Tasting on day 9."
+	g._talk("NIALL  /  A NOTE IN THE BASKET",note)
+
+
+func draw_hamper(g) -> void:
+	if not hamper(g):
+		return
+	var at := HAMPER-Vector2(0,6)
+	g.draw_arc(at,9,PI,TAU,12,Color("#563130"),3)
+	g.draw_arc(at,9,PI,TAU,12,Color("#ffca76"),1)
+	g.Family.bag(g,g,at-Vector2(1,4),0.5,stamp)
+	g.draw_rect(Rect2(at+Vector2(-10,0),Vector2(20,9)),Color("#4c2a32"))
+	for row in 3:
+		for col in 6:
+			g.draw_rect(Rect2(at+Vector2(-9+col*3+row%2,1+row*2),Vector2(3,2)),Color("#df9541") if (col+row)%2 else Color("#a55932"))
+	g.draw_rect(Rect2(at+Vector2(-11,-1),Vector2(22,2)),Color("#ffc86b"))
+	g.draw_rect(Rect2(at+Vector2(-1,-1),Vector2(3,9)),Color("#c43845"))
+	var star := at+Vector2(7,-16+roundi(sin(g.time*4)))
+	g.draw_rect(Rect2(star-Vector2(3,0),Vector2(7,1)),g.GOLD)
+	g.draw_rect(Rect2(star-Vector2(0,3),Vector2(1,7)),g.IVORY)
 
 
 func drivers() -> int:

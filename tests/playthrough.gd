@@ -1396,8 +1396,33 @@ func spring_fair() -> void:
 	finish_scene("tasting_end")
 	verify(g.coins==before+30 and f.keepsakes==4 and f.step==5)
 	verify(f.choir_entry(g) not in g.book.quests(g) and f.prompt(g)=="")
+	verify("eleven" in f.chat(g,"Niall"))
+	g._rest_until(10*1440+600)
+	reload_game()
+	for pupil in 6:
+		g.Bell.interview(g,pupil)
+		verify(g.conversation==f.SCHOOL_REVIEWS[pupil])
+		g._interact()
+	g._rest_until(16*1440+600)
+	verify(f.school_review(g,5)=="")
+	g.bakery.stamp=1
+	g.bakery.stamp_day=g._day()
+	verify(not g.bakery.hamper(g))
 	g._rest_until(120*1440+600)
 	verify(f.today(g)==f.SPRING and f.step==0 and f.keepsakes==4)
+	verify(g.bakery.hamper(g) and "gate" in f.entry(g)[3])
+	g.player=g.bakery.HAMPER
+	g.wood=g.Kit.CAPACITY-1
+	g._interact()
+	verify(g.bakery.hamper(g) and g.flour_bags==0 and g.yeast==0)
+	g.wood-=1
+	g._interact()
+	verify(g.flour_bags==1 and g.yeast==1)
+	g._interact()
+	reload_game()
+	verify(not g.bakery.hamper(g) and g._chapter_action()!=g.bakery.OPEN_HAMPER)
+	g._rest_until(224*1440+600)
+	verify(g.bakery.hamper(g))
 	print("PASS annual spring tasting, three judges, ribbon and missing ingredients")
 
 
