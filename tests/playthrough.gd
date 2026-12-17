@@ -489,6 +489,18 @@ func hugh_timber() -> void:
 	verify(g.works.logs(g,2)==0 and not g.works.book(g,2))
 	g.bakery.level=5
 	verify(g.works.logs(g,3)==0)
+	g.coins=24
+	g.cupboard.stock["wood"]=3
+	verify(g.works.needed(g,1)=="1 coin" and not g.works.book(g,1))
+	verify(g.cupboard.stock.wood==3)
+	g.coins=25
+	verify(g.works.book(g,1) and g.cupboard.stock.wood==2 and g.coins==0)
+	g.works.morning(g)
+	g.wood=1
+	g.coins=70
+	verify(g.works.book(g,1) and g.cupboard.stock.wood==0 and g.wood==0)
+	reload_game()
+	verify(g.works.pending==1 and g.works.timber(g)==0 and not g.works.book(g,1))
 	print("PASS Hugh's salvaged timber, exact payment and completed jobs")
 
 

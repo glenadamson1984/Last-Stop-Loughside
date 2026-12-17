@@ -315,7 +315,10 @@ func draw(g) -> void:
 	var info := blocked(g) if message=="" else message
 	if row==0 and info=="":
 		info="Kelly's crew will finish the work when you sleep."
-	g._label(Vector2(40,483),"Confirm purchase?    E / A   Yes     •     Esc / B   Cancel" if confirm else info,17,g.GOLD if confirm else MINT)
+	var question := "Confirm purchase?"
+	if row==0 and g.works.logs(g,3)>g.wood:
+		question="Use %d wood from the cupboard and pay?"%(g.works.logs(g,3)-g.wood)
+	g.PauseBoard.fit(g,Vector2(40,483),question+"    E / A   Yes     •     Esc / B   Cancel" if confirm else info,874,17,g.GOLD if confirm else MINT)
 	g._label(Vector2(40,518),"Up / Down   Choose     •     Left / Right   Accounts     •     E / A   Select     •     Esc / B   Back",16,g.IVORY)
 
 

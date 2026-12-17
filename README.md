@@ -85,7 +85,9 @@ After the cottage letter, look for Etta's tent on the ridge north of Eastshore M
 
 Visit **Kelly's builders' merchants** west of Eastshore Motors to order a job. The first roof repair costs 18 coins and two logs. Three cottage jobs each add 30 seconds per log. Two ferry jobs improve braking and then speed. After the hull repair, track **The Fog Line** in Quests. Brake by three buoys and press E or A to light each lamp. The chart shows the route while tracked. The last lamp opens a sunset scene, the harbour fund pays 15 coins and Granny's pennant stays on your ferry. The broken Mill Burn bridge is on the southern woodland loop. Repair it for 45 coins and five logs to reach Grandad's toolbox. Pay for one job at a time and sleep at home to finish it.
 
-Choose **Bakery** on the pause menu or place your construction order at Kelly's. Review each cost and confirm a second time to buy. The cottage oven uses one flour and one yeast per loaf, up to your current batch size. A batch takes 12 seconds of active play at level one and four at level five. Go about your day, then collect the loaves when the bell rings. Finished goods wait for space in your bag.
+Choose **Bakery** on the pause menu or place your construction order at Kelly's. Review each cost and confirm a second time to buy. For all repairs and upgrades, Kelly uses wood from your backpack first. The confirmation shows how much more the crew will collect from your cupboard.
+
+The cottage oven uses one flour and one yeast per loaf, up to your current batch size. A batch takes 12 seconds of active play at level one and four at level five. Go about your day, then collect the loaves when the bell rings. Finished goods wait for space in your bag.
 
 The cupboard above the rug and the chest left of the burner share 20 spaces, plus 20 per cottage repair. Select an item and press Right to store or Left to take, then E / A for one or J / X for a stack. Berries transfer directly between storage and your wheelbarrow.
 

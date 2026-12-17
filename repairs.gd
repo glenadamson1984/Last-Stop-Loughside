@@ -61,6 +61,21 @@ func logs(g, i: int) -> int:
 	return maxi(0,LOGS[i][n]-int(g.book.close_to("Hugh")))
 
 
+func timber(g) -> int:
+	return g.wood+g.cupboard.stock.get("wood",0)
+
+
+func needed(g, i: int) -> String:
+	var missing := PackedStringArray()
+	var coins := maxi(0,cost(g,i)-g.coins)
+	var wood := maxi(0,logs(g,i)-timber(g))
+	if coins>0:
+		missing.append("%d coin%s"%[coins,"" if coins==1 else "s"])
+	if wood>0:
+		missing.append("%d wood"%wood)
+	return " and ".join(missing)
+
+
 func complete() -> bool:
 	return house==3 and ferry==2 and bridge==1 and collected
 
@@ -102,7 +117,7 @@ func quest(g) -> Array:
 		hint+="Cross the bridge west of the cottage. Leave room in your bag for four logs."
 	else:
 		var job := next_job(g)
-		hint+="Next suggestion costs %d coins and %d wood. You have %d coins and %d wood. Tackle the repairs in any order." % [cost(g,job),logs(g,job),g.coins,g.wood]
+		hint+="Next suggestion costs %d coins and %d wood. You have %d coins and %d wood including the cupboard." % [cost(g,job),logs(g,job),g.coins,timber(g)]
 	return [TITLE,objective(g),complete(),hint]
 
 
@@ -118,8 +133,9 @@ func blocked(g, i: int) -> String:
 			return "Finish the wholesale shift first."
 		if g.bakery.level==2 and (g.bakery.WALL.grow(6).has_point(g.player) or (g.van_owned and g.bakery.WALL.grow(6).has_point(g.van))):
 			return "Clear the new site beside the west road."
-	if g.coins<cost(g,i) or g.wood<logs(g,i):
-		return "Still needed    •    %d coins    •    %d wood" % [maxi(0,cost(g,i)-g.coins),maxi(0,logs(g,i)-g.wood)]
+	var shortfall := needed(g,i)
+	if shortfall!="":
+		return "Still needed    •    "+shortfall
 	return ""
 
 
@@ -127,7 +143,11 @@ func book(g, i: int) -> bool:
 	if blocked(g,i)!="":
 		return false
 	g.coins-=cost(g,i)
-	g.wood-=logs(g,i)
+	var amount := logs(g,i)
+	var carried := mini(g.wood,amount)
+	g.wood-=carried
+	if carried<amount:
+		g.cupboard.stock["wood"]-=amount-carried
 	pending=i
 	g.sound.play("till",0.6)
 	return true
@@ -176,12 +196,17 @@ func board(g) -> void:
 	o.draw_rect(Rect2(54,48,852,444),g.INK)
 	o.draw_rect(Rect2(54,48,852,444),g.GOLD,false,2)
 	g._label(Vector2(88,98),"KELLY'S BUILDERS' MERCHANTS",23,g.GOLD)
-	g._label(Vector2(645,98),"%d coins   •   %d wood" % [g.coins,g.wood],17)
+	g.PauseBoard.fit(g,Vector2(478,98),"%d coins   •   Wood   %d carried + %d stored" % [g.coins,g.wood,g.cupboard.stock.get("wood",0)],394,17,g.IVORY)
+	o.draw_line(Vector2(87,111),Vector2(872,111),Color("#506464"))
 	for i in 4:
 		var y:=142+i*54
 		o.draw_rect(Rect2(86,y-24,326,45),g.PauseBoard.SELECTED if i==row else g.PauseBoard.PANEL)
 		g._label(Vector2(101,y+5),PROJECTS[i],18,g.GOLD if i==row else g.IVORY)
 		g._label(Vector2(346,y+5),"%d / %d" % [tier(g,i),LIMITS[i]],16)
+		for j in LIMITS[i]:
+			var width := floori(302.0/LIMITS[i])
+			var colour: Color = g.GOLD if j<tier(g,i) else g.PauseBoard.MINT if pending==i and j==tier(g,i) else Color("#547079")
+			o.draw_rect(Rect2(99+j*width,y+13,width-4,3),colour)
 	var n:=tier(g,row)
 	if n<LIMITS[row]:
 		g._label(Vector2(443,151),STAGES[row][n],21,g.GOLD)
@@ -193,9 +218,20 @@ func board(g) -> void:
 		g._label(Vector2(443,151),"Fully restored",21,g.GOLD)
 	var tip := message if message!="" else blocked(g,row)
 	if tip=="":
-		tip="The crew finishes one job while you sleep."
-	g._label(Vector2(90,393),"Confirm this order?" if confirm else tip,18,g.GOLD)
-	g._label(Vector2(90,452),"E / A   Pay now       Esc / B   Cancel" if confirm else "Up / Down   Select       E / A   Review       Esc / B   Leave",17,g.PauseBoard.MINT)
+		tip="Confirm this order?" if confirm else "The crew finishes one job while you sleep."
+		if logs(g,row)>g.wood:
+			tip="Kelly will collect %d wood from your cupboard."%(logs(g,row)-g.wood)
+			if confirm:
+				tip="Confirm order?   "+tip
+	g.PauseBoard.fit(g,Vector2(90,393),tip,772,18,g.GOLD)
+	var pad: bool=g.input_hint.begins_with("Stick")
+	var action := "A" if pad else "E"
+	var back := "B" if pad else "Esc / B"
+	var controls := ("D-pad" if pad else "Up / Down")+"   Select       "+action+"   Review       "+back+"   Leave"
+	if confirm:
+		controls=action+"   Pay now       "+back+"   Cancel"
+	o.draw_line(Vector2(87,420),Vector2(872,420),Color("#506464"))
+	g._label(Vector2(90,452),controls,17,g.PauseBoard.MINT)
 
 
 const CACHE := Vector2(-628,649)
@@ -219,6 +255,8 @@ func use(g, action: String) -> void:
 	match action:
 		"Visit Kelly's builders' yard":
 			row=maxi(0,next_job(g)) if g.tracked==TITLE else 0
+			if g.book.current(g)==g.petition.TITLE and g.petition.names==g.petition.ALL and ferry<2:
+				row=1
 			confirm=false
 			message=""
 			opened=true

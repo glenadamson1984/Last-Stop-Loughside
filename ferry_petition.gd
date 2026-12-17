@@ -140,7 +140,10 @@ func objective(g) -> String:
 			return "Eastshore Primary   •   "+g.Civic.next_class(g)
 		return "Eastshore Primary   •   %d / 6 signatures"%signed_count()
 	if g.works.ferry<2:
-		return "Sleep at home for the crew." if g.works.pending>=0 else "Refit the ferry at Kelly's yard."
+		if g.works.pending>=0:
+			return "Sleep at home for the crew."
+		var supply: String=g.works.needed(g,1)
+		return "Ferry refit   •   Gather "+supply if supply!="" else "Refit the ferry at Kelly's yard."
 	if breakfasts<3:
 		if not g.orders.due(4,g._day()):
 			return "Return tomorrow for breakfast."
@@ -159,7 +162,7 @@ func entry(g) -> Array:
 		if names!=ALL:
 			note+="Ask each pupil in class on weekdays from 09:00 to 15:00. Look for the gold marks."
 		elif g.works.ferry<2:
-			note+="Book both stages at the builders’ merchants on Eastshore. Earlier repairs count."
+			note+="Kelly's yard needs %d coins and %d wood for the next ferry repair. Stored wood counts."%[g.works.cost(g,1),g.works.logs(g,1)] if g.works.pending<0 else "The crew is booked. Rest at home."
 		elif breakfasts<3:
 			note+="Sell a loaf to Rowan Bank school on three different days. They needn't be consecutive."
 		else:
