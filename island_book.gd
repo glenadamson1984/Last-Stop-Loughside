@@ -29,6 +29,7 @@ const PAPER := Color("#203d45")
 var hearts := {}
 var last := {}
 var wishes := {}
+var party := preload("res://birthday_cards.gd").new()
 var page := ""
 var row := 0
 var prior := []
@@ -101,7 +102,7 @@ func give(g) -> void:
 
 
 func save() -> Dictionary:
-	return {"gifts":gifts.duplicate(),"hearts":hearts.duplicate(),"last":last.duplicate(),"wishes":wishes.duplicate()}
+	return {"gifts":gifts.duplicate(),"hearts":hearts.duplicate(),"last":last.duplicate(),"wishes":wishes.duplicate(),"cards":party.cards.duplicate(),"guest":party.person,"picture":party.choice}
 
 
 func restore(state: Dictionary) -> void:
@@ -110,6 +111,10 @@ func restore(state: Dictionary) -> void:
 	hearts = state.get("hearts",{}).duplicate()
 	last = state.get("last",{}).duplicate()
 	wishes = state.get("wishes",{}).duplicate()
+	party.cards=state.get("cards",{}).duplicate()
+	party.replay=false
+	party.person=clampi(state.get("guest",0),0,3)
+	party.choice=clampi(state.get("picture",0),0,1)
 	page = ""
 	prior.clear()
 	row = 0

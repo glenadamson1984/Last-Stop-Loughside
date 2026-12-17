@@ -416,7 +416,7 @@ func _input(event: InputEvent) -> void:
 		deletion.click(self,event.position)
 		_redraw()
 		return
-	if festival.replay>=0 or petition.replay:
+	if festival.replay>=0 or petition.replay or book.party.replay:
 		return
 	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in PauseBoard.TABS.size():
@@ -476,7 +476,7 @@ func _physics_process(delta: float) -> void:
 			_redraw()
 		return
 	if screen == Screen.PAUSE:
-		if festival.replay>=0 or petition.replay:
+		if festival.replay>=0 or petition.replay or book.party.replay:
 			_play_memory(delta)
 			return
 		if book.page=="Controls":
@@ -614,6 +614,9 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			festival.backwards=not festival.backwards
 			sound.play("till",0.4)
+		elif chapter.scene=="birthday_card" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			book.party.choice=1-book.party.choice
+			sound.play("bell",0.25,1.35)
 		elif chapter.scene=="wind_globe" and chapter.beat<2:
 			festival.steer_globe(self,delta)
 		elif chapter.scene=="farls" and chapter.beat==1:
@@ -1451,6 +1454,7 @@ func _play_memory(delta: float) -> void:
 	if not chapter.playing():
 		festival.replay=-1
 		petition.replay=false
+		book.party.replay=false
 	_redraw()
 
 
@@ -1464,7 +1468,7 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.elapsed=0.0
 		return
 	# Skipping dialogue still leaves the design choice to the player.
-	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights","two_rings","stowaway"] and chapter.beat<2:
+	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights","two_rings","stowaway","birthday_card"] and chapter.beat<2:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
@@ -1503,6 +1507,9 @@ func _advance_scene(skip: bool = false) -> void:
 		return
 	if completed=="garden_film":
 		festival.finish_film(self,watched)
+		return
+	if completed=="birthday_card":
+		book.party.finish(self)
 		return
 	if completed=="farls":
 		bakery.griddle.pack_lunch(self)
@@ -2553,7 +2560,7 @@ func _draw() -> void:
 
 func _draw_overlay() -> void:
 	_draw_contents()
-	if festival.replay>=0 or petition.replay:
+	if festival.replay>=0 or petition.replay or book.party.replay:
 		_draw_cutscene()
 		return
 	if screen==Screen.PAUSE and book.page!="Controls":
@@ -3828,6 +3835,8 @@ func _draw_hud() -> void:
 			greeting="Pet Cookie" if neighbour==34 else "Talk to "+_resident_name(neighbour)
 			if neighbour<34 and bakery.griddle.parcel:
 				greeting="Share farls with "+_resident_name(neighbour)
+			if Calendar.due(self,_resident_name(neighbour)):
+				greeting="Birthday card for "+_resident_name(neighbour)
 		detail += ("    Y  " if controller else "    C  ")+greeting
 	Hud.draw(self,objective,detail,clock,day,controller)
 
@@ -4022,6 +4031,9 @@ func _draw_cutscene() -> void:
 	if cue=="seed_book":
 		fields.film(self,beat,progress)
 		return
+	if cue=="cards":
+		book.party.film(self)
+		return
 	if cue=="snowglass":
 		festival.Winter.film(self,festival.globe)
 		return
@@ -4108,7 +4120,7 @@ func _draw_story(title: String, line: String) -> void:
 	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
 	var left := 48
 	var relative := Family.NAMES.find(title.get_slice("  /",0).capitalize())
-	if relative>=0:
+	if relative>=0 and chapter.scene!="birthday_card":
 		Family.portrait(self,relative)
 		overlay.draw_set_transform(Vector2(0,top))
 		left=185
@@ -4119,7 +4131,7 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left,18 if relative>=0 and line.length()>177 else 20)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
-	if chapter.scene in ["two_rings","two_lights","stowaway"] and chapter.beat==1:
+	if chapter.scene in ["two_rings","two_lights","stowaway","birthday_card"] and chapter.beat==1:
 		hint="Left / Right   Choose       "+("A" if controller else "E")+"   Confirm"
 	if chapter.scene=="seed_club" and chapter.beat==1:
 		hint="Left / Right   Choose a shoot       "+("A" if controller else "E")+"   Pick"
@@ -4416,6 +4428,9 @@ func _resident_name(person: int) -> String:
 
 func _chat(person: int) -> void:
 	if person>=31:
+		if legacy.step==legacy.Step.HOME and Calendar.due(self,_resident_name(person)):
+			Calendar.wish(self,_resident_name(person))
+			return
 		if person<34 and bakery.griddle.parcel:
 			bakery.griddle.share(self,person-31)
 			return
@@ -5064,6 +5079,8 @@ func _sleep_note(day: int) -> String:
 			return "Spring Tasting   •   Bring one loaf, jam and berries"
 		return festival.TITLES[next_event]+"   •   Eastshore Market Square"
 	var friend := Calendar.birthday(day)
+	if friend in Family.NAMES:
+		return friend+"'s birthday   •   Make a birthday card at home"
 	if friend!="":
 		return friend+"'s birthday   •   Say hello for an extra heart"
 	if works.pending>=0:

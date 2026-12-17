@@ -77,6 +77,8 @@ Select a festival date in the pause calendar and press J / X to replay its final
 
 The Friends tab has 25 neighbours. Use Up and Down to scroll the list. The fifteen new residents each give five coins towards the ferry when you reach five hearts. At five hearts with Owen, use the watering can on a stump within two days of felling a tree. It sprouts immediately and matures after 21 days instead of 28. Hugh also salvages the old pub benches for Kelly's yard. Each repair or bakery upgrade requiring timber now costs one less log.
 
+Family birthdays appear as wrapped presents on the calendar. Visit Sophie on day 18, Cookie on day 51, Laura on day 65 and Joshua on day 110. Use **C / Y** at the cottage or in the garden, choose a card with Left or Right, then confirm with **E / A**. Your most recent card for each of them stays on the calendar. Highlight their birthday and press **J / X** to read the card again.
+
 The **Calendar** shows all 112 days, birthdays, wet mornings and festivals. Use the arrow keys or D-pad to move a day sideways or a week vertically, **E / A** to jump to today, or click the arrows beside the season. **M / View** previews the selected birthday or festival on the map once Grandad's note is read. Visit a neighbour on their birthday and press **C / Y** to give birthday wishes for an extra heart once a year. Finn McCool keeps his birthday a secret.
 
 Follow the road west from Niall's shop to your cottage. The northern trail leads into Hazel Wood and the western loop passes more berry bushes. In Eastshore, turn south at the main crossroads to reach Market Square. Visit The Copper Hare, Eastshore Vets and Harbour Surgery. Approach the counter or visitors and press **E / A**. Dr Dev can restore your health.

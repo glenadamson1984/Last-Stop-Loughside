@@ -224,6 +224,11 @@ const SCENES := {
 		["LAURA","One more on Joshua's and we're home.","mugs"],
 		["LAURA","There. All of us round the table, and the roasties are still hot. Same time next year, love?","mugs"]
 	],
+	"birthday_card":[
+		["FAMILY","A birthday at home.","cards"],
+		["BIRTHDAY CARD","Pick a picture.","cards"],
+		["FAMILY","A card to keep.","cards"]
+	],
 	"wind_globe":[
 		["JOSHUA","Let me have a go after you. Tilt it to the right till she gets to Eastshore. Mind the houses!","snowglass"],
 		["SOPHIE","It's snowing inside! Come back to the left. I'll leave the light on so you know which house is ours.","snowglass"],

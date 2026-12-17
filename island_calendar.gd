@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Party := preload("res://birthday_cards.gd")
+
 # Day zero is the first Friday of spring. Keep holidays and birthdays separate.
 const DAYS := {
 	2:["Bert","I told them no fuss. They're out there spelling my name in bunting. Thank goodness I wasn't christened Bartholomew."],
@@ -30,6 +32,9 @@ const DAYS := {
 
 
 static func birthday(day: int) -> String:
+	var relative := Party.DATES.find(day%112)
+	if relative>=0:
+		return Party.NAMES[relative]
 	return DAYS[day%112][0] if DAYS.has(day%112) else ""
 
 
@@ -45,6 +50,10 @@ static func due(g, person: String) -> bool:
 
 
 static func wish(g, person: String) -> void:
+	if person in Party.NAMES:
+		if due(g,person):
+			g.book.party.start(g,Party.NAMES.find(person))
+		return
 	var day: int = g._day()
 	var before: int = g.book.hearts.get(person,0)
 	g.book.wishes[person]=day
@@ -80,6 +89,10 @@ static func click(g, point: Vector2) -> void:
 static func handle(g) -> void:
 	var book=g.book
 	var choir := Input.is_action_just_pressed("chat")
+	if Input.is_action_just_pressed("journal") and book.row in Party.DATES:
+		book.party.read(g,Party.DATES.find(book.row))
+		g._redraw()
+		return
 	if Input.is_action_just_pressed("journal") or choir:
 		g.festival.watch(g,g.festival.DATES.find(book.row),choir)
 		g._redraw()
@@ -102,7 +115,9 @@ static func visit(g) -> int:
 	var day: int = g.book.row
 	var person: int = g.book.PEOPLE.find(birthday(day))
 	var site: String = g.book.VISITS[person] if person>=0 else "Market Square"
-	if person<0 and day not in g.festival.DATES:
+	if day in Party.DATES:
+		site="Cottage"
+	elif person<0 and day not in g.festival.DATES:
 		if day%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
 			site="Maeve's café"
 		elif mail(g,day)=="Mailbag aboard":
@@ -148,6 +163,8 @@ static func draw(g) -> void:
 		var person: int = b.PEOPLE.find(birthday(day))
 		if person>=0:
 			b.portrait(g,person,Rect2(p+Vector2(22,28),Vector2(36,36)))
+		elif day in Party.DATES:
+			b.party.draw_date(g,p,Party.DATES.find(day))
 		elif day in g.festival.DATES:
 			o.draw_set_transform(p+Vector2(38,63),0,Vector2(2,2))
 			if season==1:
@@ -187,6 +204,11 @@ static func draw(g) -> void:
 				detail+=" Best time %.1f s."%g.festival.best
 		elif festival==g.festival.SPRING:
 			detail="Take a loaf, jam and berries to Erin and the judges in Market Square. Finish before midnight."
+	elif focus in Party.DATES:
+		heading=name+"'s birthday"
+		detail="Press "+("Y" if g.input_hint.begins_with("Stick") else "C")+" by "+name+" at home or in the garden to make a card."
+		if b.wishes.get(name,-1)==g._day()-today+focus:
+			detail="Birthday celebrated! The card is here to keep."
 	elif name!="":
 		heading=name+"'s birthday"
 		detail="Birthday wishes given!" if b.wishes.get(name,-1)==g._day()-today+focus else "Press "+("Y" if g.input_hint.begins_with("Stick") else "C")+" near "+name+" on the day for an extra heart."
@@ -208,14 +230,19 @@ static func draw(g) -> void:
 		g._label(Vector2(641,402),postage,15,g.GOLD)
 	g.PauseBoard.fit(g,Vector2(641,174),heading,260,20,accent)
 	g._paragraph(Vector2(641,208),detail,254,17)
-	if name!="":
+	if focus in Party.DATES:
+		var caption: String=Party.TITLES[b.party.cards[name]] if b.party.cards.has(name) else "Family birthday"
+		g._label(Vector2(641,298),"Cottage   •   "+caption,16,b.MINT)
+	elif name!="":
 		var person: int = b.PEOPLE.find(name)
 		g._label(Vector2(641,298),b.PLACES[person]+"    •    %d / 10" % b.hearts.get(name,0),16,b.MINT)
 	if name!="" and focus%7==g.sunday.SUNDAY and g.sunday.deliveries>0:
 		g._label(Vector2(641,320),"Café order   •   Bread and jam",15,g.GOLD)
 	g._label(Vector2(641,344),"OUTLOOK",15,g.GOLD)
 	g._label(Vector2(641,374),"Showers 09:00–15:00" if g.VillageLife.wet_day(focus) else ("Cold all day" if season==3 else "Dry"),17,b.MINT)
-	if g.festival.can_replay(g,festival):
+	if focus in Party.DATES and b.party.cards.has(name) and not g.chapter.playing():
+		g._label(Vector2(641,402),"J / X    Read birthday card",16,accent)
+	elif g.festival.can_replay(g,festival):
 		g._label(Vector2(641,402),"J / X    Replay the finale",16,accent)
 		if g.festival.has_song(festival):
 			g._label(Vector2(641,309),"C / Y    Play Five Little Bells",16,g.GOLD)

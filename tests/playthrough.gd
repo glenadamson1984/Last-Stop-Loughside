@@ -578,6 +578,31 @@ func birthdays() -> void:
 	verify(g.book.hearts["Bert"]==5 and g.coins==balance+5)
 	g._interact()
 	print("PASS birthday dialogue, annual rollover and five-heart bonus")
+	for i in 4:
+		var date: int=g.book.party.DATES[i]
+		var relative: String=g.Family.NAMES[i]
+		verify(not date in g.Calendar.DAYS and not date in g.festival.DATES)
+		g.minutes=date*1440+510
+		g.book.row=date
+		verify(g.Calendar.due(g,relative) and g.Calendar.visit(g)>=0)
+		g._enter(g.Room.HOME)
+		g._chat(31+i)
+		verify(g.chapter.scene=="birthday_card")
+		g._advance_scene(true)
+		g._advance_scene(true)
+		verify(g.chapter.beat==1 and not g.book.party.cards.has(relative))
+		g.book.party.choice=1
+		reload_game()
+		finish_scene("birthday_card")
+		verify(not g.Calendar.due(g,relative) and g.book.party.cards[relative]==2*i+1)
+		g.minutes+=112*1440
+		g._chat(31+i)
+		verify(g.book.party.choice==0)
+		finish_scene("birthday_card")
+		verify(g.book.party.cards[relative]==2*i and not g.book.hearts.has(relative))
+	g._apply_game_state(g.new_game_state)
+	verify(g.book.party.cards.is_empty())
+	print("PASS family cards, cottage marker, saved choice and next birthday")
 
 
 func fog_line() -> void:

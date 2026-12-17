@@ -485,9 +485,9 @@ static func measure(g,beat: Array) -> void:
 	g._draw_story(beat[0],line)
 
 
-static func portrait(g,i: int) -> void:
+static func portrait(g,i: int,at := Vector2(30,374),size := 4.0) -> void:
 	var o=g.overlay
-	o.draw_set_transform(Vector2(30,374),0,Vector2.ONE*4)
+	o.draw_set_transform(at,0,Vector2.ONE*size)
 	var backdrop := Color(["73384d","185473","754163","20565c"][i])
 	for y in 36:
 		o.draw_rect(Rect2(0,y,36,1),backdrop.lightened(y*0.008))
@@ -762,7 +762,7 @@ static func chat(g,i: int) -> void:
 			"Joshua put me in charge of the waves. It's a bumpy crossing today!" if g.bakery.stamp==1 else "Cookie's famous now. I tried telling him. He brought me his lead.",
 			"Cookie presents a clean paw, then the other one. The ink has finally come off."][i]
 	elif g.bakery.stamp and i==1 and g.room==g.Room.HOME and g.loaves:
-		line="Have you a loaf for Niall's window? He'll pay two extra coins for the first one each day."
+		line="Have you a loaf for Niall's window? He'll pay %s extra coins for the first one each day."%("three" if g.bakery.griddle.family==7 else "two")
 	elif g.orders.invitation and not g.orders.picnic:
 		line=TEA[i]
 	elif g.fog.available(g) and g.fog.lit<3:
@@ -778,6 +778,8 @@ static func chat(g,i: int) -> void:
 			"Did you see the wee door I drew on the back of the picture? He can come in if it's raining. He'll have to turn sideways.",
 			"Cookie sniffs the photograph. His nose stops at the tent. Perhaps Etta really did leave him a biscuit."
 		][i]
+	if g.book.wishes.get(NAMES[i],-1)==g._day():
+		line=g.book.party.THANKS[g.book.party.cards[NAMES[i]]]
 	g._talk(NAMES[i].to_upper(),line)
 
 
@@ -829,7 +831,9 @@ static func draw(g) -> void:
 	var at: Vector2=g.player if g.room==g.Room.OUTSIDE else g.inside
 	for i in 4:
 		var p := position(g,i)
-		if (i==0 and measure_ready(g)) or (i==2 and paper_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
+		if g.legacy.step==g.legacy.Step.HOME and g.Calendar.due(g,NAMES[i]):
+			g.book.party.gift(g,p-Vector2(0,39+roundi(sin(g.time*4))),1)
+		elif (i==0 and measure_ready(g)) or (i==2 and paper_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
 			var hint := p-Vector2(5,44+roundi(sin(g.time*3)))
 			g.draw_rect(Rect2(hint,Vector2(10,12)),g.INK)
 			g.draw_rect(Rect2(hint+Vector2(4,2),Vector2(2,5)),g.GOLD)
