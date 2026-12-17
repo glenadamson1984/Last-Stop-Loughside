@@ -762,6 +762,38 @@ func run() -> void:
 	await tap()
 	await follow_scene("council_notice")
 	check(g.petition.started and g.petition.breakfasts==1,"Begin the petition with the first breakfast recorded")
+	await travel(Vector2(190,352))
+	await travel(Vector2(190,284))
+	await sail_to(g.EAST_BERTH)
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(2640,275))
+	await travel(g.Civic.SCHOOL)
+	await tap()
+	check(g.room==g.Room.SCHOOL,"Enter Eastshore Primary with the petition")
+	for tick in 4000:
+		if g.Civic.in_class(g.minutes):
+			break
+		await frame()
+	check(g.Civic.in_class(g.minutes),"Find the six pupils in class")
+	await shot("petition")
+	await travel(Vector2(240,102))
+	for pupil in [1,0,2,3,5,4]:
+		if pupil==5:
+			await travel(Vector2(408,102))
+			await travel(Vector2(408,151))
+		await travel(Vector2(g.Civic.DESKS[pupil].x,151 if pupil>=4 else 102))
+		await tap()
+		check(not g.petition.unsigned(pupil) and g.conversation!="","Collect "+g.Civic.NAMES[pupil]+"'s signature")
+		await tap()
+		if pupil==0:
+			await shot("signed")
+	check(g.petition.names==g.petition.ALL and g._chapter_goal(true)==g.Civic.MERCHANT,"Follow the signed petition to the builders")
+	await shot("sixnames")
+	await travel(Vector2(240,151))
+	await travel(g.EXIT)
+	await tap()
+	check(g.room==g.Room.OUTSIDE,"Leave the school with all six accounts")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

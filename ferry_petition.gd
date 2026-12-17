@@ -12,6 +12,14 @@ const ACCOUNTS := [
 	"I saw you bring the bread in the fog. You could smell the boat before you could see it.",
 	"I've drawn a wee picture of the ferry in case they've forgotten what one looks like."
 ]
+const FOLLOW_UP := [
+	"If I play a tune at the meeting, will they listen? Mam says try asking them first.",
+	"Have ye been to Kelly's yard yet? Up the road by the garage and turn left. They can sign off the ferry.",
+	"I wrote mine twice. One for the council and one for Granny's fridge.",
+	"My wee brother wants to sign too. He's done a lovely scribble on the wall at home.",
+	"Keep the wee slips from the breakfast tin. You need three different days. I checked with Miss.",
+	"I drew the ferry going both ways. Just in case they think we all swim back."
+]
 var started := false
 var names := 0
 var breakfasts := 0
@@ -82,6 +90,13 @@ func unsigned(i: int) -> bool:
 	return started and not renewed and not (names & (1<<i))
 
 
+func signed_count() -> int:
+	var count := 0
+	for i in 6:
+		count+=int(bool(names & (1<<i)))
+	return count
+
+
 func sign(g, i: int) -> void:
 	names |= 1<<i
 	var note: String = ACCOUNTS[i]
@@ -122,8 +137,8 @@ func objective(g) -> String:
 		return "Check the timetable at West Pier."
 	if names!=ALL:
 		if not g.Civic.in_class(g.minutes):
-			return "Eastshore Primary    •    Mon–Fri 09:00–15:00"
-		return "Ask the pupils at Eastshore Primary."
+			return "Eastshore Primary   •   "+g.Civic.next_class(g)
+		return "Eastshore Primary   •   %d / 6 signatures"%signed_count()
 	if g.works.ferry<2:
 		return "Sleep at home for the crew." if g.works.pending>=0 else "Refit the ferry at Kelly's yard."
 	if breakfasts<3:
@@ -140,11 +155,7 @@ func entry(g) -> Array:
 	if renewed:
 		note="The main story is complete. Tomorrow the children still need breakfast. Keep baking, exploring and making friends at your own pace."
 	elif started:
-		var count := 0
-		for i in 6:
-			if names & (1<<i):
-				count+=1
-		note="%d/6 names, %d/2 ferry repairs, %d/3 breakfasts. " % [count,g.works.ferry,breakfasts]
+		note="%d/6 names, %d/2 ferry repairs, %d/3 breakfasts. " % [signed_count(),g.works.ferry,breakfasts]
 		if names!=ALL:
 			note+="Ask each pupil in class on weekdays from 09:00 to 15:00. Look for the gold marks."
 		elif g.works.ferry<2:

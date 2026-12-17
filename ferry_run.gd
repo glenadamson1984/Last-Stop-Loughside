@@ -3206,7 +3206,13 @@ func _draw_hud() -> void:
 		detail = "Walk to the red mat to leave"
 		if room==Room.SCHOOL:
 			objective=Civic.TITLES[0]
-			detail="School holiday   •   Exit on red mat" if festival.today(self)>=0 else "Weekdays   09:00 to 15:00   •   Exit on red mat"
+			detail="Class ends at 15:00   •   Exit on red mat"
+			if petition.started and not petition.renewed:
+				objective+="   •   %d / 6 signatures"%petition.signed_count()
+				detail=petition.objective(self) if petition.names==petition.ALL else "Ask the pupils with gold marks before 15:00"
+			if not Civic.in_class(minutes):
+				detail=Civic.next_class(self)
+				objective+="   •   School holiday" if festival.today(self)>=0 else "   •   Closed"
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
@@ -4143,7 +4149,7 @@ func _warmth(delta: float) -> void:
 
 func _atmosphere() -> void:
 	var sunlight := cos((minutes - 780.0) * TAU / 1440.0)
-	var bounds := Rect2(0,90,960,376)
+	var bounds := Rect2(Vector2.ZERO,VIEW_SIZE)
 	var glow := 1.0 - smoothstep(0.0,0.32,absf(sunlight))
 	overlay.draw_rect(bounds,Color(1.0,0.52,0.22,glow * 0.14))
 	var dusk := clampf(0.17 - sunlight * 0.42, 0, 0.55)
@@ -4152,6 +4158,9 @@ func _atmosphere() -> void:
 		var lamps := [Vector2(-496,206),Vector2(195,163),Vector2(1504,222),Vector2(223,197),Vector2(953,994)]
 		if beacon_lit:
 			lamps.append(Vector2(779,-726))
+		if orders.school and petition.breakfasts>=2:
+			for side in [-1,1]:
+				lamps.append(Lost.SCHOOL+Vector2(46*side,-57))
 		for house: Rect2 in VILLAGE_HOUSES:
 			lamps.append(house.get_center())
 		for door in Town.DOORS:
@@ -4165,12 +4174,12 @@ func _atmosphere() -> void:
 		return
 	if _shower():
 		overlay.draw_rect(bounds,Color("#21305433"))
-		for i in 60:
-			var at := Vector2(fposmod(i*173 - time*65,960),90+fposmod(i*47+time*200,366))
+		for i in 86:
+			var at := Vector2(fposmod(i*173-time*65,VIEW_SIZE.x),fposmod(i*47+time*200,VIEW_SIZE.y+10)-10)
 			overlay.draw_line(at,at+Vector2(-3,9),Color("#c1def16b"))
 	elif _season() == 3:
-		for i in 85:
-			var at := Vector2(fposmod(i*173 + 10*sin(i + time*0.9) + time*7,960),90+fposmod(i*47+time*(13+i%30),373))
+		for i in 122:
+			var at := Vector2(fposmod(i*173 + 10*sin(i + time*0.9) + time*7,VIEW_SIZE.x),fposmod(i*47+time*(13+i%30),VIEW_SIZE.y+3)-3)
 			overlay.draw_rect(Rect2(at.round(), Vector2.ONE*(2+i%2)),Color("#f8fcffbb"))
 
 

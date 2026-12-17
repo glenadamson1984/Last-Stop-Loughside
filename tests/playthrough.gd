@@ -1510,6 +1510,11 @@ func morning_ferry() -> void:
 	verify(q.started and g._chapter_goal(true)==g.Civic.SCHOOL)
 	g.minutes=1440+600
 	verify(q.objective(g).contains("Mon") and not g.Civic.in_class(g.minutes))
+	verify("Monday, day 4" in g.Civic.next_class(g))
+	g.minutes=82*1440+600
+	verify("Thursday, day 84" in g.Civic.next_class(g))
+	g.minutes=84*1440+510
+	verify("today" in g.Civic.next_class(g))
 	g.minutes=3*1440+600
 	g.player=g.Civic.SCHOOL
 	g._interact()
@@ -1519,6 +1524,10 @@ func morning_ferry() -> void:
 		g._interact()
 		g._interact()
 		verify(not q.unsigned(i))
+		verify(q.signed_count()==i+1)
+		g._interact()
+		verify(g.conversation==q.FOLLOW_UP[i])
+		g._interact()
 		reload_game()
 	g.inside=g.EXIT
 	g._interact()

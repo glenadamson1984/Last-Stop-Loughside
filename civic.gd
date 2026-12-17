@@ -112,6 +112,50 @@ static func draw(g) -> void:
 			child(g,i,pose[0],pose[1],pose[2])
 
 
+static func next_class(g) -> String:
+	var day: int=g._day()
+	if weekday(day) and fposmod(g.minutes,1440)<540:
+		return "Class starts today at 09:00"
+	for offset in range(1,8):
+		if weekday(day+offset):
+			return "Next class   •   %s, day %d at 09:00"%[g.RoundBook.DAYS[(day+offset)%7],(day+offset)%112+1]
+	return "Weekdays   •   09:00 to 15:00"
+
+
+static func desk(g, at: Vector2, i: int) -> void:
+	var edge := Color("#432634")
+	g.draw_rect(Rect2(at+Vector2(-23,7),Vector2(48,6)),Color("#64322768"))
+	for x in [-20,16]:
+		g.draw_rect(Rect2(at+Vector2(x,5),Vector2(5,7)),edge)
+		g.draw_rect(Rect2(at+Vector2(x+1,6),Vector2(2,5)),Color("#9c5231"))
+	g.draw_rect(Rect2(at+Vector2(-22,-6),Vector2(44,15)),edge)
+	g.draw_rect(Rect2(at+Vector2(-21,-5),Vector2(42,13)),Color("#89472f"))
+	g.draw_rect(Rect2(at+Vector2(-20,5),Vector2(40,2)),Color("#ac6034"))
+	for row in 3:
+		var p := at+Vector2(-21,-5+row*3)
+		g.draw_rect(Rect2(p,Vector2(42,3)),Color("#d78b46") if row!=1 else Color("#c87b3f"))
+		g.draw_rect(Rect2(p,Vector2(42,1)),Color("#ffc16c") if row==0 else Color("#eea857"))
+		for n in 3:
+			g.draw_rect(Rect2(p+Vector2((i*9+row*7+n*13)%36,2),Vector2(5,1)),Color("#a85a37"))
+	for x in [-19,17]:
+		g.draw_rect(Rect2(at+Vector2(x,5),Vector2(2,2)),edge)
+		g.draw_rect(Rect2(at+Vector2(x,5),Vector2.ONE),g.GOLD)
+	var page := at+Vector2(-10,-5)
+	g.draw_rect(Rect2(page+Vector2(0,1),Vector2(16,8)),Color("#774132"))
+	g.draw_rect(Rect2(page,Vector2(16,8)),Color("#ffe3a5"))
+	for x in [0,8]:
+		g.draw_rect(Rect2(page+Vector2(x,0),Vector2(7,7)),g.IVORY)
+		for y in [1,3,5]:
+			g.draw_rect(Rect2(page+Vector2(x+1,y),Vector2(4+(y+i)%2,1)),Color("#a5b4b4"))
+	if g.petition.names & (1<<i):
+		g.draw_line(page+Vector2(9,4),page+Vector2(11,6),Color("#126551"),1)
+		g.draw_line(page+Vector2(11,6),page+Vector2(15,1),Color("#126551"),1)
+	var pen := at+Vector2(9,2)
+	g.draw_line(pen,pen+Vector2(7,-5),edge,2)
+	g.draw_line(pen,pen+Vector2(6,-5),g.GOLD,1)
+	g.draw_rect(Rect2(at+Vector2(15,-4),Vector2(2,2)),Color("#c74646"))
+
+
 static func classroom(g) -> void:
 	g.draw_texture_rect(CLASSROOM,Rect2(0,0,480,188),false)
 	for i in 6:
@@ -121,13 +165,7 @@ static func classroom(g) -> void:
 			if g.petition.unsigned(i):
 				g.draw_circle(at-Vector2(0,26),4,g.INK)
 				g.draw_circle(at-Vector2(0,26),3,g.GOLD)
-		g.draw_rect(Rect2(at-Vector2(22,6),Vector2(44,15)),Color("#613e31"))
-		g.draw_rect(Rect2(at-Vector2(21,5),Vector2(42,8)),Color("#cb8952"))
-		g.draw_rect(Rect2(at-Vector2(10,4),Vector2(16,6)),g.IVORY)
-		g.draw_line(at-Vector2(2,4),at+Vector2(-2,1),Color("#c7ac83"))
-		for x in [-20,17]:
-			g.draw_rect(Rect2(at+Vector2(x,8),Vector2(3,4)),Color("#452c25"))
-		g.draw_line(at+Vector2(10,-2),at+Vector2(17,-3),g.GOLD,2)
+		desk(g,at,i)
 	if g.penny.step>=3:
 		g.draw_rect(Rect2(216,68,48,9),Color("#8d5137"))
 		g.draw_rect(Rect2(216,68,48,3),Color("#e6ae6e"))
