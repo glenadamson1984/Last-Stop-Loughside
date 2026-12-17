@@ -848,6 +848,71 @@ func run() -> void:
 	await travel(g.WEST_BERTH,true)
 	await tap()
 	check(g.docked_berth==g.WEST_BERTH and g.stage==g.Stage.EXPLORE,"Return to West Pier with the pennant")
+	await travel(Vector2(190,284))
+	check(g._chapter_goal(true)==g.SHOP_DOOR,"Find breakfast supplies to pay for the engine")
+	await travel(g.SHOP_DOOR)
+	await tap()
+	await tap()
+	await tap()
+	await tap(KEY_DOWN)
+	await tap()
+	await tap()
+	await tap(KEY_B)
+	check(g.flour_bags==2 and g.yeast==2,"Buy the remaining school ingredients")
+	await travel(Vector2(190,284))
+	await travel(Vector2(-510,284))
+	await travel(g.COTTAGE_DOOR)
+	await tap()
+	await travel(Vector2(450,132))
+	for loaf in 2:
+		await tap()
+		for tick in 800:
+			if g.minutes>=g.kitchen.bread_at:
+				break
+			await frame()
+		await tap()
+	check(g.loaves==2,"Bake both school loaves")
+	for receipt in [2,3]:
+		if receipt==3:
+			await travel(Vector2(74,170))
+			await tap()
+			await tap()
+			for tick in 65:
+				await frame()
+		await travel(Vector2(240,174))
+		await tap()
+		await travel(Vector2(-510,284))
+		await travel(Vector2(190,284))
+		check(g._chapter_goal(true)==g.Lost.SCHOOL,"Follow the school order to Rowan Bank")
+		await sail_to(g.Lost.BERTH)
+		await travel(g.Lost.SCHOOL)
+		await tap()
+		check(g.petition.breakfasts==receipt and g.loaves==3-receipt,"Record school receipt "+str(receipt))
+		await shot("breakfast"+str(receipt))
+		await tap()
+		await sail_to(g.WEST_BERTH)
+		await travel(Vector2(190,284))
+		if receipt==2:
+			check(g._chapter_goal(true)==g.COTTAGE_DOOR,"Wait overnight for the third order")
+			await travel(Vector2(-510,284))
+			await travel(g.COTTAGE_DOOR)
+			await tap()
+	check(g.coins>=70 and g._chapter_goal(true)==g.WOODPILE,"Earn enough for the engine and locate timber")
+	await travel(Vector2(190,352))
+	await travel(g.WOODPILE)
+	if g.equipped!=g.Kit.Tool.AXE:
+		await tap(KEY_DOWN)
+	for log_index in 2:
+		await tap()
+	check(g.wood==2 and g.wood_remaining==0,"Use the last two woodlot logs")
+	for tree in [Vector2(206,434),Vector2(44,370)]:
+		check(g._chapter_goal(true)==tree,"Follow the timber hint to a mature tree")
+		await travel(tree+Vector2(0,-18))
+		for swing in 5:
+			await tap()
+			for tick in 16:
+				await frame()
+	check(g.wood==4 and g._chapter_goal(true)==g.Civic.MERCHANT,"Gather all four engine logs")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

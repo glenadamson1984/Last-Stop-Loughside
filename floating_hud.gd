@@ -56,7 +56,7 @@ static func status(g, clock: String, day: int) -> void:
 	if g.tired:
 		alert.append("Tired")
 	if g._losing_heat():
-		alert.append("Cold")
+		alert.append("Scarf on" if g._wearing_scarf() else "Cold")
 	if g.burn_time>0:
 		var seconds := ceili(g.burn_time)
 		alert.append("Warm %02d:%02d"%[floori(seconds/60.0),seconds%60])

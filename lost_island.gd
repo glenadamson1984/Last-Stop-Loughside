@@ -15,7 +15,7 @@ const TURN := Vector2(291,-515)
 const RECEIPTS := [
 	"Rosie slips a receipt into your log. 'The parents brought slates. First breakfast here in years and not a drop of rain in the tea.'",
 	"A second receipt, signed in blue crayon. 'Hugh put the glass in. We drew faces on the windows with our breath.'",
-	"The third receipt has a red thread stitched through it. 'Our old scarf made six wee flags. One for each of us. See them above the door?'"
+	"‘Six flags from our old scarf. See them above the door? We knitted a new one for you.’ The red scarf halves cold damage outdoors."
 ]
 const ART := preload("res://art/rowan.png")
 const PROMISE := preload("res://art/promise.png")

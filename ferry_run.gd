@@ -2758,6 +2758,13 @@ func _draw_avatar(point: Vector2, facing: Vector2, distance: float, target: Node
 		_sprite_pixels(target, anchor + Vector2(1, 9), locks, palette, mirror)
 		if not side:
 			_sprite_pixels(target, anchor + Vector2(9, 9), locks, palette, false)
+	if villager==0 and target==self and _wearing_scarf():
+		var scarf := ["..#RRrrrrrr#..","..#rrrddddr#..","...###rrr##...",".....#rrr#....",".....#yyy#....",".....#rdr#....","......#.#....."]
+		if side:
+			scarf=["..#RRrrrrrr#..",".#rrrddddrr#..",".#rrr######...","#rrr#.........","#yyy#.........","#rdr#.........",".#.#.........."]
+		elif back:
+			scarf.resize(2)
+		_sprite_pixels(target,anchor+Vector2(0,12),scarf,{"#":Color("#492530"),"R":Color("#ff9470"),"r":Color("#d83e39"),"d":Color("#972234"),"y":GOLD},mirror)
 
 
 func _sprite_pixels(target: Node2D, origin: Vector2, rows: Array, palette: Dictionary, mirror: bool) -> void:
@@ -4144,10 +4151,14 @@ func _losing_heat() -> bool:
 	return _cold() and burn_time <= 0.0 and room < Room.CAFE
 
 
+func _wearing_scarf() -> bool:
+	return petition.breakfasts==3 and room==Room.OUTSIDE and _cold()
+
+
 func _warmth(delta: float) -> void:
 	if _losing_heat():
 		var previous := health
-		health = maxf(1,health - delta * 0.28)
+		health = maxf(1,health - delta * (0.14 if _wearing_scarf() else 0.28))
 		if previous == 100 or (previous >= 25 and health < 25):
 			_show_notice("Cold! Feed the cottage burner.")
 	elif room >= Room.CAFE or (room == Room.HOME and burn_time > 0):

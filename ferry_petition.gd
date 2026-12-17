@@ -130,6 +130,22 @@ func complete(g, scene: String) -> void:
 		g._show_notice("Ferry service renewed    •    School runs continue")
 
 
+func breakfast_first(g) -> bool:
+	return breakfasts<3 and (g.works.ferry==2 or (g.works.ferry==1
+		and g.works.pending<0 and g.coins<g.works.cost(g,1)))
+
+
+func timber_source(g) -> Vector2:
+	if g.works.ferry==1 and g.works.timber(g)<g.works.logs(g,1):
+		if g.wood_remaining>0:
+			return g.WOODPILE
+		for index in [4,3,2,1,0]:
+			var tree: Vector2=g.Woodland.HOME[index]
+			if not g.woods.felled.has(tree):
+				return tree
+	return Vector2.INF
+
+
 func objective(g) -> String:
 	if renewed:
 		return "The island service is safe."
@@ -139,15 +155,19 @@ func objective(g) -> String:
 		if not g.Civic.in_class(g.minutes):
 			return "Eastshore Primary   •   "+g.Civic.next_class(g)
 		return "Eastshore Primary   •   %d / 6 signatures"%signed_count()
+	if breakfast_first(g):
+		if not g.orders.due(4,g._day()):
+			return "Sleep for tomorrow's breakfast"
+		return g._loaf_task() if g.loaves==0 else "Rowan breakfast %d/3   •   14 coins"%(breakfasts+1)
 	if g.works.ferry<2:
 		if g.works.pending>=0:
 			return "Sleep at home for the crew."
+		if timber_source(g).is_finite():
+			if g.wood_remaining==0:
+				return "Ferry timber   •   Five axe swings per tree"
+			return "Woodlot   •   Split %d for the ferry"%mini(g.wood_remaining,g.works.logs(g,1)-g.works.timber(g))
 		var supply: String=g.works.needed(g,1)
 		return "Ferry refit   •   Gather "+supply if supply!="" else "Refit the ferry at Kelly's yard."
-	if breakfasts<3:
-		if not g.orders.due(4,g._day()):
-			return "Return tomorrow for breakfast."
-		return "Bake a school loaf." if g.loaves==0 else "Deliver breakfast to Rowan Bank."
 	return "Bring the ferry log to West Pier."
 
 
@@ -161,10 +181,10 @@ func entry(g) -> Array:
 		note="%d/6 names, %d/2 ferry repairs, %d/3 breakfasts. " % [signed_count(),g.works.ferry,breakfasts]
 		if names!=ALL:
 			note+="Ask each pupil in class on weekdays from 09:00 to 15:00. Look for the gold marks."
+		elif breakfast_first(g):
+			note+="Rowan Bank pays 14 coins for a loaf each day. "+("Put that towards the %d-coin engine."%g.works.cost(g,1) if g.works.ferry==1 else "The three days needn't be consecutive.")
 		elif g.works.ferry<2:
 			note+="Kelly's yard needs %d coins and %d wood for the next ferry repair. Stored wood counts."%[g.works.cost(g,1),g.works.logs(g,1)] if g.works.pending<0 else "The crew is booked. Rest at home."
-		elif breakfasts<3:
-			note+="Sell a loaf to Rowan Bank school on three different days. They needn't be consecutive."
 		else:
 			note+="Pin the children's accounts and the school receipts to the timetable board."
 	return [TITLE,objective(g),renewed,note]
@@ -175,9 +195,12 @@ func route(g) -> Array:
 		return [g.WEST_BERTH,g.coast_trip.BOARD]
 	if names!=ALL:
 		return [g.EAST_BERTH,g.Civic.SCHOOL]
-	if g.works.ferry<2:
+	if not breakfast_first(g):
 		if g.works.pending>=0:
 			return [g.WEST_BERTH,g.COTTAGE_DOOR]
+		var source := timber_source(g)
+		if source.is_finite():
+			return [g.WEST_BERTH,source]
 		return [g.EAST_BERTH,g.Civic.MERCHANT]
 	if not g.orders.due(4,g._day()):
 		return [g.WEST_BERTH,g.COTTAGE_DOOR]

@@ -1558,6 +1558,18 @@ func morning_ferry() -> void:
 	g.inside=g.EXIT
 	g._interact()
 	verify(g._chapter_goal(true)==g.Civic.MERCHANT)
+	g.works.ferry=1
+	g.coins=59
+	g.orders.school=true
+	verify(q.breakfast_first(g) and g._chapter_goal(true)==g.SHOP_DOOR)
+	g.loaves=1
+	verify(g._chapter_goal(true)==g.Lost.SCHOOL)
+	g.coins=70
+	verify(not q.breakfast_first(g) and g._chapter_goal(true)==g.WOODPILE)
+	g.wood_remaining=0
+	verify(g._chapter_goal(true)==Vector2(206,434))
+	g.cupboard.stock["wood"]=4
+	verify(g._chapter_goal(true)==g.Civic.MERCHANT)
 	g.works.ferry=2
 	g.loaves=3
 	var balance=g.coins
@@ -1572,6 +1584,22 @@ func morning_ferry() -> void:
 		if day<2:
 			verify(g._chapter_goal(true)==g.COTTAGE_DOOR)
 	verify(q.ready(g) and g._chapter_goal(true)==g.coast_trip.BOARD)
+	var spring=g.minutes
+	verify(not g._wearing_scarf())
+	g.minutes=84*1440+600
+	g.health=100
+	g.burn_time=0
+	reload_game()
+	verify(g._wearing_scarf())
+	g._warmth(10)
+	verify(is_equal_approx(g.health,98.6))
+	g.room=g.Room.HOME
+	verify(not g._wearing_scarf())
+	g._warmth(10)
+	verify(is_equal_approx(g.health,95.8))
+	g.room=g.Room.OUTSIDE
+	g.minutes=spring
+	print("PASS school receipts fund the engine and a knitted scarf slows outdoor cold")
 	g.player=g.coast_trip.BOARD
 	g._interact()
 	g._advance_scene()
