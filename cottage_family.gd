@@ -82,6 +82,98 @@ const AFTER_BELLS := [
 ]
 
 
+const NOTES := [0,1,2,1,0]
+
+
+static func supper_ready(g) -> bool:
+	return g.room==g.Room.HOME and g.festival.today(g)==1 and g.festival.played and not g.festival.supper
+
+
+static func play_mug(g) -> void:
+	for i in 3:
+		if Input.is_action_just_pressed(["move_left","interact","move_right"][i]):
+			g.sound.play("bell",0.6,[1.0,1.2599,1.4983][i])
+			if i==NOTES[g.chapter.beat-1]:
+				g._advance_scene()
+			return
+
+
+static func mugs(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=g.time
+	var paper := Color("#ffefc7")
+	var ink := Color("#392539")
+	var colours := [Color("#4788b7"),Color("#479c7c"),Color("#df6387")]
+	var buttons := ["Left","A","Right"] if g.input_hint.begins_with("Stick") else ["Left","E","Right"]
+	o.draw_texture_rect_region(g.INTERIORS,Rect2(0,0,960,380),Rect2(320,0,716,310))
+	o.draw_rect(Rect2(0,0,960,380),Color("#40152870"))
+	for i in 20:
+		var p := Vector2(17+49*i,21+roundf(11*sin(i*0.55)))
+		o.draw_circle(p,12+2*sin(t+i),Color("#fff19635"))
+		o.draw_circle(p,5,g.GOLD if i%2 else paper)
+	for i in 3:
+		var x := 235+i*245
+		var lift := 0.0
+		if n>=2 and NOTES[n-2]==i:
+			lift=14*sin(PI*minf(1,g.chapter.elapsed*3))
+		actor(g,o,[1,0,2][i],Vector2(x,239-lift),7,Vector2.DOWN)
+	actor(g,o,3,Vector2(880,211+roundf(3*sin(t*2))),4,Vector2.LEFT)
+	o.draw_rect(Rect2(0,198,960,183),Color("#632e31"))
+	for y in range(202,375,35):
+		o.draw_rect(Rect2(0,y,960,32),Color("#985235"))
+	for i in 3:
+		var x := 235+i*245
+		var hot: bool = n>0 and n<=5 and NOTES[n-1]==i
+		var cup: Color=colours[i]
+		if hot:
+			o.draw_circle(Vector2(x,269),58+4*sin(t*5),Color("#ffe28270"))
+			var spoon := Vector2(x+60,221+roundf(7*sin(t*5)))
+			o.draw_line(spoon,spoon+Vector2(39,-42),ink,10)
+			o.draw_line(spoon,spoon+Vector2(39,-42),Color("#d9e1e7"),5)
+			o.draw_circle(spoon,13,ink)
+			o.draw_circle(spoon,10,Color("#acc3cf"))
+			o.draw_circle(spoon+Vector2(3,-3),4,paper)
+		o.draw_rect(Rect2(x-49,288,104,9),Color("#48202a90"))
+		o.draw_circle(Vector2(x+33,258),22,ink)
+		o.draw_circle(Vector2(x+33,258),17,cup)
+		o.draw_circle(Vector2(x+33,258),10,Color("#985235"))
+		o.draw_rect(Rect2(x-36,227,72,66),ink)
+		o.draw_rect(Rect2(x-32,230,64,59),cup)
+		o.draw_rect(Rect2(x-31,230,62,6),paper)
+		o.draw_rect(Rect2(x-27,241,6,41),Color("#ffffff44"))
+		if i==0:
+			o.draw_rect(Rect2(x+15,229,9,7),ink)
+		for j in 5:
+			o.draw_circle(Vector2(x,261)+Vector2.RIGHT.rotated(j*TAU/5)*9,5,paper)
+		o.draw_circle(Vector2(x,261),6,g.GOLD)
+		for j in 3:
+			var age := fposmod(t*0.68+j*0.33,1)
+			o.draw_circle(Vector2(x+10*sin(t*3+j),222-32*age),4+4*age,Color(1,0.94,0.81,0.45*(1-age)))
+		if n in [1,2,3,4,5]:
+			o.draw_rect(Rect2(x-61,312,122,37),g.GOLD if hot else ink)
+			o.draw_string(ThemeDB.fallback_font,Vector2(x-61,338),buttons[i],HORIZONTAL_ALIGNMENT_CENTER,122,20,ink if hot else paper)
+		elif n==6:
+			o.draw_set_transform(Vector2(x,333),0,Vector2(1,0.42))
+			o.draw_circle(Vector2.ZERO,74,ink)
+			o.draw_circle(Vector2.ZERO,70,paper)
+			o.draw_arc(Vector2.ZERO,61,0,TAU,32,cup,5)
+			o.draw_set_transform(Vector2.ZERO)
+			for j in 3:
+				var p := Vector2(x-24+22*j,332-5*(j%2))
+				o.draw_circle(p,13,Color("#ac592b"))
+				o.draw_circle(p-Vector2(0,4),11,Color("#edac4a"))
+				o.draw_circle(p-Vector2(3,7),5,g.GOLD)
+				o.draw_circle(p+Vector2(9,9),5,Color("#549540"))
+	if n in [1,2,3,4,5]:
+		o.draw_rect(Rect2(0,367,960,173),g.INK)
+		g._label(Vector2(32,401),beat[0]+"    /    "+str(n)+" of 5",18,g.GOLD)
+		g._label(Vector2(32,441),beat[1],21,paper)
+		g._label(Vector2(32,502),"Play the gold mug    •    "+("D-pad left / A / D-pad right       Y  Skip" if g.input_hint.begins_with("Stick") else "Left / E / Right       X  Skip"),17,g.GOLD)
+	else:
+		g._draw_story(beat[0],beat[1])
+
+
 static func by_picture(g) -> bool:
 	return g.petition.framed and g.room==g.Room.HOME and g.inside.distance_to(g.kitchen.BIN)<24
 
@@ -240,6 +332,10 @@ static func near(g) -> int:
 
 
 static func chat(g,i: int) -> void:
+	if i==0 and supper_ready(g):
+		g.chapter.start("mug_song")
+		g.notice_time=0
+		return
 	if g.petition.renewed and not g.petition.framed:
 		if i==2:
 			g.chapter.start("seventh_passenger")

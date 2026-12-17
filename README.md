@@ -67,6 +67,8 @@ The controller name keyboard supports accented vowels. Use the D-pad and A to ty
 
 **Finishing the story** — Complete The Empty Crossing at West Pier to see the closing voyage and credits. Continue playing in the same world, then save as usual. Completed slots show “Story complete”. Choose The Empty Crossing in Pause → Quests and press E / A to replay the ending. The closing record preserves your progress on the day the ferry was saved. Earlier completed saves show current progress instead.
 
+After the Christmas bells, talk to Laura at the cottage before bed. Follow the gold light to play the family's three mugs using Left, E and Right or the D-pad and A. A wrong note lets you try again. Christmas dinner restores health once each Christmas.
+
 Select a festival date in the pause calendar and press J / X to replay its finale once you have the keepsake. Complete **Five Little Bells** on Turnip Night or Christmas to keep that night's tune. Use C / Y on the corresponding date to hear the children play it again. Time stays paused and prizes are only paid at the live event.
 
 The Friends tab has 25 neighbours. Use Up and Down to scroll the list. The fifteen new residents each give five coins towards the ferry when you reach five hearts. At five hearts with Owen, use the watering can on a stump within two days of felling a tree. It sprouts immediately and matures after 21 days instead of 28. Hugh also salvages the old pub benches for Kelly's yard. Each repair or bakery upgrade requiring timber now costs one less log.

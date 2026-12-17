@@ -71,6 +71,7 @@ var step := 0
 var keepsakes := 0
 var replay := -1
 var songs := 0
+var supper := false
 
 
 func can_replay(g, kind: int) -> bool:
@@ -88,7 +89,7 @@ func watch(g, kind: int, choir := false) -> void:
 
 
 func save() -> Dictionary:
-	return {"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
+	return {"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes}
 
 
 func restore(data: Dictionary) -> void:
@@ -98,6 +99,7 @@ func restore(data: Dictionary) -> void:
 	best=data.get("best",-1.0)
 	voices=clampi(data.get("voices",0),0,31)
 	played=data.get("played",false)
+	supper=played and data.get("supper",false)
 	date=data.get("date",-1)
 	step=clampi(data.get("step",0),0,5)
 	keepsakes=clampi(data.get("keepsakes",0),0,15)
@@ -120,6 +122,7 @@ func sync(g) -> void:
 		result=-1.0
 		voices=0
 		played=false
+		supper=false
 		step=0
 	if g.tracked==BELLS and (today(g)<0 or step!=5 or played):
 		g.tracked=""
@@ -319,7 +322,7 @@ func complete(g, scene: String) -> void:
 		songs |= 1<<ENCORE.find(scene)
 		played=true
 		sync(g)
-		g._show_notice("The school bells   •   See you next year!")
+		g._show_notice("Christmas dinner   •   Talk to Laura at home" if today(g)==1 else "The school bells   •   See you next year!")
 	elif scene in OPEN and step==0:
 		step=1
 		g.tracked=TITLES[today(g)]

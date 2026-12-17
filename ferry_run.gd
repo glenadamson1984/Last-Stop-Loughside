@@ -600,6 +600,8 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
+			Family.play_mug(self)
 		elif Input.is_action_just_pressed("interact"):
 			_advance_scene()
 		_update_camera(delta)
@@ -1390,6 +1392,12 @@ func _advance_scene(skip: bool = false) -> void:
 			"relit":
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
+		return
+	if completed=="mug_song":
+		if Family.supper_ready(self):
+			festival.supper=true
+			health=100
+			_show_notice("Christmas dinner   •   Health restored")
 		return
 	if completed=="seventh_passenger":
 		if not petition.framed:
@@ -3241,6 +3249,8 @@ func _draw_hud() -> void:
 		if room==Room.HOME:
 			if petition.renewed and not petition.framed:
 				objective="Find Sophie in the garden" if Family.outside(self) else "Show Sophie the drawing"
+			if Family.supper_ready(self):
+				objective="Christmas dinner with Laura"
 			if chapter.step==Chapter.Step.OVEN and book.current(self)==Chapter.TITLE:
 				objective=chapter.objective(self)
 			detail="Cupboard    %d / %d    •    Above the rug" % [cupboard.used(),cupboard.capacity(self)]
@@ -3417,6 +3427,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
+		return
+	if cue=="mugs":
+		Family.mugs(self,beat)
 		return
 	if cue=="drawing":
 		Family.drawing(self,beat,progress)
@@ -4359,6 +4372,8 @@ func _sleep_note(day: int) -> String:
 			return "Last chance today   •   "+festival.TITLES[event]
 		if not festival.played:
 			return "Last chance today   •   "+festival.BELLS
+		if Family.supper_ready(self):
+			return "Christmas dinner is waiting. Talk to Laura before bed."
 	var next_event := festival.DATES.find(day%112)
 	if next_event>=0 and cafe_open and not legacy.pending():
 		return festival.TITLES[next_event]+"   •   Eastshore Market Square"

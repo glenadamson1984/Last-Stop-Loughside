@@ -122,6 +122,15 @@ const SCENES := {
 		["CONOR","I saw a big hand come over the roof. Smelled of turf smoke. Left a thumbprint the size of my dinner plate.","festival"],
 		["ERIN","Best take it home. If the giant comes asking for it, tell him Conor's away to his granny's.","festival"]
 	],
+	"mug_song":[
+		["LAURA","Hear the bells still? We worked out the tune on three mugs. Come on, love, give it a go before the spuds get cold.","mugs"],
+		["JOSHUA","Start on my one. It's only a wee chip.","mugs"],
+		["SOPHIE","Mum's next. Hit the side with the flowers!","mugs"],
+		["JOSHUA","Now the high one. Mind the handle.","mugs"],
+		["SOPHIE","Back to Mum. Cookie, that's my spoon!","mugs"],
+		["LAURA","One more on Joshua's and we're home.","mugs"],
+		["LAURA","There. All of us round the table, and the roasties are still hot. Same time next year, love?","mugs"]
+	],
 	"parcel_start":[
 		["ERIN","Every Christmas your grandad took a parcel round to the folk who'd be working while we opened ours.","festival"],
 		["ERIN","We've got a hat for Dr Dev, a blanket for Grace and biscuits for Seamus. Will you do his round? I'll wait by the fountain.","festival"]
