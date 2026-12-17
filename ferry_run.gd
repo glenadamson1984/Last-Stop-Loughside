@@ -2465,6 +2465,8 @@ func _draw_cafe() -> void:
 		var tint := Color.WHITE if cafe_open else Color("#dbcddd")
 		draw_texture_rect_region(VILLAGE, Rect2(1424,113,161,141), Rect2(14,14,518,498), tint)
 		if cafe_open:
+			if post.light_on(minutes):
+				post.lamp(self)
 			for x in [1469, 1538]:
 				draw_circle(Vector2(x,223), 20, Color("#ffcb5b45"))
 			for i in 6:
@@ -3358,6 +3360,9 @@ func _draw_journal() -> void:
 
 func _draw_cutscene() -> void:
 	var beat := chapter.current()
+	if chapter.scene=="blue_letter" and chapter.beat==1:
+		post.blue_letter(self,beat[1])
+		return
 	var cue: String = beat[2]
 	var progress := smoothstep(0.0, 2.8, chapter.elapsed)
 	if cue=="homecoming":
@@ -3757,6 +3762,8 @@ func _chat(person: int) -> void:
 		Town.speak(self,person-10,true)
 	else:
 		var seasonal := festival.chat(self,who)
+		if seasonal=="" and who=="Maeve" and post.light_on(minutes):
+			seasonal="See the wee light upstairs? Conor says he can pick it out before he sees the lighthouse. I leave it on every Friday now."
 		_talk(who.to_upper(),seasonal if seasonal!="" else SMALL_TALK[person][_day()%2])
 	if not conversation.is_empty():
 		book.chatting=who

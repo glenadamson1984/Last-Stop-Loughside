@@ -193,7 +193,7 @@ const SCENES := {
 	],
 	"blue_letter": [
 		["MAEVE", "That's our Conor's writing. I'd know that back-to-front S anywhere.", "counter"],
-		["CONOR", "Dear Ma, I got the job. I've a bunk by a porthole. I can see our chimney when we go past. Leave a light on for me on Friday.", "counter"],
+		["CONOR", "Dear Ma,\nI got the job. I've a bunk by\na porthole. I can see our\nchimney when we go past.\n\nLeave a light on for me\non Friday.\n\nLove, Conor", "counter"],
 		["MAEVE", "All those Fridays. And me thinking he was looking out for the lighthouse.", "counter"],
 		["MAEVE", "Tell Rosie I'll pay for the bags. If you'll carry them, we can have the post back. Ring the shelter bell and give her the news.", "counter"]
 	],

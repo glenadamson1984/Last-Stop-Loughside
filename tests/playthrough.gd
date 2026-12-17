@@ -1607,16 +1607,24 @@ func friday_post() -> void:
 	g.player = g.SHOP_DOOR
 	g._interact()
 	finish_scene("postmark")
+	verify(not g.post.light_on(1020))
 	g._enter(g.Room.CAFE)
 	g.inside = Vector2(200,125)
 	g._interact()
+	g._interact()
 	reload_game()
+	verify(g.chapter.beat==1 and "Love, Conor" in g.chapter.current()[1])
 	finish_scene("blue_letter")
+	verify(g.post.light_on(1020) and not g.post.light_on(1019) and not g.post.light_on(2460))
 	g.inside = g.EXIT
 	g._interact()
 	g.player = g.Chapter.BELL
 	g._interact()
 	finish_scene("post_run")
+	g.minutes=1130
+	g._chat(1)
+	verify("Conor" in g.conversation)
+	g._interact()
 	g.book.row=7
 	verify(g.Calendar.mail(g,7)=="Friday post")
 	verify(g._destinations()[g.Calendar.visit(g)][0]=="Red postbox")

@@ -105,6 +105,8 @@ Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and ex
 
 ## The Friday Post
 
+Once Maeve reads the blue letter, look for a light in the upstairs window over the café every Friday from 5 pm. Ask her about it with **C / Y**.
+
 After sharing tea with Rosie and Finn McCool, visit the red postbox on Willow Bank. Trace the missing letters through Niall's shop and Maeve's café, then return to the shelter bell. This restores the weekly mail service. On subsequent Fridays, collect the post from the red box and take it to Niall for eight coins. You can finish a collection on a later day. Look for envelopes on the Calendar and use M / View to locate the box or Niall’s shop on a clear date. Niall shares a different tale each week.
 
 Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accept bread along their walking routes and at their usual drop-offs. Finn at Eastshore Motors is a different character from Finn McCool.
@@ -143,7 +145,7 @@ Use the Steam Deck export preset with the standard Godot Linux x86_64 templates.
 
 Run `godot --resolution 1280x800 --fixed-fps 60 --script res://tests/first_day.gd -- --deck` from the project directory. Set `LOUGHSIDE_TEST_SAVE_PATH` to a new absolute scratch directory for screenshots. With the variable unset the test uses isolated slots and skips captures. The window stays still between captures to speed up the run.
 
-This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening, baking three loaves, delivering to Una, Bríd and Rosie, gathering blackberries in Hazel Wood and unlocking Finn’s order at the picnic. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
+This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening, baking three loaves, delivering to Una, Bríd and Rosie, gathering blackberries in Hazel Wood, sharing tea, restoring the Friday Post and making Finn’s first delivery. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
 
 ## Regression playtest
 
