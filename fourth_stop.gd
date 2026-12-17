@@ -140,6 +140,19 @@ const SCENES := {
 		["SOPHIE","I've grown! Write it down quick before I get little again.","measure"],
 		["LAURA","Another line on the old wood. Your grandad would have loved this.","measure"]
 	],
+	"fold_dough":[
+		["MOIRA","Got a pair of hands free? I'll show you how your grandad used to fold a loaf. He learnt it here before he ever took the ferry out.","dough"],
+		["MOIRA","Bring the left edge into the middle. Nice and easy.","dough"],
+		["MOIRA","Now the right edge, just over the first one.","dough"],
+		["MOIRA","Heel of your hand down the seam. Give it a good press.","dough"],
+		["MOIRA","There now. First time he tried that he forgot to roll his sleeves up. Took half the batch home in his cuffs.","dough"]
+	],
+	"shop_sign":[
+		["LAURA","There's a nail above the door and two signs in the cart. Your children have been very busy.","sign"],
+		["JOSHUA","Mine's Rising Tide. Bread rises, the tide rises. Sophie wants to name it after the only one in the house who's barred from the kitchen.","sign"],
+		["SOPHIE","Up a wee bit on the left. There! Look behind the sign. There's a wee bag of coins tied to the nail.","sign"],
+		["GRANDAD  /  IN PENCIL","Fifteen coins for the till. I started the ferry with less. Mind you, I had to borrow the boat.","sign"]
+	],
 	"bread_stamp":[
 		["JOSHUA","We had two loaves cooling, and I thought, how will anybody know they're ours once they're in the bag? So we cut up two of Mum's spuds.","stamp"],
 		["SOPHIE","Joshua did the ferry. I did Cookie's paw. He wouldn't sit for a portrait. Which one goes on the bags?","stamp"],

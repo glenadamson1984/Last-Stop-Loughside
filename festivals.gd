@@ -516,6 +516,102 @@ func ring(g, delta: float) -> void:
 			g.sound.play("bell",0.55,TUNES[kind][i])
 
 
+func fourth_lantern(g,o) -> void:
+	var t: float=g.chapter.elapsed if g.chapter.beat==0 else 3.0
+	var down := smoothstep(0.0,1.25,t)
+	var up := smoothstep(1.35,2.4,t)
+	var nail := Vector2(510,roundi(117-378*(1-down+up)))
+	var base := Vector2(510,roundi(350-378*(1-down)))
+	var glow := smoothstep(1.12,1.55,t)
+	for i in 7:
+		o.draw_circle(base-Vector2(0,87),250-25*i,Color(1,0.65,0.18,glow*0.055))
+	for x in [110,256,839]:
+		o.draw_set_transform(Vector2(x,344),0,Vector2(5,5))
+		token(o,Vector2.ZERO,false)
+	o.draw_set_transform(Vector2.ZERO)
+	for i in 2:
+		o.draw_set_transform(Vector2(368+i*304,335),0,Vector2(4,4))
+		g._draw_avatar(Vector2.ZERO,Vector2.RIGHT if i==0 else Vector2.LEFT,0,o,25+i)
+	o.draw_set_transform(Vector2.ZERO)
+	o.draw_arc(base-Vector2(0,147),84,PI,TAU,24,Color("#231c31"),9)
+	o.draw_arc(base-Vector2(0,147),84,PI,TAU,24,g.GOLD,3)
+	for side in [-1,1]:
+		o.draw_rect(Rect2(base.x+84*side-5,base.y-148,10,49),Color("#231c31"))
+		o.draw_rect(Rect2(base.x+84*side-2,base.y-148,4,49),g.GOLD)
+	if t<2.4:
+		# A shadow coming over the roof. Only the fingertips catch the candlelight.
+		var ink := Color("#20192c")
+		o.draw_set_transform(nail+Vector2(roundf(up*170),0),0,Vector2(6,6))
+		g._sprite_pixels(o,Vector2(-13,-22),[
+			"...........###############",
+			"..........################",
+			".........#################",
+			"........##################",
+			".......###################",
+			"......####################",
+			".....#####################",
+			"....######################",
+			"...######################.",
+			"..######################..",
+			".######################...",
+			".#####################....",
+			"######################....",
+			"#######...############....",
+			"######.....###########....",
+			"#####......######.####....",
+			"#####......#####..####....",
+			"#####......#####..###a....",
+			"#####......####a...aa.....",
+			".####a.....####a..........",
+			".#####a...#####a..........",
+			"..#####a..####a...........",
+			"...#aaaa..aaaa............"
+		],{"#":ink,"a":Color("#965044")},false)
+		o.draw_set_transform(Vector2.ZERO)
+	o.draw_set_transform(base,0,Vector2(5,5))
+	var wax := Color("#fff9ac").lerp(Color("#ffbc42"),0.3+0.25*sin(t*8)) if t>=1.15 else Color("#412837")
+	g._sprite_pixels(o,Vector2(-19,-34),[
+		".....................###..............",
+		"...........####.....#ggg#.............",
+		"..........#gggg##..#ggg#..............",
+		"...........##gggg##ggg#..####.........",
+		".............###ggggg####gggg#........",
+		"...........#######ggggggg####.........",
+		"........###mmmmmmmmggmmmmm###.........",
+		"......##mmpppppmmmmmmmmmmmmmm##.......",
+		".....#mmppppppppppppppppppmmmmm#......",
+		"....#mpptttttpppppppppppppppmmmm#.....",
+		"...#mppttttttttttttttttttttpppmmm#....",
+		"..#mpppttttttttttttttttttttttpppmm#...",
+		"..#pppttttttttttttttttttttttttppmm#...",
+		".#pppttt#####tttttttttttt#####tppmm#..",
+		".#ppttt##www##tttttttttt##www##tppm#..",
+		".#pttt##wwwww##tttttttt##wwwww##tpm#..",
+		".#pttt#wwwwwww#tttttttt#wwwwwww#tpm#..",
+		".#pttt#########tttttttt#########tpm#..",
+		".#pttttttttttttttt##tttttttttttttpm#..",
+		".#ptttttttttttttt#ww#ttttttttttttpm#..",
+		".#ppttttttttttttt####tttttttttttppm#..",
+		"..#ptttt##tttttttttttttttttt##ttpp#...",
+		"..#ppttt#w##################w#ttpp#...",
+		"...#pptt##www##wwwwwwww##www##tpp#....",
+		"...#ppptt##ww##www##www##ww##tppp#....",
+		"....#ppptt###wwwww##wwwww###tppp#.....",
+		".....#pppptt##############ttppp#......",
+		"......#ppppttttttttttttttttppp#.......",
+		".......##ppppppptttttttppppp##........",
+		".........##mmmmppppppppmmm##..........",
+		"...........####mmmmmmm####............",
+		"...............#######................",
+		".................#m#..................",
+		"..................##.................."
+	],{"#":Color("#331f33"),"m":Color("#8d4057"),"p":Color("#c56849"),"t":Color("#f4ac56"),"w":wax,"g":Color("#8ea14a")},false)
+	o.draw_set_transform(Vector2.ZERO)
+	for i in 16:
+		var age := fposmod(t*0.45+i*0.38,1.0)
+		o.draw_rect(Rect2(510+sin(i*13+age)*113,280-age*220,5,5),Color(1,0.87,0.38,glow*(1-age)))
+
+
 func film(g, beat: Array, pan: float) -> void:
 	var o=g.overlay
 	var kind := replay if replay>=0 else today(g)
@@ -553,6 +649,10 @@ func film(g, beat: Array, pan: float) -> void:
 			g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o,26+i)
 			note(o,Vector2(-2,-32),g.GOLD if ringing else Color.WHITE)
 		o.draw_set_transform(Vector2.ZERO)
+		g._draw_story(beat[0],beat[1])
+		return
+	if g.chapter.scene==END[0]:
+		fourth_lantern(g,o)
 		g._draw_story(beat[0],beat[1])
 		return
 	o.draw_set_transform(Vector2(458+offset,339),0,Vector2(5,5))

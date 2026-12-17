@@ -21,6 +21,14 @@ const PAPER := Color("#203d45")
 const RED := Color("#ff9972")
 
 var level := 1
+const SIGNS := ["Rising Tide","Cookie's Crust"]
+const OPENING := "Hang the bakery sign"
+var sign_id := 0
+var choice := 1
+const BENCH := Vector2(-74,253)
+const HELP := "Fold dough with Moira"
+var helped := -1
+var lessons := 0
 var stamp := 0
 var stamp_day := -1
 var hamper_year := 0
@@ -44,7 +52,8 @@ var history := []
 
 
 func save() -> Dictionary:
-	return {"level":level,"staff":staff,"day_started":day_started,"quantity":quantity,
+	return {"level":level,"sign_id":sign_id,"staff":staff,"day_started":day_started,"quantity":quantity,
+		"helped":helped,"lessons":lessons,
 		"stamp":stamp,"stamp_day":stamp_day,"hamper_year":hamper_year,
 		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
 		"current":current.duplicate(),"history":history.duplicate(true)}
@@ -52,6 +61,10 @@ func save() -> Dictionary:
 
 func restore(state: Dictionary) -> void:
 	level = clampi(state.get("level",1),1,5)
+	sign_id=clampi(state.get("sign_id",0),0,2)
+	helped=state.get("helped",-1)
+	lessons=state.get("lessons",0)
+	choice=1
 	stamp = clampi(state.get("stamp",0),0,2)
 	stamp_day = state.get("stamp_day",-1)
 	hamper_year = maxi(0,state.get("hamper_year",0))
@@ -189,7 +202,7 @@ func purchase(g) -> void:
 			current = receipt(day_started,quantity,vans)
 			dispatch = g.minutes + seconds()*2
 			finish = dispatch + (0 if vans==0 else 40)
-			message = "Shift started. Resume play to run the ovens."
+			message = "Shift started. Help Moira outside the bakery to save 10 seconds."
 	if row!=0:
 		g.sound.play("till",0.6)
 
@@ -317,7 +330,8 @@ func draw_accounts(g) -> void:
 func draw(g) -> void:
 	var o = g.overlay
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
-	g._label(Vector2(39,68),"BAKERY    /    "+NAMES[level-1].to_upper(),18,g.GOLD)
+	var heading: String=SIGNS[sign_id-1].to_upper() if sign_id else "BAKERY"
+	g._label(Vector2(39,68),heading+"    /    "+NAMES[level-1].to_upper(),18,g.GOLD)
 	g._label(Vector2(722,68),"Level %d     •     %d coins" % [level,g.coins],18,MINT)
 	for n in 5:
 		o.draw_rect(Rect2(40+n*177,77,170,5),g.GOLD if n<level else Color("#385763"))
@@ -389,19 +403,173 @@ func van_position(index: int, minutes: float) -> Vector2:
 	return junction.lerp(stop,clampf((elapsed-2)/16,0,1))
 
 
+func on_shift(g) -> bool:
+	return staff>0 and quantity>0 and g.minutes<dispatch
+
+
+func shift_goal(g) -> Vector2:
+	if on_shift(g) and helped!=day_started:
+		return BENCH
+	if quantity and not vans:
+		return g.SHOP_DOOR
+	return Vector2.INF
+
+
+func shift_hint(g) -> String:
+	if shift_goal(g)==BENCH:
+		return "Help Moira   •   %ds"%ceili((dispatch-g.minutes)/2)
+	return status(g.minutes)
+
+
+func help_moira(g) -> void:
+	if not on_shift(g) or helped==day_started:
+		return
+	helped=day_started
+	lessons+=1
+	var saved := minf(20,dispatch-g.minutes)
+	dispatch-=saved
+	finish-=saved
+	g.sound.play("bell",0.5)
+	g._show_notice("Dough folded   •   %.1f seconds saved"%(saved/2.0))
+
+
+func fold(g) -> void:
+	var action: String=["move_left","move_right","interact"][g.chapter.beat-1]
+	if Input.is_action_just_pressed(action):
+		g.sound.play("till",0.35,0.7+g.chapter.beat*0.1)
+		g._advance_scene()
+
+
+func dough_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=g.chapter.elapsed
+	var amount := smoothstep(0,0.32,t)
+	for row_index in 12:
+		var y := 49*row_index
+		o.draw_rect(Rect2(0,y,960,49),Color("#603336"))
+		o.draw_rect(Rect2(0,y,960,46),Color("#aa6441"))
+		o.draw_rect(Rect2(0,y,960,3),Color("#d78b54"))
+		for i in 12:
+			o.draw_rect(Rect2((row_index*184+i*197)%960,y+6+i*3,84,2),Color("#77342c55"))
+	o.draw_set_transform(Vector2(478,29),-0.045)
+	for pair in [[Rect2(-212,-9,424,18),"#59303a"],[Rect2(-207,-6,414,10),"#e18d4d"],[Rect2(-149,-24,298,48),"#522c31"],[Rect2(-144,-20,288,39),"#b66134"],[Rect2(-144,-19,288,29),"#f3b35e"],[Rect2(-144,-12,288,6),"#ffe18a"]]:
+		o.draw_rect(pair[0],Color(pair[1]))
+	o.draw_set_transform(Vector2.ZERO)
+	for i in 260:
+		var speck := Vector2(480,172)+Vector2(cos(i*3.1)*352,sin(i*3.1)*143)*(0.5+0.5*absf(sin(i)))
+		o.draw_rect(Rect2(speck,Vector2(4,4)),Color("#ffefd7aa"))
+	var left := 0.0 if n<2 else amount if n==2 else 1.0
+	var right := 0.0 if n<3 else amount if n==3 else 1.0
+	var press := sin(amount*PI) if n==4 else 0.0
+	var radius := 228-48*(left+right)+press*32
+	var centre := 480+48*(left-right)
+	for layer in 4:
+		var tint := Color(["#643236","#ca8544","#ffd086","#ffebbc"][layer])
+		for j in range(-23+layer,24-layer):
+			var length := roundi((radius-layer*6)*sqrt(1.0-pow(j/24.0,2))/4)*4
+			o.draw_rect(Rect2(centre-length,177+j*4-layer*4,length*2,4),tint)
+	for side in [-1,1]:
+		var part := left if side<0 else right
+		if part>0:
+			for j in range(-15,16):
+				var x: float=centre+side*((radius-28)*(1.0-part)+part*(9+j*j*0.28))
+				var at := Vector2(roundi(x/4)*4,160+j*4)
+				o.draw_rect(Rect2(at,Vector2(9,4)),Color("#e7ad6f"))
+				o.draw_rect(Rect2(at+Vector2(10*side,0),Vector2(8,4)),Color("#fff9dd"))
+	if n in [1,2,3]:
+		var button: String=["Left","Right","A" if g.input_hint.begins_with("Stick") else "E"][n-1]
+		var x: int=[156,752,454][n-1]
+		var y := (289 if n==3 else 137)+roundi(5*sin(g.time*4))
+		o.draw_rect(Rect2(x,y,94,49),g.INK)
+		o.draw_rect(Rect2(x,y,94,49),g.GOLD,false,3)
+		o.draw_string(ThemeDB.fallback_font,Vector2(x,y+33),button,HORIZONTAL_ALIGNMENT_CENTER,94,23,g.GOLD)
+	var line: String=beat[1]
+	if n==4 and lessons:
+		line=["That's the two of us in time now. You'd think we'd been at this for years.",
+			"Your grandad used to whistle to keep time. Always the same tune. Always the wrong notes.",
+			"That's how I knew the ferry was in, even in the fog. I could hear him murdering Danny Boy."][lessons%3]
+	g._draw_story(beat[0],line)
+
+
+func plaque(g,o,at: Vector2,id: int,large: bool,tilt := 0.0) -> void:
+	o.draw_set_transform(at,tilt,Vector2.ONE*(4 if large else 1))
+	var width := 37 if large else 10
+	o.draw_rect(Rect2(-width-1,-11,width*2+2,24),Color("#422530"))
+	o.draw_rect(Rect2(-width,-10,width*2,21),Color("#edac52"))
+	o.draw_rect(Rect2(1-width,-9,width*2-2,19),Color("#20515a") if id==1 else Color("#773241"))
+	var left := -width+4
+	g._sprite_pixels(o,Vector2(left,-5),g.Family.PRINTS[id-1],{"#":g.IVORY},false)
+	for side in [-1,1]:
+		o.draw_rect(Rect2(side*(width-3),-8,1,1),g.IVORY)
+	o.draw_set_transform(Vector2.ZERO)
+	if large:
+		o.draw_string(ThemeDB.fallback_font,at+Vector2(-77,10),SIGNS[id-1],HORIZONTAL_ALIGNMENT_CENTER,204,26,g.IVORY)
+
+
+func opening_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=g.chapter.elapsed
+	o.draw_rect(Rect2(0,0,960,540),Color("#7fa056"))
+	o.draw_texture_rect_region(g.mournes.ART,Rect2(-80,-628,1120,1100),Rect2(1029,500,502,486))
+	o.draw_rect(Rect2(0,0,960,380),Color("#42192a50"))
+	g.Family.actor(g,o,1,Vector2(103,354),9,Vector2.RIGHT)
+	g.Family.actor(g,o,2,Vector2(849,354),9,Vector2.LEFT)
+	if n<2:
+		for i in [1,2]:
+			var y := 154 if n==0 or i!=choice else 141+roundi(sin(g.time*4)*4)
+			var x := 310 if i==1 else 650
+			if n==1 and i==choice:
+				o.draw_rect(Rect2(x-162,y-54,324,113),g.GOLD,false,5)
+			plaque(g,o,Vector2(x,y),i,true)
+	else:
+		var y := 106+roundi(48*exp(-5*t)) if n==2 else 106
+		for side in [-1,1]:
+			o.draw_line(Vector2(480,22),Vector2(480+side*123,y-35),Color("#502b28"),9)
+			o.draw_line(Vector2(480,22),Vector2(480+side*123,y-35),Color("#e7ab5e"),4)
+		o.draw_circle(Vector2(480,22),9,g.GOLD)
+		plaque(g,o,Vector2(480,y),choice,true)
+		g.Family.bag(g,o,Vector2(480,277),5,0)
+		for i in 15:
+			var at := Vector2(561+39*(i%3),324-12*floori(i/3.0))
+			if n==2:
+				at.y-=roundi(400*maxf(0,1.0+i*0.06-t))
+				if at.y<230:
+					continue
+			o.draw_rect(Rect2(at,Vector2(37,13)),Color("#693127"))
+			o.draw_rect(Rect2(at+Vector2(2,1),Vector2(33,9)),g.GOLD)
+			o.draw_rect(Rect2(at+Vector2(7,1),Vector2(6,9)),g.IVORY)
+	g._draw_story(beat[0],beat[1])
+	if n==1:
+		o.draw_rect(Rect2(42,477,880,38),Color("#142832"))
+		g._label(Vector2(48,502),"Left / Right    Choose a name       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Hang this sign",18,g.GOLD)
+
+
 func draw_shop(g) -> void:
 	if level<3 or not g._visible_area().intersects(Rect2(-950,85,1210,270)):
 		return
 	g._draw_path(Rect2(-134,234,24,39))
 	g.draw_texture_rect_region(g.mournes.ART,Rect2(-158,111,135,133),Rect2(1029,500,502,486))
+	if sign_id:
+		plaque(g,g,Vector2(-114,176),sign_id,false,sin(g.time*2)*0.035)
+	else:
+		g.draw_circle(Vector2(-119,181+sin(g.time*3)*2),5,g.GOLD)
 	if quantity>0 and g.minutes<dispatch:
 		for i in 3:
 			var at := Vector2(-44+sin(g.time+i)*4,119-fposmod(g.time*11+9*i,27))
 			g.draw_circle(at,3,Color("#eee9db90"))
-	for i in staff:
-		if ROLES[i] == "Baker" and quantity>0 and g.minutes<dispatch:
-			var x := -136+i*19+sin(g.time*1.6+i)*7
-			g._draw_avatar(Vector2(x,258).round(),Vector2.RIGHT,g.time*25,g,2+i)
+	if on_shift(g):
+		g._draw_avatar(BENCH,Vector2.DOWN,0,g,2)
+		g.draw_rect(Rect2(BENCH+Vector2(-3,-11),Vector2(6,9)),g.IVORY)
+		g.draw_rect(Rect2(BENCH+Vector2(-7,-23),Vector2(14,3)),g.IVORY)
+		g.draw_rect(Rect2(BENCH+Vector2(-5,-26),Vector2(10,4)),g.IVORY)
+		if helped!=day_started:
+			g.draw_circle(BENCH+Vector2(0,-34+sin(g.time*4)*2),3,g.GOLD)
+		if staff>=2:
+			g._draw_avatar(Vector2(-47+roundi(5*sin(g.time*2)),255),Vector2.LEFT,g.time*25,g,3)
+		if staff>=4:
+			g._draw_avatar(Vector2(-147+roundi(4*sin(g.time*2)),250),Vector2.RIGHT,g.time*25,g,5)
 	for i in FLEET[level-1]:
 		var place := van_position(i,g.minutes)
 		g.draw_texture_rect_region(g.MOTORS,Rect2(place.round()-Vector2(26,31),Vector2(52,38)),Rect2(1080,142,408,297),Color.WHITE if i==0 else Color("#abb8ff"))

@@ -601,10 +601,15 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
+			bakery.fold(self)
 		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
 			Family.play_mug(self)
 		elif chapter.scene=="eleven_yards" and chapter.beat==2 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			mournes.asked_lace=not mournes.asked_lace
+			sound.play("bell",0.35,1.2)
+		elif chapter.scene=="shop_sign" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			bakery.choice=3-bakery.choice
 			sound.play("bell",0.35,1.2)
 		elif chapter.scene=="bread_stamp" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.design=3-bakery.design
@@ -1403,10 +1408,11 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.elapsed=0.0
 		return
 	# A skip can shorten the conversation, but the bag design belongs to the player.
-	if skip and chapter.scene=="bread_stamp" and chapter.beat<2:
+	if skip and chapter.scene in ["bread_stamp","shop_sign"] and chapter.beat<2:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
+	var folded := chapter.scene=="fold_dough" and chapter.beat==4
 	var completed := chapter.advance(skip)
 	if completed.is_empty():
 		match chapter.current()[2]:
@@ -1432,6 +1438,17 @@ func _advance_scene(skip: bool = false) -> void:
 			_show_notice("Winter ribbons   •   Sweet peas in spring" if _season()==3 else "Sweet peas along the cottage fence")
 		else:
 			_show_notice("Family heights recorded   •   Visit Laura next season")
+		return
+	if completed=="fold_dough":
+		if folded:
+			bakery.help_moira(self)
+		return
+	if completed=="shop_sign":
+		if not bakery.sign_id:
+			bakery.sign_id=bakery.choice
+			coins+=15
+			sound.play("till",0.5)
+			_show_notice("15 coins   •   Manage the bakery at the door")
 		return
 	if completed=="bread_stamp":
 		bakery.stamp=bakery.design
@@ -1548,8 +1565,10 @@ func _chapter_action() -> String:
 		return ""
 	if bakery.hamper(self) and player.distance_to(bakery.HAMPER)<21:
 		return bakery.OPEN_HAMPER
+	if bakery.on_shift(self) and player.distance_to(bakery.BENCH)<21:
+		return bakery.HELP if bakery.helped!=bakery.day_started else "Talk to Moira"
 	if bakery.level >= 3 and player.distance_to(bakery.DOOR)<23:
-		return "Manage bakery"
+		return "Manage bakery" if bakery.sign_id else bakery.OPENING
 	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
 		return "Deliver wholesale crate"
 	if legacy.pending():
@@ -1678,6 +1697,15 @@ func _chapter_interact(action: String) -> void:
 		if child>=0:
 			Bell.interview(self,child)
 		return
+	if action==bakery.HELP:
+		_start_scene("fold_dough")
+		return
+	if action=="Talk to Moira":
+		_talk("MOIRA","Paddy has the van today. Take a wee break." if bakery.vans else "Take the crate to Niall's door when the loaves are ready. He'll pay you there.")
+		return
+	if action==bakery.OPENING:
+		_start_scene("shop_sign")
+		return
 	if action == "Manage bakery":
 		_toggle_pause()
 		_pause_tab(4)
@@ -1800,6 +1828,8 @@ func _objective_berth() -> Vector2:
 	if book.current(self)=="Tea on Willow Bank" and orders.invitation:
 		return Chapter.BERTH if (jam>0 or berries>=3) and loaves>0 else WEST_BERTH
 	if book.current(self) == "Bread round":
+		if bakery.shift_goal(self).is_finite():
+			return WEST_BERTH
 		return _order_berth()
 	if _mystery() and book.current(self) != "The Friday Post":
 		return _rowan_route()[0]
@@ -1860,6 +1890,8 @@ func _chapter_goal(remote := false) -> Vector2:
 	if book.current(self)=="Tea on Willow Bank" and orders.invitation:
 		return _tea_goal()
 	if book.current(self) == "Bread round":
+		if bakery.shift_goal(self).is_finite():
+			return bakery.shift_goal(self)
 		return _order_goal(berth)
 	if _mystery() and book.current(self) != "The Friday Post":
 		return _rowan_route()[1]
@@ -3315,7 +3347,10 @@ func _draw_hud() -> void:
 			elif book.current(self)=="Tea on Willow Bank":
 				objective=_tea_task()
 			elif book.current(self) == "Bread round":
-				objective = _loaf_task() if loaves==0 else "Bread round    •    %d deliveries left" % orders.remaining(_day())
+				if bakery.shift_goal(self).is_finite():
+					objective=bakery.shift_hint(self)
+				else:
+					objective = _loaf_task() if loaves==0 else "Bread round    •    %d deliveries left" % orders.remaining(_day())
 			elif _mystery() and book.current(self) != "The Friday Post":
 				objective = _rowan_objective()
 			elif _post_active():
@@ -3545,6 +3580,12 @@ func _draw_cutscene() -> void:
 	if cue=="measure":
 		Family.measure(self,beat)
 		return
+	if cue=="dough":
+		bakery.dough_film(self,beat)
+		return
+	if cue=="sign":
+		bakery.opening_film(self,beat)
+		return
 	if cue=="stamp":
 		Family.print_bags(self,beat)
 		return
@@ -3655,6 +3696,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
+		hint=["Left   Fold","Right   Fold","A   Press" if controller else "E   Press"][chapter.beat-1]
 	if chapter.scene=="roll_call" and chapter.beat<3:
 		hint="A   Pull rope" if controller else "E / Space   Pull rope"
 	if title==mournes.VIEWFINDER:

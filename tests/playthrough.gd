@@ -959,10 +959,43 @@ func bakery_progression() -> void:
 	print("PASS wholesale accounts, old save migration and five-shift history")
 	verify(g._can_walk(b.DOOR) and not g._can_walk(b.WALL.get_center()))
 	g.player = b.DOOR
+	var float_before: int=g.coins
+	g._interact()
+	verify(g.chapter.scene=="shop_sign")
+	g._advance_scene(true)
+	g._advance_scene(true)
+	verify(g.chapter.beat==1 and not b.sign_id)
+	g._advance_scene()
+	g._advance_scene(true)
+	reload_game()
+	verify(b.sign_id==1 and g.coins==float_before+15)
 	g._interact()
 	verify(g.book.page=="Bakery")
 	g._apply_game_state(g.new_game_state)
-	verify(b.level==1 and b.staff==0 and b.profit==0 and b.history.is_empty())
+	verify(b.level==1 and b.staff==0 and b.profit==0 and b.history.is_empty() and not b.sign_id)
+	g.cafe_open=true
+	g.coins=100
+	g.stage=g.Stage.EXPLORE
+	b.level=4
+	b.staff=3
+	b.row=2
+	b.purchase(g)
+	b.purchase(g)
+	var due: float=b.finish
+	verify(b.shift_goal(g)==b.BENCH)
+	g.player=b.BENCH
+	g._interact()
+	verify(g.chapter.scene=="fold_dough")
+	g._advance_scene(true)
+	verify(b.helped==-1 and b.finish==due)
+	b.help_moira(g)
+	reload_game()
+	b.help_moira(g)
+	verify(b.lessons==1 and b.finish==due-20 and b.finish-b.dispatch==40 and not b.shift_goal(g).is_finite())
+	g.minutes=b.finish
+	b.tick(g)
+	verify(b.delivered==10 and b.quantity==0)
+	g._apply_game_state(g.new_game_state)
 	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
 
 

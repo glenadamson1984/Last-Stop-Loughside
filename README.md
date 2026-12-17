@@ -20,7 +20,7 @@ Get to know Leah on Eastshore over three different days. Once her third heart fi
 
 On Spring Day 9, bring a loaf, a jar of jam and a load of fresh blackberries to **The Spring Tasting** in Market Square. After reading Grandad's note, meet Erin and serve the three young judges in order. Collect 30 coins and a red ribbon from Erin before midnight. The tasting returns every spring.
 
-On Summer Day 37, join the **Summer Regatta** at the fountain. Sail through red, yellow and mint flags, then return to Erin for 20 coins and a cottage flag. Timing starts at red. Every finisher wins, and the calendar retains your best time across years.
+On Summer Day 37, join the **Summer Regatta** at the fountain. Sail through red, yellow and mint flags, then return to Erin before midnight for 20 coins and a cottage flag. The clock starts at red. Beat the school’s clockwork boat, the Wee Rocket, in under 9.0 seconds to fly a gold pennant on your ferry. The calendar keeps your best time across years.
 
 After reading Grandad's note, meet Erin by the Market Square fountain on Autumn Day 83 for Turnip Night or Winter Day 109 for The Christmas Parcel. Check Quests for clues and a map route. Finish before midnight for 12 coins and a cottage keepsake. After the finale, track **Five Little Bells** in Quests to find the five pupils marked with notes in the square. Speak to each, then cue Erin for a different bell performance each holiday. Both school holidays return every year. The children rotate three lantern routes on Turnip Night. Listen to Erin’s rhyme for the first stop.
 
@@ -107,7 +107,11 @@ Use the pot just left of the kitchen oven to simmer three loads of blackberries 
 | Delivery depot | 185 + 4 logs | 4 | 3 | 1 |
 | Loughside Bakehouse | 360 + 6 logs | 5 | 5 | 2 |
 
-From level 3, visit the new shop on the road east of your cottage or manage it through Pause. Hire staff individually. Start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Resume play for the ovens to run. Without a driver, take the completed order to Niall's door. Drivers handle wholesale deliveries automatically. Your regular customers still need your personal deliveries.
+At level 3, visit the new shop on the road east of your cottage. Joshua and Sophie have painted two signs. Use **Left / Right** to choose a permanent name and **E / A** to hang the sign. You can manage the business at the door or on the Bakery tab.
+
+Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
+
+Resume play for the ovens to run. While the batch is baking, walk over to Moira by the shop window. Fold left, fold right and press **E / A** to seal the dough. Helping once per shift saves up to ten seconds. Take the finished crate to Niall’s door for payment. Drivers handle wholesale deliveries automatically once hired. Your regular customers still need personal deliveries.
 
 Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and expected profit of a shift before you spend. The book keeps the five most recent paid shifts, with the day each started. Lifetime totals include older shifts. When a hand delivery is ready, press **E / A** in Accounts to pin Niall's shop and resume play.
 
