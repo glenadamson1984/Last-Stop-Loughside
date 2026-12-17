@@ -196,6 +196,16 @@ static func speak(g, i: int, chat_only := false) -> void:
 		else:
 			line=["Hear that little knock every turn? Your granny could hear it from her pillow. If it stopped, she'd be down here in her slippers.",
 				"A heron landed on the wheel this morning. Went round twice before he worked it out."][day%2]
+	if name=="Niamh" and g.linen.rounds:
+		if g.linen.duet:
+			if g.linen.played_day==day:
+				line=["Mam rang me after you sailed. Didn't say hello. Just tapped the six notes on the receiver.","She had the window up before I got the kettle on. There was a gull in the good room by half seven."][day%2]
+			else:
+				line="When you put out today, give those bells a good rattle. Mam's got the best seat in the house."
+		elif not g.linen.scrap:
+			line=g.linen.NAMES[g.linen.choice]+" is at the front step again. Would you see what she's fishing for under there?"
+		else:
+			line="That's his writing! Come over and show me the page. We'll try those last notes together."
 	if name=="Hugh" and g.book.close_to(name):
 		line="See the old benches out the back? Your grandad made those out of ferry planks. Kelly's putting them by for your jobs. Mind the chewing gum."
 	if chat_only:
@@ -344,6 +354,12 @@ static func contact(g) -> int:
 static func draw_worker(g, i: int) -> void:
 	var pose := indoor(i,g.minutes)
 	g._resident_pose(pose,i+10)
+	if i==1 and g.linen.scrap and not g.linen.duet:
+		var at: Vector2=pose[0].round()-Vector2(0,37+roundi(sin(g.minutes*3)))
+		g.draw_circle(at,8,g.INK)
+		g.draw_circle(at+Vector2(-2,2),2.5,g.GOLD)
+		g.draw_rect(Rect2(at+Vector2(0,-5),Vector2(1,8)),g.GOLD)
+		g.draw_rect(Rect2(at+Vector2(1,-5),Vector2(3,2)),g.GOLD)
 
 
 static func interior(g) -> void:

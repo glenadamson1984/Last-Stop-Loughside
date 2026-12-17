@@ -3291,6 +3291,40 @@ func round_trip() -> void:
 		g.minutes+=1440
 		verify(g.linen.due(g))
 	print("PASS linen checkpoints, name choice, three-day cooldown and repeat payment")
+	g.driving=false
+	g.player=g.linen.CAT
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(g.linen.scrap and not g.linen.duet)
+	g._enter(g.Room.PUB)
+	g.inside=g.Town.indoor(1,g.minutes)[0]
+	g._interact()
+	verify(g.chapter.scene=="missing_bar")
+	g._advance_scene(true)
+	verify(not g.linen.duet and not g.chapter.playing())
+	g._interact()
+	g._interact()
+	g._interact()
+	verify(g.chapter.beat==1)
+	g.linen.note=g.linen.BAR.size()
+	finish_scene("missing_bar")
+	verify(g.linen.duet)
+	g.room=g.Room.OUTSIDE
+	g.player=g._boarding_point()
+	g._interact()
+	verify(g.stage==g.Stage.SAILING and g.linen.chime_time==0.0)
+	for i in 120:
+		if g.linen.chime_time>=0:
+			g.linen.tick(g,1.0/60)
+	verify(g.linen.chime_time<0)
+	reload_game()
+	g.linen.sail(g)
+	verify(g.linen.chime_time<0)
+	g.minutes+=1440
+	g.linen.sail(g)
+	verify(g.linen.chime_time==0.0)
+	print("PASS Niamh duet, skip, next morning and saved daily chimes")
 
 
 func walk(point: Vector2) -> void:

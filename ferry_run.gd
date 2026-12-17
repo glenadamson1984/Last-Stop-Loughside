@@ -604,6 +604,8 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="missing_bar" and chapter.beat==1:
+			linen.key(self)
 		elif chapter.scene=="seed_club" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			fields.guess=wrapi(fields.guess+(-1 if Input.is_action_just_pressed("move_left") else 1),0,6)
 			sound.play("bell",0.28,0.8+0.1*fields.guess)
@@ -640,6 +642,8 @@ func _physics_process(delta: float) -> void:
 		_redraw()
 		return
 	if not _dialogue_open():
+		if linen.chime_time>=0:
+			linen.tick(self,delta)
 		var previous_minute := minutes
 		minutes += delta * 2.0
 		Bell.chime(self,previous_minute)
@@ -1271,6 +1275,8 @@ func _room_action() -> String:
 			return festival.objective(self)
 		if visitor==0 and Town.ready(self):
 			return "Sell two loaves for 16 coins"
+		if visitor==1 and linen.scrap and not linen.duet:
+			return "Show Niamh the music"
 		return "Talk to "+Town.NAMES[visitor] if visitor>=0 else ""
 	if room==Room.CAFE and (inside.distance_to(VillageLife.pose(1,minutes)[0])<27 or (inside.y<=139 and absf(inside.x-240)<132)):
 		if orders.picnic and post.step == Post.Step.CAFE:
@@ -1333,6 +1339,10 @@ func _inside_interaction() -> void:
 		var visitor := Town.contact(self)
 		if festival.delivery(self,visitor):
 			festival.give(self,visitor)
+		elif visitor==1 and linen.scrap and not linen.duet:
+			linen.note=0
+			linen.missed=false
+			_start_scene("missing_bar")
 		elif visitor>=0:
 			Town.speak(self,visitor)
 		return
@@ -1437,6 +1447,8 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	if chapter.scene=="missing_bar" and chapter.beat==1 and not skip and linen.note<linen.BAR.size():
+		return
 	if skip and chapter.scene=="eleven_yards" and chapter.beat<3:
 		chapter.beat=2
 		chapter.elapsed=0.0
@@ -1492,6 +1504,16 @@ func _advance_scene(skip: bool = false) -> void:
 			coins+=15
 			sound.play("till",0.5)
 			_show_notice("15 coins   •   Manage the bakery at the door")
+		return
+	if completed=="missing_bar":
+		if linen.note==linen.BAR.size():
+			linen.duet=true
+			book.greet("Niamh",_day())
+			if tracked=="The Missing Bar":
+				tracked=""
+			_show_notice("Niamh's tune   •   First ferry each day")
+		else:
+			_show_notice("Come back to Niamh to finish the tune")
 		return
 	if completed=="stowaway":
 		linen.finish(self)
@@ -1943,7 +1965,7 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
-	if tracked==linen.TITLE:
+	if tracked in [linen.TITLE,"The Missing Bar"]:
 		return EAST_BERTH
 	if tracked==orders.BELLS:
 		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
@@ -2017,6 +2039,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
+	if tracked=="The Missing Bar":
+		return Town.DOORS[0] if linen.scrap else linen.CAT
 	if tracked==linen.TITLE:
 		return linen.STOPS[linen.stop] if driving else van
 	if tracked==orders.BELLS:
@@ -2254,6 +2278,7 @@ func _interact() -> void:
 		Stage.EXPLORE:
 			if player.distance_to(_boarding_point()) <= 24.0:
 				stage = Stage.SAILING
+				linen.sail(self)
 			elif not beacon_lit and player.distance_to(BEACON_DOOR) <= 25.0:
 				beacon_lit = true
 				stage = Stage.BEACON_SCENE
@@ -3650,6 +3675,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
+			elif tracked=="The Missing Bar":
+				objective=linen.tune_entry()[1]+"   •   Copper Hare"
 			elif tracked==linen.TITLE:
 				objective="Pick up the van • Linen round"
 			elif tracked==orders.BELLS:
@@ -3962,6 +3989,9 @@ func _draw_cutscene() -> void:
 	if cue=="festival":
 		festival.film(self,beat,progress)
 		return
+	if chapter.scene=="missing_bar":
+		linen.music(self,beat)
+		return
 	if chapter.scene=="pub_reel":
 		Town.performance(self,beat,progress)
 		return
@@ -4040,7 +4070,7 @@ func _draw_story(title: String, line: String) -> void:
 		Family.portrait(self,relative)
 		overlay.draw_set_transform(Vector2(0,top))
 		left=185
-	if face >= 0 and chapter.scene!="pub_reel":
+	if face >= 0 and chapter.scene not in ["pub_reel","missing_bar"]:
 		book.portrait(self,face,Rect2(30,374,144,144))
 		left = 185
 	_label(Vector2(left,397), title, 17, GOLD)
@@ -4051,6 +4081,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="Left / Right   Choose       "+("A" if controller else "E")+"   Confirm"
 	if chapter.scene=="seed_club" and chapter.beat==1:
 		hint="Left / Right   Choose a shoot       "+("A" if controller else "E")+"   Pick"
+	if chapter.scene=="missing_bar" and chapter.beat==1:
+		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
 	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:

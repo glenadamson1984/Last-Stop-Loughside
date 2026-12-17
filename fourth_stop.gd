@@ -147,6 +147,12 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"missing_bar":[
+		["NIAMH","The last bar! I was eight when he taught me that tune. The horn went every time we got to the end. I thought he was doing it on purpose.","duet"],
+		["NIAMH","I'll take the fiddle. You take the two bells. Left for the low one, right for the high one. No rush, love. I'll wait on you.","duet"],
+		["NIAMH","It's the doorbell at our old house. Mam rang it like that when she came off the first boat. I haven't heard that sound since we moved.","duet"],
+		["NIAMH","Would you play it on the first crossing each morning? I'll open the window for her. She's up at six anyway, counting the gulls.","duet"]
+	],
 	"stowaway":[
 		["HUGH","You'd swear that basket was purring. Here, lift the corner of that towel.","laundry"],
 		["HUGH","A wee ginger girl! Janet said the surgery cat had kittens. If she's staying she'll need a name. What do you reckon?","laundry"],

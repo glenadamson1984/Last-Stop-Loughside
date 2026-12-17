@@ -10,15 +10,29 @@ var stop := 0
 var last := -3
 var choice := 0
 var rounds := 0
+var scrap := false
+var duet := false
+var played_day := -1
+var note := 0
+var missed := false
+var chime_time := -1.0
+const BAR := [0,1,1,0,1,0]
 
 func save() -> Dictionary:
-	return {"stop":stop,"last":last,"choice":choice,"rounds":rounds}
+	return {"stop":stop,"last":last,"choice":choice,"rounds":rounds,
+		"scrap":scrap,"duet":duet,"played_day":played_day}
 
 func restore(data: Dictionary) -> void:
 	stop=data.stop
 	last=data.last
 	choice=data.choice
 	rounds=data.rounds
+	scrap=data.get("scrap",false)
+	duet=data.get("duet",false)
+	played_day=data.get("played_day",-1)
+	chime_time=-1.0
+	note=0
+	missed=false
 
 func due(g) -> bool:
 	return g._day()>=last+3
@@ -38,6 +52,11 @@ func prompt(g) -> String:
 
 func visit(g) -> void:
 	if not g.driving:
+		if not scrap:
+			scrap=true
+			g._show_notice("The Missing Bar   •   Find Niamh inside")
+			g._talk(NAMES[choice].to_upper(),"Out comes a paw from under the step. A scrap of music! In Grandad's writing, six wee notes and the words 'For Niamh'. She's just inside the Copper Hare.")
+			return
 		g._talk(NAMES[choice].to_upper(),["A paw goes straight into your pocket. Still no fish.","She hooks a claw round your sleeve. You're staying another minute.","Two slow blinks. A purr like the wee van on a cold morning."][g._day()%3])
 		return
 	g.tracked=TITLE
@@ -64,7 +83,74 @@ func finish(g) -> void:
 	g.coins+=18
 	if g.tracked==TITLE:
 		g.tracked=""
-	g._show_notice("Linen round   +18 coins   •   Back in three days")
+	g._show_notice("Linen round   +18 coins   •   Visit "+NAMES[choice]+" by the pub" if not scrap else "Linen round   +18 coins   •   Back in three days")
+
+func tune_entry() -> Array:
+	var hint: String = "Look beside the Copper Hare step on foot. "+NAMES[choice]+" is pawing at something."
+	if scrap:
+		hint="Take the scrap of music to Niamh on the left inside the Copper Hare. Ring the low and high bells in the order on the page."
+	if duet:
+		hint="The tune plays on your first sailing each day. Niamh knows the whole piece now."
+	return ["The Missing Bar","First sailing chimes" if duet else ("Find Niamh" if scrap else "Visit "+NAMES[choice]),duet,hint]
+
+func key(g) -> void:
+	var left := Input.is_action_just_pressed("move_left")
+	if not left and not Input.is_action_just_pressed("move_right"):
+		return
+	missed=int(not left)!=BAR[note]
+	if missed:
+		g.sound.play("till",0.24,0.65)
+		return
+	ring(g,note)
+	note+=1
+	if note==BAR.size():
+		g._advance_scene()
+
+func ring(g,i: int) -> void:
+	g.sound.play("bell",0.42,0.8 if BAR[i]==0 else 1.2)
+
+func sail(g) -> void:
+	if duet and played_day!=g._day():
+		played_day=g._day()
+		chime_time=0.0
+		ring(g,0)
+
+func tick(g,delta: float) -> void:
+	var before := floori(chime_time/0.31)
+	chime_time+=delta
+	var index := floori(chime_time/0.31)
+	if index>=BAR.size():
+		chime_time=-1.0
+	elif index>before:
+		ring(g,index)
+
+func music(g,beat: Array) -> void:
+	var o=g.overlay
+	o.draw_texture_rect_region(g.Town.ROOMS,Rect2(0,0,960,386),Rect2(20,22,1020,410))
+	o.draw_rect(Rect2(0,0,960,386),Color("#20182077"))
+	o.draw_rect(Rect2(36,65,238,238),g.GOLD)
+	g.book.portrait(g,11,Rect2(40,69,230,230))
+	o.draw_rect(Rect2(307,48,619,286),g.INK)
+	o.draw_rect(Rect2(312,53,609,276),Color("#ffebbc"))
+	g._label(Vector2(346,94),"THE LAST CROSSING     /     For Niamh",23,g.INK)
+	for j in 5:
+		o.draw_rect(Rect2(337,134+18*j,556,2),Color("#ad7c5e"))
+	for j in BAR.size():
+		var x := 350+j*92
+		var y := 205-54*int(BAR[j])
+		var ink: Color=Color("#196c5c") if j<note else g.INK
+		if j==note and g.chapter.beat==1:
+			o.draw_rect(Rect2(x-5,110,76,165),Color("#ffa34b88"))
+		o.draw_circle(Vector2(x+27,y),11,ink)
+		o.draw_rect(Rect2(x+34,y-39,5,40),ink)
+		g._label(Vector2(x,258),"LEFT" if BAR[j]==0 else "RIGHT",18,ink)
+	var label := "Low bell  /  Left                 High bell  /  Right"
+	if missed:
+		label="Try the marked bell again"
+	elif note==BAR.size():
+		label="All six notes   •   The first boat home"
+	g._label(Vector2(348,307),label,19,g.INK)
+	g._draw_story(beat[0],beat[1])
 
 func draw(g) -> void:
 	if not g.van_owned:
