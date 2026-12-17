@@ -840,6 +840,9 @@ func bakery_progression() -> void:
 		g.loaves = 0
 		g._bake()
 		verify(g.loaves==0 and g.kitchen.batch==level)
+		verify(is_equal_approx(g.kitchen.bread_at-g.minutes,2.0*[12,10,8,6,4][level-1]))
+		g.kitchen.restore(g.kitchen.save())
+		verify(g.kitchen.bake_seconds==b.batch_seconds())
 		g.minutes=g.kitchen.bread_at
 		g._bake()
 		verify(g.loaves == level and g.yeast == 5-level and g.flour_bags == 6-level)

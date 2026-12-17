@@ -41,6 +41,8 @@ func oven_action(g) -> String:
 	var count := batch(g)
 	if count>mini(g.flour_bags,g.yeast):
 		return "Bake with cupboard supplies"
+	if count>1:
+		return "Bake %d loaves   •   %ds"%[count,g.bakery.batch_seconds()]
 	return "Bake bread"
 
 

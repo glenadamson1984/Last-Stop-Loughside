@@ -71,6 +71,10 @@ func capacity() -> int:
 	return BATCH[level-1]
 
 
+func batch_seconds() -> int:
+	return 14-2*level
+
+
 func drivers() -> int:
 	return int(staff >= 3)+int(staff >= 5)
 
@@ -289,7 +293,7 @@ func draw(g) -> void:
 	match row:
 		0:
 			title = NAMES[mini(4,level)]
-			detail = ["Bake up to two loaves per visit. Each loaf still uses one flour and one yeast. Sell your bread or deliver it yourself.",
+			detail = ["Kelly fits a second rack overnight. Bake two loaves in 10 seconds with two flour and two yeast. You'll still do the deliveries.",
 				"Open the shop east of the cottage. Bake three at once, hire two bakers and take bulk orders. You still deliver the crates to Niall.",
 				"Four loaves per batch. A fleet van comes with the depot. Hire Paddy to deliver wholesale orders while you explore.",
 				"Five loaves per batch and room for five staff. Hire a third baker and a second driver for two simultaneous van routes.",

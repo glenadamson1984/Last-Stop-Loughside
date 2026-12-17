@@ -6,18 +6,20 @@ const JAM_PRICE := 9
 const JAM_SECONDS := 15
 var batch := 0
 var bread_at := -1.0
+var bake_seconds := 12
 var jam_at := -1.0
 var bread_rang := false
 var jam_rang := false
 
 
 func save() -> Dictionary:
-	return {"batch":batch,"bread_at":bread_at,"jam_at":jam_at,"bread_rang":bread_rang,"jam_rang":jam_rang}
+	return {"batch":batch,"bread_at":bread_at,"bake_seconds":bake_seconds,"jam_at":jam_at,"bread_rang":bread_rang,"jam_rang":jam_rang}
 
 
 func restore(state: Dictionary) -> void:
 	batch=clampi(state.get("batch",0),0,5)
 	bread_at=state.get("bread_at",-1.0)
+	bake_seconds=clampi(state.get("bake_seconds",12),4,12)
 	jam_at=state.get("jam_at",-1.0)
 	bread_rang=state.get("bread_rang",false)
 	jam_rang=state.get("jam_rang",false)
@@ -74,7 +76,8 @@ func oven(g) -> void:
 		g.cupboard.stock[key]=g.cupboard.stock.get(key,0)-(count-carried)
 	batch=count
 	bread_rang=false
-	bread_at=g.minutes+2.0*(14-2*g.bakery.level)
+	bake_seconds=g.bakery.batch_seconds()
+	bread_at=g.minutes+2.0*bake_seconds
 	g._show_notice(oven_hint(g)+"   •   Come back to collect")
 
 
@@ -107,7 +110,54 @@ func preserve(g) -> void:
 	g._show_notice("Making jam   •   Come back in %ds"%JAM_SECONDS)
 
 
+func draw_rack(g, centre: Vector2, count: int, width: int) -> void:
+	var start := centre-Vector2(width/2.0,0)
+	var progress := clampf(1.0-(bread_at-g.minutes)/(2.0*bake_seconds),0,1)
+	var hot: bool=count>0 and g.minutes<bread_at
+	g.draw_rect(Rect2(start-Vector2(0,10),Vector2(width,11)),Color("#291923"))
+	for row in 3:
+		for x in range(1+4*(row%2),width-1,8):
+			var brick := Rect2(start+Vector2(x,row*3-9),Vector2(mini(7,width-x-1),2))
+			g.draw_rect(brick,Color("#522a28") if row==1 else Color("#40212a"))
+	for y in 6:
+		var glow: float=0.16+0.055*y+0.035*sin(g.time*5) if hot else 0.12
+		g.draw_rect(Rect2(start+Vector2(0,y-6),Vector2(width,1)),Color(1,0.32,0.04,glow))
+	g.draw_rect(Rect2(start,Vector2(width,1)),Color("#b87643"))
+	for i in count:
+		var spacing := minf(13.0,(width-2.0)/count)
+		var pos := centre+Vector2(roundf((i-0.5*(count-1))*spacing),0)
+		var half := floori((spacing-1)/2)
+		var h := 3+roundi(3*progress)
+		var crust := Color("#f1d29b").lerp(Color("#d77327"),progress)
+		g.draw_rect(Rect2(pos+Vector2(-half,-h+1),Vector2(half*2,h-1)),Color("#85381e"))
+		g.draw_rect(Rect2(pos+Vector2(1-half,-h),Vector2(half*2-2,h-1)),crust)
+		g.draw_rect(Rect2(pos+Vector2(2-half,-h-1),Vector2(half*2-4,2)),crust.lightened(0.25))
+		for dx in [-2,1]:
+			g.draw_rect(Rect2(pos+Vector2(dx,-h),Vector2(1,2)),Color("#fff1af"))
+			g.draw_rect(Rect2(pos+Vector2(dx-1,1-h),Vector2(1,1)),Color("#ffdf85"))
+
+
+func draw_oven(g) -> void:
+	# Cover the scenery loaves even when the kitchen is empty.
+	draw_rack(g,Vector2(449,65),ceili(batch/2.0) if g.bakery.level>=2 else batch,30)
+	if g.bakery.level<2:
+		return
+	var brass := Color("#c87c39")
+	g.draw_rect(Rect2(436,74,29,18),Color("#261b27"))
+	g.draw_rect(Rect2(437,75,27,16),Color("#453544"))
+	g.draw_rect(Rect2(438,76,25,14),brass,false,1)
+	draw_rack(g,Vector2(450,88),floori(batch/2.0),22)
+	for x in [437,462]:
+		for y in [77,86]:
+			g.draw_rect(Rect2(x,y,3,3),brass)
+			g.draw_rect(Rect2(x,y,2,1),g.GOLD)
+	g.draw_rect(Rect2(443,73,14,3),Color("#542836"))
+	g.draw_rect(Rect2(444,73,12,2),brass)
+	g.draw_rect(Rect2(445,73,10,1),g.GOLD)
+
+
 func draw(g) -> void:
+	draw_oven(g)
 	if not g.storage_seen and not g.legacy.reading:
 		var y := 51+roundi(2*sin(g.time*3))
 		g.draw_rect(Rect2(255,66,59,25),Color("#ffe397"),false,1)
@@ -149,5 +199,5 @@ func draw(g) -> void:
 				var drift := fposmod(g.time*10+n*5,15)
 				g.draw_circle(point+Vector2(3*sin(drift),-drift),2,Color("#fff6e2aa"))
 			g.draw_rect(Rect2(point+Vector2(-13,3),Vector2(26,4)),g.INK)
-			var duration: float = 14-2*g.bakery.level if i==0 else JAM_SECONDS
+			var duration: float = bake_seconds if i==0 else JAM_SECONDS
 			g.draw_rect(Rect2(point+Vector2(-12,4),Vector2(24*clampf(1-(due-g.minutes)/(2*duration),0,1),2)),g.GOLD)
