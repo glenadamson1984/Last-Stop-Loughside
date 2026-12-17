@@ -121,6 +121,8 @@ After Kelly fits double glazing, speak to Sophie inside on an ordinary morning. 
 
 Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
 
+After delivering 12 wholesale loaves, read the red ledger to the right of Niall's shop door for **Good for It**. Future orders need only wages up front. Niall deducts the cost of supplies when you deliver, including your discount for bringing flour. The Accounts screen shows how much you'll collect. Orders already in progress keep their original terms.
+
 Choose **Shift with your flour** to use flour from your backpack first, then the cottage cupboard. Each bag replaces three coins of supplies. Niall provides any shortfall and the yeast. Four bags bring the bill down to seven coins, including wages. Accounts shows the cash margin, so remember to allow for any flour you bought earlier.
 
 After four bags of your flour go into paid orders, look for **Thirteen for the Pier** in Quests. Find Bert near West Pier and follow his story back to the mill. The basket holds a spare loaf for you, then another for every twelve bags contributed in total. If your bag is full, come back later.

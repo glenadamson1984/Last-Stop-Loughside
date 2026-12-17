@@ -228,6 +228,12 @@ const SCENES := {
 		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
 		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
 	],
+	"good_for_it":[
+		["NIALL","Twelve loaves and more. That's long enough to know you'll turn up. Have a look at the first page of my da's ledger.","ledger"],
+		["NIALL","Your granda never had enough for flour on a Monday. Da took it off Friday's takings. The pair of them kept that up for twenty years.","ledger"],
+		["NIALL","And who's the wee lad getting free sweets? Me. Da made your granda take a packet over on the boat so I'd think they came from America.","ledger"],
+		["NIALL","Pay your crew first. From your next shift I'll take the supplies out of the delivery money. Same price. And don't tell my youngsters about the sweets.","ledger"]
+	],
 	"three_home":[
 		["THE LANTERN ROOM","A little hand mirror hangs beside the big lens. On its back, in Grandad's writing, ‘Two from the kitchen. Three from the boat. Means I'm on my way.’","lookout"],
 		["THE LANTERN ROOM","Find the paper lamp Sophie made for the kitchen window. Send three flashes back with the mirror.","lookout"],

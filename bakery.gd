@@ -24,6 +24,10 @@ var level := 1
 const SIGNS := ["Rising Tide","Cookie's Crust"]
 const OPENING := "Hang the bakery sign"
 const DOZEN := "Thirteen for the Pier"
+const SLATE := "Good for It"
+const BOOK := Vector2(237,219)
+const OFFER := "Read Niall's ledger"
+var terms := false
 const BASKET := Vector2(124,419)
 const ASK := "Ask Bert about the extra loaf"
 const LIFT := "Lift the mill basket lid"
@@ -62,7 +66,7 @@ var history := []
 
 func save() -> Dictionary:
 	return {"level":level,"sign_id":sign_id,"staff":staff,"day_started":day_started,"quantity":quantity,
-		"contributed":contributed,"tale":tale,"shared":shared,
+		"contributed":contributed,"tale":tale,"shared":shared,"terms":terms,
 		"helped":helped,"lessons":lessons,"griddle":griddle.save(),
 		"stamp":stamp,"stamp_day":stamp_day,"hamper_year":hamper_year,
 		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
@@ -91,6 +95,7 @@ func restore(state: Dictionary) -> void:
 	vans = state.get("vans",0)
 	profit = state.get("profit",0)
 	delivered = state.get("delivered",0)
+	terms=state.get("terms",false) and delivered>=12
 	history = state.get("history",[]).duplicate(true)
 	current = state.get("current",{}).duplicate()
 	if quantity and current.is_empty():
@@ -166,6 +171,14 @@ func costs(own := 0) -> int:
 	return ORDER[staff]*UNIT_COST + staff*WAGE - own*3
 
 
+func upfront(own := 0) -> int:
+	return staff*WAGE if terms else costs(own)
+
+
+func outstanding(order: Dictionary) -> int:
+	return order.ingredients if order.get("on_slate",false) else 0
+
+
 func seconds() -> int:
 	return ceili(ORDER[staff]/float(maxi(1,staff-drivers())))*RATE[staff]
 
@@ -195,8 +208,10 @@ func blocked(g) -> String:
 			var own := supplied(g)
 			if row==3 and not own:
 				return "Mill some wheat or start a standard shift."
-			if g.coins < costs(own):
-				return "Save another %d coins for ingredients and wages." % (costs(own)-g.coins)
+			if g.coins < upfront(own):
+				if delivered>=12 and not terms:
+					return "Read the ledger outside Niall's shop to pay for supplies on delivery."
+				return "Save another %d coins for %s." % [upfront(own)-g.coins,"wages" if terms else "ingredients and wages"]
 	return ""
 
 
@@ -225,7 +240,7 @@ func purchase(g) -> void:
 			g.flour_bags-=carried
 			if own>carried:
 				g.cupboard.stock.flour_bags-=own-carried
-			g.coins -= costs(own)
+			g.coins -= upfront(own)
 			day_started = g._day()
 			quantity = ORDER[staff]
 			vans = drivers()
@@ -240,7 +255,7 @@ func purchase(g) -> void:
 func settle(g) -> void:
 	if quantity == 0 or g.minutes < finish:
 		return
-	var pay: int = current.sales
+	var pay: int = current.sales-outstanding(current)
 	var before := contributed
 	contributed+=current.get("own",0)
 	delivered += quantity
@@ -260,6 +275,8 @@ func settle(g) -> void:
 			g.tracked=DOZEN
 	elif tale==2 and floori(before/12.0)<floori(contributed/12.0):
 		g._show_notice("+%d coins   •   Spare bread at the mill"%pay)
+	elif delivered>=12 and delivered-history[0].loaves<12:
+		g._show_notice("+%d coins   •   Look for a red ledger outside Niall's shop"%pay)
 
 
 func spare() -> int:
@@ -405,7 +422,7 @@ func status(minutes: float) -> String:
 
 func receipt(day: int, count: int, vehicles: int, own := 0) -> Dictionary:
 	return {"day":day,"loaves":count,"ingredients":count*UNIT_COST-own*3,"own":own,
-		"wages":staff*WAGE,"sales":count*PRICE,"vehicles":vehicles}
+		"wages":staff*WAGE,"sales":count*PRICE,"vehicles":vehicles,"on_slate":terms}
 
 
 func margin(order: Dictionary) -> int:
@@ -429,7 +446,7 @@ func draw_accounts(g) -> void:
 		var route: String = ["Deliver by hand","Paddy drives","Paddy and Orla drive"][order.vehicles]
 		g._label(Vector2(58,187),"%d loaves    •    %s" % [order.loaves,route],18)
 		g._label(Vector2(58,211),"Paid up front" if quantity else "Needed up front",15,MINT)
-		var outlay := "%d coins" % (order.ingredients+order.wages)
+		var outlay := "%d coins" % (order.ingredients+order.wages-outstanding(order))
 		if order.get("own",0)>0:
 			outlay+=" + %d flour"%order.own
 		g._label(Vector2(201,211),outlay,15,g.IVORY)
@@ -457,6 +474,10 @@ func draw_accounts(g) -> void:
 		hint = action+"   Pin Niall's shop and resume to deliver your crate"
 	elif quantity:
 		hint = "Resume play to keep the shift moving."
+	if staff:
+		var bill := current if quantity else receipt(g._day(),ORDER[staff],drivers(),supplied(g))
+		if outstanding(bill) and not awaiting_drop(g.minutes):
+			hint="Niall keeps %d for supplies. You collect %d coins."%[bill.ingredients,bill.sales-bill.ingredients]
 	g._label(Vector2(40,505),hint,17,MINT)
 	g._label(Vector2(741,505),hide+"   Back to bakery",16,g.GOLD)
 
@@ -520,9 +541,17 @@ func draw(g) -> void:
 			title="Your flour   /   %d loaves"%ORDER[staff]
 			detail="Use %d from your bag and %d from the cupboard. Each bag saves 3 coins. Niall supplies yeast and any missing flour."%[mini(own,g.flour_bags),maxi(0,own-g.flour_bags)]
 			detail+=" Pay %d coins including wages. Receive %d on delivery. Net gain is %d coins before the cost of your stock."%[bill,ORDER[staff]*PRICE,ORDER[staff]*PRICE-bill]
+	if row>=2 and staff and terms:
+		var supplied_flour := supplied(g)
+		title="Niall's ledger   /   %d loaves"%ORDER[staff]
+		detail="Flour from bag %d, cupboard %d. "%[mini(supplied_flour,g.flour_bags),maxi(0,supplied_flour-g.flour_bags)] if row==3 else ""
+		detail+="Pay %d in wages now. In %ds the crate is ready. Niall deducts %d for supplies and pays you %d on delivery. Net gain is %d coins."%[upfront(),seconds(),costs(supplied_flour)-upfront(),ORDER[staff]*PRICE-costs(supplied_flour)+upfront(),ORDER[staff]*PRICE-costs(supplied_flour)]
+		detail+=" Your drivers deliver it." if drivers() else " Take it to Niall's door."
 	if row>=2 and quantity>0:
 		title="Wholesale   /   %d loaves"%quantity
 		detail="This order used %d bags of your flour. You paid %d coins for supplies and %d in wages. Niall pays %d coins on delivery."%[current.get("own",0),current.ingredients,current.wages,current.sales]
+		if outstanding(current):
+			detail="You paid %d in wages and used %d bags of your flour. Niall keeps %d for supplies and pays you %d coins on delivery."%[current.wages,current.own,current.ingredients,current.sales-current.ingredients]
 		detail+=" Your drivers take this one." if vans else " Take the finished crate to Niall's shop."
 	g._label(Vector2(446,178),title,22,g.GOLD)
 	g._paragraph(Vector2(446,217),detail,445,18)
@@ -533,7 +562,9 @@ func draw(g) -> void:
 		info="Kelly's crew will finish the work when you sleep."
 	var question := "Confirm purchase?"
 	if row==3:
-		question="Spend %d flour and %d coins?"%[supplied(g),costs(supplied(g))]
+		question="Spend %d flour and %d coins?"%[supplied(g),upfront(supplied(g))]
+	elif row==2 and terms:
+		question="Pay %d in wages and settle supplies on delivery?"%upfront()
 	if row==0 and g.works.logs(g,3)>g.wood:
 		question="Use %d wood from the cupboard and pay?"%(g.works.logs(g,3)-g.wood)
 	g.PauseBoard.fit(g,Vector2(40,483),question+"    E / A   Yes     •     Esc / B   Cancel" if confirm else info,874,17,g.GOLD if confirm else MINT)
@@ -694,6 +725,39 @@ func opening_film(g,beat: Array) -> void:
 	if n==1:
 		o.draw_rect(Rect2(42,477,880,38),Color("#142832"))
 		g._label(Vector2(48,502),"Left / Right    Choose a name       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Hang this sign",18,g.GOLD)
+
+
+func ledger(g) -> void:
+	if terms or delivered<12:
+		return
+	g.draw_rect(Rect2(BOOK-Vector2(9,10),Vector2(18,12)),Color("#522f31"))
+	g.draw_rect(Rect2(BOOK-Vector2(9,12),Vector2(18,6)),Color("#b36a38"))
+	g.draw_rect(Rect2(BOOK-Vector2(7,14),Vector2(14,8)),g.IVORY)
+	g.draw_rect(Rect2(BOOK-Vector2(7,15),Vector2(14,7)),Color("#ae2845"))
+	g.draw_rect(Rect2(BOOK-Vector2(5,15),Vector2(1,7)),g.GOLD)
+	g.draw_circle(BOOK-Vector2(0,23+sin(g.time*4)*2),2.5,g.GOLD)
+
+
+func ledger_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var ink:=Color("#523335")
+	o.draw_rect(Rect2(0,0,960,540),Color("#301e2a"))
+	for i in 12:
+		o.draw_rect(Rect2(0,31*i,960,29),Color("#764634") if i%2 else Color("#814b34"))
+	o.draw_rect(Rect2(95,18,770,329),Color("#88223c"))
+	for side in 2:
+		var x:=111+side*374
+		o.draw_rect(Rect2(x,29,365,307),Color("#f6dfaa"))
+		for j in 6:
+			o.draw_rect(Rect2(x+19,96+37*j,327,1),Color("#cfa785"))
+		g._label(Vector2(x+24,73),["WEST PIER   /   1958","BAKERY   /   TODAY"][side],21,ink)
+		var lines: Array=["Flour and yeast","Paid on delivery","One packet of sweets","For the wee lad","No charge"] if not side else [SIGNS[sign_id-1] if sign_id else "Village bakery","%d loaves delivered"%delivered,"Wages paid first","Supplies off the bill","Good for it"]
+		for j in (5 if side==0 else mini(5,2+g.chapter.beat)):
+			g._label(Vector2(x+24,126+37*j),lines[j],19,ink)
+	if g.chapter.beat>=3:
+		o.draw_rect(Rect2(592,284,169,41),Color("#aa3646"),false,3)
+		g._label(Vector2(610,312),"APPROVED",22,Color("#aa3646"))
+	g._draw_story(beat[0],beat[1])
 
 
 func draw_shop(g) -> void:

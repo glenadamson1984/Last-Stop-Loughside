@@ -1517,6 +1517,11 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed=="good_for_it":
+		bakery.terms=true
+		book.greet("Niall",_day())
+		if tracked==bakery.SLATE:
+			tracked=""
 	if completed=="three_home":
 		coast_trip.window.answered=true
 		if tracked==coast_trip.window.TITLE:
@@ -1746,6 +1751,8 @@ func _chapter_action() -> String:
 		return "Manage bakery" if bakery.sign_id else bakery.OPENING
 	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
 		return "Deliver wholesale crate"
+	if bakery.delivered>=12 and not bakery.terms and player.distance_to(bakery.BOOK)<17:
+		return bakery.OFFER
 	var bread_story := bakery.dozen_action(self)
 	if bread_story!="":
 		return bread_story
@@ -1843,6 +1850,9 @@ func _chapter_interact(action: String) -> void:
 		return
 	if action==orders.FIT:
 		_start_scene("two_rings")
+		return
+	if action==bakery.OFFER:
+		_start_scene("good_for_it")
 		return
 	if action in [bakery.ASK,bakery.LIFT,bakery.TAKE]:
 		bakery.dozen_meet(self)
@@ -2032,7 +2042,7 @@ func _objective_berth() -> Vector2:
 		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
 	if tracked==fields.FRIEND:
 		return EAST_BERTH
-	if tracked in [fields.TITLE,bakery.DOZEN,bakery.griddle.TITLE]:
+	if tracked in [fields.TITLE,bakery.DOZEN,bakery.SLATE,bakery.griddle.TITLE]:
 		return WEST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
@@ -2102,6 +2112,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
+	if tracked==bakery.SLATE:
+		return bakery.BOOK
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
 	if tracked==bakery.griddle.TITLE:
@@ -2983,6 +2995,7 @@ func _draw_bakery_landmarks() -> void:
 	fields.planter(self)
 	draw_texture_rect_region(FARM, Rect2(123, 336, 65, 79), Rect2(45, 25, 436, 541))
 	bakery.draw_basket(self)
+	bakery.ledger(self)
 
 
 func _draw_motor_row() -> void:
@@ -3762,6 +3775,8 @@ func _draw_hud() -> void:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
+			elif tracked==bakery.SLATE:
+				objective="Read Niall's ledger"
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
 			elif tracked==bakery.griddle.TITLE:
@@ -4015,6 +4030,9 @@ func _draw_journal() -> void:
 
 func _draw_cutscene() -> void:
 	var beat := chapter.current()
+	if chapter.scene=="good_for_it":
+		bakery.ledger_film(self,beat)
+		return
 	if chapter.scene=="three_home":
 		coast_trip.window.landscape(self,beat)
 		return

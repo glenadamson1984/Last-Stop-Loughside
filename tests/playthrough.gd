@@ -1077,6 +1077,34 @@ func bakery_progression() -> void:
 	verify(b.history.size()==5 and b.history[0].vehicles==2 and b.history[4].loaves==7)
 	verify(b.delivered==75 and b.profit==240)
 	print("PASS wholesale accounts, old save migration and five-shift history")
+	b.terms=true
+	b.row=3
+	g.flour_bags=3
+	g.coins=15
+	g.minutes+=1440
+	b.purchase(g)
+	b.purchase(g)
+	verify(b.quantity==20 and g.coins==0 and g.flour_bags==0)
+	reload_game()
+	verify(b.terms and b.outstanding(b.current)==71)
+	g.minutes=b.finish
+	b.tick(g)
+	b.tick(g)
+	verify(g.coins==89 and b.profit==314 and b.history[0].sales==160)
+	verify(b.outstanding({"ingredients":80})==0)
+	g.minutes+=1440
+	b.terms=false
+	b.row=2
+	g.coins=95
+	b.purchase(g)
+	b.purchase(g)
+	verify(g.coins==0 and b.quantity==20)
+	b.terms=true
+	reload_game()
+	g.minutes=b.finish
+	b.tick(g)
+	verify(g.coins==160 and b.profit==379)
+	print("PASS Niall settles supplies after a reload without deducting flour twice")
 	verify(g._can_walk(b.DOOR) and not g._can_walk(b.WALL.get_center()))
 	g.player = b.DOOR
 	var float_before: int=g.coins
