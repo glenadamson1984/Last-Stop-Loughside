@@ -2720,8 +2720,36 @@ func run() -> void:
 	await tap()
 	check(g.coins==book_cash+10 and g.library.step==2,"Collect the tenner in the binding")
 	await tap()
-	check(g.library.pages==1 and g.conversation.contains("timetable"),"Read Mabel's first page")
+	check(g.library.pages==1 and g.conversation.contains("timetable"),"Open the first page at school")
 	await tap()
+	await tap(KEY_ESCAPE)
+	await tap(KEY_J)
+	check(g.book.page=="Quests","Open the quest journal")
+	var list_at_school: Array=g.book.quests(g)
+	var library_row: int=list_at_school.map(func(entry): return entry[0]).find(g.library.TITLE)
+	var previous_row: int=g.book.row
+	await tap(KEY_LEFT)
+	check(g.book.row==maxi(0,previous_row-10),"Page back through the journal")
+	await tap(KEY_RIGHT)
+	check(g.book.row==mini(list_at_school.size()-1,maxi(0,previous_row-10)+10),"Page forward through the journal")
+	for step in absi(g.book.row-library_row):
+		await tap(KEY_DOWN if library_row>g.book.row else KEY_UP)
+	await shot("quest_library")
+	var time_at_school: float=g.minutes
+	var active_before_reading: String=g.tracked
+	await tap(KEY_J)
+	await shot("page_one")
+	await tap(KEY_RIGHT)
+	check(g.book.reading==0 and g.library.pages==1,"Keep future library stories locked")
+	await tap(KEY_B)
+	check(g.book.reading==-1 and g.book.row==library_row and g.tracked==active_before_reading and g.minutes==time_at_school,"Close the book without changing quest, selection or time")
+	for tab in 3:
+		await tap(KEY_R)
+	check(g.book.page=="Calendar" and g.library.reminder(g._day()).contains("Day 6 next year"),"Show next year's library date without marking last spring")
+	await shot("next_story")
+	await tap(KEY_R)
+	await tap(KEY_ESCAPE)
+	check(g.screen==g.Screen.PLAY and g.library.pages==1,"Read Mabel's first page")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

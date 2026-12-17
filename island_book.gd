@@ -32,6 +32,8 @@ var wishes := {}
 var party := preload("res://birthday_cards.gd").new()
 var page := ""
 var row := 0
+var reading := -1
+const PAGE_SIZE := 10
 var prior := []
 
 
@@ -106,6 +108,7 @@ func save() -> Dictionary:
 
 
 func restore(state: Dictionary) -> void:
+	reading=-1
 	chatting=""
 	gifts=state.get("gifts",{}).duplicate()
 	hearts = state.get("hearts",{}).duplicate()
@@ -282,6 +285,16 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.library.TITLE:
+		return "EASTSHORE    /    MABEL"
+	if title==g.coast_trip.window.TITLE:
+		return "FAMILY    /    SOPHIE"
+	if title==g.kitchen.EARLY:
+		return "FAMILY    /    LAURA"
+	if title==g.coast_trip.CALL:
+		return "BEACON ISLAND    /    MALACHY"
+	if title==g.bakery.SLATE:
+		return "BAKERY    /    NIALL"
 	if title==g.festival.CINEMA:
 		return "FAMILY    /    COOKIE & SOPHIE"
 	if title==g.orders.TIN:
@@ -330,6 +343,14 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.library.TITLE:
+		return "10 coins and four stories to collect"
+	if title==g.coast_trip.window.TITLE:
+		return "A light to guide the ferry home"
+	if title==g.kitchen.EARLY:
+		return "Bake a batch while you sleep"
+	if title==g.bakery.SLATE:
+		return "Pay for supplies on delivery"
 	if title==g.festival.CINEMA:
 		return "A home movie from the old West Pier"
 	if title==g.orders.TIN:
@@ -442,6 +463,7 @@ func current(g) -> String:
 
 
 func open_page(g, title: String) -> void:
+	reading=-1
 	page = title
 	row = 0
 	if page=="Calendar":
@@ -491,6 +513,15 @@ func visit_hint(g) -> String:
 
 
 func handle(g) -> void:
+	if page=="Quests" and reading>=0:
+		if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("journal"):
+			reading=-1
+		elif Input.is_action_just_pressed("move_left"):
+			reading=wrapi(reading-1,0,g.library.pages)
+		elif Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("interact"):
+			reading=wrapi(reading+1,0,g.library.pages)
+		g._redraw()
+		return
 	if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag") or (page == "Map" and Input.is_action_just_pressed("chart")):
 		if page=="Map" and not prior.is_empty():
 			cancel_preview(g)
@@ -520,7 +551,13 @@ func handle(g) -> void:
 			page = "Postcards" if page=="Friends" else "Friends"
 	elif page == "Quests":
 		var list := quests(g)
-		if Input.is_action_just_pressed("move_up"):
+		if Input.is_action_just_pressed("journal") and list[row][0]==g.library.TITLE and g.library.pages:
+			reading=g.library.pages-1
+		elif Input.is_action_just_pressed("move_left"):
+			row=maxi(0,row-PAGE_SIZE)
+		elif Input.is_action_just_pressed("move_right"):
+			row=mini(list.size()-1,row+PAGE_SIZE)
+		elif Input.is_action_just_pressed("move_up"):
 			row = wrapi(row-1,0,list.size())
 		elif Input.is_action_just_pressed("move_down"):
 			row = wrapi(row+1,0,list.size())
@@ -540,6 +577,9 @@ func handle(g) -> void:
 
 
 func draw(g) -> void:
+	if page=="Quests" and reading>=0:
+		g.library.album(g,reading)
+		return
 	if page=="Calendar":
 		g.Calendar.draw(g)
 		return
@@ -584,24 +624,26 @@ func draw(g) -> void:
 		var choice: Array = list[row]
 		var active := current(g)
 		g._label(Vector2(306,62),"Quest %d / %d" % [row+1,list.size()],14,MINT)
-		var first := clampi(row-5,0,maxi(0,list.size()-10))
-		for i in range(first,mini(list.size(),first+10)):
+		var first := clampi(row-5,0,maxi(0,list.size()-PAGE_SIZE))
+		for i in range(first,mini(list.size(),first+PAGE_SIZE)):
 			var y := 111+39*(i-first)
 			if row == i:
 				o.draw_rect(Rect2(44,y-27,368,38),Color("#365b5e"))
-			g._label(Vector2(57,y),list[i][0],18,g.GOLD if row==i else g.IVORY)
+			g.PauseBoard.fit(g,Vector2(57,y),list[i][0],263,18,g.GOLD if row==i else g.IVORY)
 			var status := "DONE" if list[i][2] else ("ACTIVE" if list[i][0]==active else "OPEN")
 			g._label(Vector2(327,y),status,14,MINT if status=="DONE" else g.GOLD)
 		o.draw_rect(Rect2(435,86,481,362),PAPER)
 		g._label(Vector2(460,114),category(g,choice[0]),14,MINT)
-		g._label(Vector2(460,148),choice[0],25,g.GOLD)
+		g.PauseBoard.fit(g,Vector2(460,148),choice[0],430,25,g.GOLD)
 		g._paragraph(Vector2(460,186),choice[1],430,21)
 		g._paragraph(Vector2(460,252),choice[3],426,17)
 		o.draw_line(Vector2(460,359),Vector2(890,359),Color("#43616a"))
-		g._label(Vector2(460,386),benefit(g,choice[0]),17,g.GOLD)
+		g.PauseBoard.fit(g,Vector2(460,386),benefit(g,choice[0]),430,17,g.GOLD)
 		var action := "Completed" if choice[2] else "E / A   Track and view on map"
 		if choice[0]==g.petition.TITLE and g.petition.renewed and not g.chapter.playing():
 			action="E / A   Replay the ending"
+		if choice[0]==g.library.TITLE and g.library.pages:
+			action="J / X   Read pages" if choice[2] else "J / X   Read pages    •    E / A   Track"
 		g._label(Vector2(460,418),action,17,MINT)
-		g._label(Vector2(44,507),"Up / Down   Choose quest      •      M / View   Map",16,MINT)
+		g._label(Vector2(44,507),"Up / Down   Choose     •     Left / Right   Page     •     M / View   Map",16,MINT)
 	g._label(Vector2(779,507),"Esc / B   Back",16,g.GOLD)

@@ -39,6 +39,24 @@ func unlocked(g) -> bool:
 	return step>0 or maxi(g.book.hearts.get("Dr Dev",0),g.book.hearts.get("Mabel",0))>=2
 
 
+func next_day(today: int) -> int:
+	if step!=2 or pages==PAGES.size():
+		return -1
+	return maxi(today,last+7) if pages else today
+
+
+func reminder(today: int) -> String:
+	var day:=next_day(today)
+	if day<0:
+		return ""
+	if day==today:
+		return "School book box   •   New page today"
+	var date: String="Day %d"%(day%112+1)
+	if floori(day/112.0)>floori(today/112.0):
+		date+=" next year"
+	return "School book box   •   "+date
+
+
 func entry(g) -> Array:
 	var label: String=["Find Mabel at Harbour Surgery.","Return the book at school.","%d / 4 library pages"%pages][step]
 	var hint: String=["Ask Mabel about the book in the waiting room. She stands to the right of Dr Dev.",
@@ -98,6 +116,37 @@ func finish(g) -> void:
 	selected=0
 	g.coins+=10
 	g._show_notice("10 coins   •   Read the first page at the book box")
+
+
+func album(g, page: int) -> void:
+	var o=g.overlay
+	var ink:=Color("#473348")
+	var paper:=Color("#f8e5b6")
+	var jade:=Color("#9ed3bf")
+	o.draw_rect(Rect2(0,0,960,540),g.INK)
+	o.draw_rect(Rect2(58,72,844,390),Color("#0d1a22"))
+	o.draw_rect(Rect2(55,66,844,390),Color("#345274"))
+	o.draw_rect(Rect2(69,79,330,362),paper)
+	o.draw_rect(Rect2(399,79,9,362),Color("#c5915c"))
+	o.draw_rect(Rect2(409,79,476,362),Color("#263c52"))
+	o.draw_rect(Rect2(85,95,298,330),Color("#c5915c"),false,2)
+	g._label(Vector2(113,132),"TRAVELLING LIBRARY",19,ink)
+	o.draw_rect(Rect2(153,155,160,160),ink)
+	if page==3:
+		o.draw_texture_rect_region(g.Civic.CLASSROOM,Rect2(157,159,152,152),Rect2(135,0,190,190))
+		g.penny.boat(o,Vector2(232,269),4)
+	else:
+		g.book.portrait(g,[18,17,16][page],Rect2(157,159,152,152))
+	g._label(Vector2(119,354),WRITERS[page],23,ink)
+	g._label(Vector2(119,390),"EASTSHORE   /   No. 078",15,Color("#a53240"))
+	g._label(Vector2(446,139),["The timetable","Twelve hens","Special delivery","Spelling test"][page],28,g.GOLD)
+	g._paragraph(Vector2(446,195),PAGES[page],397,20)
+	o.draw_line(Vector2(446,367),Vector2(846,367),jade,1)
+	g._label(Vector2(446,407),"Page %d    •    %d / 4 found"%[page+1,pages],17,jade)
+	for i in 4:
+		o.draw_rect(Rect2(750+i*25,390,15,19),g.GOLD if i==page else (jade if i<pages else Color("#516470")))
+	g._label(Vector2(69,503),"Left / Right    Turn page" if pages>1 else reminder(g._day()),18,jade)
+	g._label(Vector2(670,503),"Esc / B    Back to quests",17,g.GOLD)
 
 
 func box(g) -> void:

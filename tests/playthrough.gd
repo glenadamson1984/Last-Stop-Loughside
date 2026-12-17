@@ -60,7 +60,7 @@ func test() -> void:
 	fog_line()
 	friendships()
 	hugh_timber()
-	birthdays()
+	await birthdays()
 	climate()
 	bedtime()
 	await festival_rest()
@@ -594,16 +594,36 @@ func birthdays() -> void:
 	verify(g.coins==pocket+10 and g.library.step==2)
 	var before_pages=g.book.hearts.duplicate()
 	for page in 4:
+		verify(g.library.next_day(g._day())==g._day())
 		g._interact()
 		g._interact()
 		reload_game()
 		verify(g.library.pages==page+1 and g.library.selected==page)
+		if page<3:
+			verify(g.library.next_day(g._day())==g._day()+7)
 		g.minutes+=6*1440
 		g._interact()
 		g._interact()
 		verify(g.library.pages==page+1)
 		g.minutes+=1440
 	verify(g.book.hearts==before_pages and not g.tracked and g.library.entry(g)[2])
+	verify(g.library.next_day(g._day())==-1)
+	g.screen=g.Screen.PAUSE
+	g.book.open_page(g,"Quests")
+	g.book.row=g.book.quests(g).map(func(entry): return entry[0]).find(g.library.TITLE)
+	verify(g.book.row>=0)
+	g.set_physics_process(true)
+	await pad(JOY_BUTTON_X)
+	verify(g.book.reading==3)
+	await key(KEY_RIGHT)
+	verify(g.book.reading==0)
+	await pad(JOY_BUTTON_DPAD_LEFT)
+	verify(g.book.reading==3)
+	await key(KEY_B)
+	verify(g.book.reading==-1 and g.book.page=="Quests" and g.library.pages==4)
+	g.set_physics_process(false)
+	g.book.page=""
+	g.screen=g.Screen.PLAY
 	g.room=g.Room.OUTSIDE
 	print("PASS four weekly library pages, no duplicate tenner or remote friendship")
 	for i in 4:

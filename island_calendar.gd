@@ -126,6 +126,8 @@ static func visit(g) -> int:
 			site="Niall's shop"
 		elif mail(g,day)=="Friday post":
 			site="Red postbox"
+		elif g.library.next_day(g._day())==g._day()-g._day()%112+day:
+			site=g.Civic.TITLES[0]
 		else:
 			return -1
 	var sites: Array = g._destinations()
@@ -142,6 +144,7 @@ static func draw(g) -> void:
 	var start := focus-focus%28
 	var season := floori(focus/28.0)
 	var today: int = g._day()%112
+	var issue: int=g.library.next_day(g._day())
 	var accents := [Color("#99d7ab"),Color("#ffe09c"),Color("#ffa57d"),Color("#b0d8f9")]
 	var accent: Color = accents[season]
 	o.draw_rect(Rect2(0,0,960,540),g.INK)
@@ -190,6 +193,12 @@ static func draw(g) -> void:
 			for x in 3:
 				var at := p+Vector2(53+x*5,12)
 				o.draw_line(at,at+Vector2(-3,7),Color("#85c7ed"),2)
+		if issue==g._day()-today+day:
+			var cover:=p+Vector2(58,27)
+			o.draw_rect(Rect2(cover,Vector2(14,17)),Color("#86bddf"))
+			o.draw_rect(Rect2(cover+Vector2(3,1),Vector2(10,15)),Color("#346394"))
+			o.draw_rect(Rect2(cover+Vector2(5,4),Vector2(6,4)),g.GOLD)
+			o.draw_rect(Rect2(cover+Vector2(2,13),Vector2(12,3)),g.IVORY)
 	o.draw_rect(Rect2(621,62,298,392),b.PAPER)
 	g._label(Vector2(641,95),g.RoundBook.DAYS[focus%7]+"    /    Day "+str(focus+1),19,g.GOLD)
 	g._label(Vector2(641,125),g.SEASONS[season]+" "+str(focus%28+1)+("    •    Today" if today==focus else ""),17,b.MINT)
@@ -250,4 +259,6 @@ static func draw(g) -> void:
 			g._label(Vector2(641,309),"C / Y    Play Five Little Bells",16,g.GOLD)
 	if visit(g)>=0:
 		g._label(Vector2(641,428),"M / View    Locate on map",16,g.GOLD)
+	if issue>=0:
+		g.PauseBoard.fit(g,Vector2(621,476),g.library.reminder(g._day()),298,16,g.GOLD if issue==g._day() else b.MINT)
 	g._label(Vector2(43,502),"Arrows / D-pad   Browse days      •      E / A   Today      •      Esc / B   Back",17,b.MINT)
