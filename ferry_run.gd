@@ -647,6 +647,9 @@ func _physics_process(delta: float) -> void:
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
+	if Input.is_action_just_pressed("chat") and not _dialogue_open() and Family.by_picture(self):
+		chapter.start("seventh_passenger")
+		return
 	if Input.is_action_just_pressed("chat") and not _dialogue_open() and fog.offer(self):
 		tracked=fog.TITLE
 		_show_notice("Harbour fund   •   Light three buoys for 15 coins")
@@ -1387,6 +1390,11 @@ func _advance_scene(skip: bool = false) -> void:
 			"relit":
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
+		return
+	if completed=="seventh_passenger":
+		if not petition.framed:
+			petition.framed=true
+			_show_notice("The seventh passenger   •   Picture hung at home")
 		return
 	if completed in ["council_notice","council_return"]:
 		petition.complete(self,completed)
@@ -3231,6 +3239,8 @@ func _draw_hud() -> void:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
 		if room==Room.HOME:
+			if petition.renewed and not petition.framed:
+				objective="Find Sophie in the garden" if Family.outside(self) else "Show Sophie the drawing"
 			if chapter.step==Chapter.Step.OVEN and book.current(self)==Chapter.TITLE:
 				objective=chapter.objective(self)
 			detail="Cupboard    %d / %d    •    Above the rug" % [cupboard.used(),cupboard.capacity(self)]
@@ -3271,7 +3281,9 @@ func _draw_hud() -> void:
 	if cast_time>=bite_at and cast_time>=0:
 		detail = "Brass reel   •   Three green stops" if catches.awards>0 else "Three green stops land the catch"
 	var neighbour := _chat_target()
-	if neighbour>=0:
+	if Family.by_picture(self):
+		detail+=("    Y  " if controller else "    C  ")+"View picture"
+	elif neighbour>=0:
 		var greeting := "Birthday wishes" if Calendar.due(self,_resident_name(neighbour)) else "Chat"
 		if neighbour>=31:
 			greeting="Pet Cookie" if neighbour==34 else "Talk to "+_resident_name(neighbour)
@@ -3405,6 +3417,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
+		return
+	if cue=="drawing":
+		Family.drawing(self,beat,progress)
 		return
 	if cue=="fog":
 		fog.film(self,beat,progress)

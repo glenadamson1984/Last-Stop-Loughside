@@ -24,6 +24,7 @@ var started := false
 var names := 0
 var breakfasts := 0
 var renewed := false
+var framed := false
 var ending := {}
 var replay := false
 
@@ -70,7 +71,7 @@ func credits(g) -> void:
 
 
 func save() -> Dictionary:
-	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed,"ending":ending.duplicate()}
+	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed,"framed":framed,"ending":ending.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
@@ -78,6 +79,7 @@ func restore(state: Dictionary) -> void:
 	names=int(state.get("names",0)) & ALL
 	breakfasts=clampi(state.get("breakfasts",0),0,3)
 	renewed=state.get("renewed",false)
+	framed=renewed and state.get("framed",false)
 	ending=state.get("ending",{}).duplicate()
 	replay=false
 
@@ -127,7 +129,7 @@ func complete(g, scene: String) -> void:
 		renewed=true
 		g.tracked=""
 		g.sound.play("bell")
-		g._show_notice("Ferry service renewed    •    School runs continue")
+		g._show_notice("Service renewed    •    Show Sophie the drawing at home")
 
 
 func breakfast_first(g) -> bool:

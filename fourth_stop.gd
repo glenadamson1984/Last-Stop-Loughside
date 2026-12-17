@@ -25,6 +25,12 @@ const SCENES := {
 		["ROSIE","Show them who needs her. Get the six weans at Eastshore to write it themselves. And keep three days of school bread receipts.","notice"],
 		["ROSIE","They'll want the hull and engine signed off by Kelly's crew too. Bring it all back here. We'll make sure they read both sides.","notice"]
 	],
+	"seventh_passenger":[
+		["SOPHIE","That's Ben's boat! He gave me his red pencil to do the stripe. But look, he's missed somebody out.","drawing"],
+		["JOSHUA","I counted all six. Twice. Even the one being sick behind the wheelhouse.","drawing"],
+		["SOPHIE","Cookie! He goes down to the pier every morning. He ought to get a go at steering too.","drawing"],
+		["LAURA","There we are. Seven passengers. Put it up above the wee chest, love. Your grandad kept all your drawings in there.","drawing"]
+	],
 	"council_return":[
 		["DISTRICT COUNCIL","Service renewed. The crossing will remain on the timetable. Please find enclosed one drawing of a ferry, returned as requested.","notice"],
 		["ERIN","Look at the wee light in the kitchen window. Someone's waiting for us.","crossing"],

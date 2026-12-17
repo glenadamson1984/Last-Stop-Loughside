@@ -82,7 +82,81 @@ const AFTER_BELLS := [
 ]
 
 
+static func by_picture(g) -> bool:
+	return g.petition.framed and g.room==g.Room.HOME and g.inside.distance_to(g.kitchen.BIN)<24
+
+
+static func drawing(g,beat: Array,progress: float) -> void:
+	var o=g.overlay
+	var t: float=g.time
+	var ink := Color("#453653")
+	var red := Color("#c84140")
+	var paper := Color("#ffecc4")
+	o.draw_rect(Rect2(0,0,960,540),Color("#633a31"))
+	for i in 10:
+		o.draw_rect(Rect2(0,40*i,960,37),Color("#955037" if i%2 else "#a75e3d"))
+		for j in 5:
+			o.draw_rect(Rect2((i*321+j*197)%960,40*i+5+j*6,65+j*16,2),Color("#622f322e"))
+	o.draw_rect(Rect2(106,26,766,322),Color("#32213990"))
+	o.draw_rect(Rect2(98,18,766,322),paper)
+	for i in 13:
+		o.draw_rect(Rect2(98,40+i*24,766,1),Color("#3e799837"))
+	o.draw_line(Vector2(142,18),Vector2(142,340),Color("#d2525050"),2)
+	for i in 7:
+		o.draw_circle(Vector2(119,44+i*45),6,Color("#623538"))
+	for i in 12:
+		var ray := Vector2.RIGHT.rotated(i*TAU/12+t*0.07)
+		o.draw_line(Vector2(761,95)+ray*38,Vector2(761,95)+ray*53,g.GOLD,5)
+	o.draw_circle(Vector2(761,95),32,Color("#ffbd37"))
+	g._label(Vector2(173,63),"OUR MORNING FERRY",20,ink)
+	for i in 4:
+		var x := 445+i*58+roundf(5*sin(t+i))
+		var y := 81-i*8+roundf(4*sin(t+i))
+		o.draw_polyline(PackedVector2Array([Vector2(x,y),Vector2(x+11,y+6),Vector2(x+22,y-2)]),ink,3)
+	var boat := Vector2(231,229+roundf(3*sin(t*2)))
+	for i in 6:
+		var at := boat+Vector2(180+49*i,-46+6*(i%3))
+		var arm := 10*sin(t*3+i)
+		o.draw_circle(at,13,ink)
+		o.draw_circle(at,10,paper)
+		for side in [-1,1]:
+			o.draw_circle(at+Vector2(4*side,-1),2,ink)
+			o.draw_line(at+Vector2(0,22),at+Vector2(21*side,12+side*arm),ink,3)
+		o.draw_arc(at,6,0.45,2.7,8,red,2)
+		o.draw_line(at+Vector2(0,12),at+Vector2(0,48),[red,ink,Color("#358055")][i%3],6)
+	o.draw_rect(Rect2(boat+Vector2(25,-83),Vector2(112,85)),ink)
+	o.draw_rect(Rect2(boat+Vector2(30,-78),Vector2(102,82)),Color("#ffba5a"))
+	o.draw_rect(Rect2(boat+Vector2(17,-91),Vector2(127,10)),red)
+	o.draw_rect(Rect2(boat+Vector2(41,-66),Vector2(80,54)),paper)
+	if g.chapter.beat>=2:
+		var rise := maxf(0.01,progress) if g.chapter.beat==2 else 1.0
+		actor(g,o,3,boat+Vector2(82,-12),3.4*rise,Vector2.RIGHT)
+	for i in 7:
+		o.draw_rect(Rect2(boat+Vector2(i*8,i*7),Vector2(485-16*i,7)),ink if i in [0,6] else paper if i==2 else red)
+	for i in 4:
+		o.draw_circle(boat+Vector2(85+103*i,24),14,ink)
+		o.draw_circle(boat+Vector2(85+103*i,24),8,paper)
+	for i in 16:
+		var x := 158+i*41
+		var y := 286+roundf(5*sin(t*2+i))
+		o.draw_polyline(PackedVector2Array([Vector2(x,y),Vector2(x+20,y+6),Vector2(x+41,y)]),Color("#3384a2"),4)
+	g._label(Vector2(618,324),"Ben + Sophie" if g.chapter.beat>=2 else "Ben",17,red)
+	g._draw_story(beat[0],beat[1])
+
+
 static func decorate(g) -> void:
+	if g.petition.framed:
+		g.draw_rect(Rect2(124,61,34,16),Color("#412535"))
+		g.draw_rect(Rect2(125,62,32,14),Color("#ce9350"))
+		g.draw_rect(Rect2(126,63,30,12),Color("#ffe9b8"))
+		g.draw_rect(Rect2(127,72,28,2),Color("#449caa"))
+		g.draw_rect(Rect2(131,69,19,3),Color("#a63440"))
+		g.draw_rect(Rect2(132,66,6,3),Color("#da8b47"))
+		g.draw_rect(Rect2(133,67,4,2),Color("#784337"))
+		g.draw_rect(Rect2(135,66,1,2),Color("#fff3eb"))
+		g.draw_circle(Vector2(151,66),2,g.GOLD)
+		for i in 6:
+			g.draw_rect(Rect2(139+2*i,67,1,2),g.INK)
 	var date: int=g._day()%112
 	var at := Vector2(376,116)
 	if date in [80,81,82]:
@@ -166,6 +240,14 @@ static func near(g) -> int:
 
 
 static func chat(g,i: int) -> void:
+	if g.petition.renewed and not g.petition.framed:
+		if i==2:
+			g.chapter.start("seventh_passenger")
+			g.notice_time=0
+			return
+		if i==0 or i==1:
+			g._talk(NAMES[i].to_upper(),"Has Sophie seen the picture the council sent back? She's been rooting through the drawer for her pencils.")
+			return
 	var line: String=HOME[i][g._day()%2]
 	if g.room==g.Room.OUTSIDE:
 		line=WAITING[i] if g.legacy.step<g.legacy.Step.NOTE else GARDEN[i]

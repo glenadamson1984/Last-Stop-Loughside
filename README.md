@@ -77,6 +77,8 @@ Follow the road west from Niall's shop to your cottage. The northern trail leads
 
 Six children walk to Eastshore Primary from 08:00 on school days and walk home from 15:00. Visit the classroom at the east end of the main road. During **The Empty Crossing**, collect the six accounts in class from 09:00 to 15:00. A green tick on an exercise book marks a signature. Talk to the children again to hear what they think of the council review. On weekends and festival days, the school shows when lessons resume.
 
+After the council returns the drawing, talk to Sophie with C or Y at home or in the garden. To watch **The Seventh Passenger** again, stand beside the storage bin near the bed and press C or Y. E or A still opens the bin.
+
 Start **The Silent Bell** with Constable Kerr at the police station. Ask the six pupils in class or on their walk for three optional tips that appear during your police statement. Inspect the school gate and the west side of the market fountain, then sail to West Pier to find the missing bell. Your commendation hangs by the stove.
 
 After the cottage letter, look for Etta's tent on the ridge north of Eastshore Motors, Dessie on the shore below Maeve's café and a ringing red payphone west of the lighthouse on Beacon Island. Explore the Giant's Steps and Ballybracken Distillery to unlock a daily night-shift delivery. Friendship increases by one heart per person per day for conversations, visits and deliveries. Choose a neighbour under **Friends** with E / A to see their postcard and perk. After reading Grandad's letter, press **M / View** on a neighbour or their postcard to preview a visit. Confirm to pin their location, or back out to keep your old route. Una, Bríd, Finn and Rosie have moving pins that follow their walks. Return the giant's lace and reach three hearts with Etta to unlock **The Last Frame**. Take her camera to the summit cairn, bring her the film and collect the print the next day. A personal note opens at three hearts and a unique perk takes effect at five. For instance, Maeve teaches you to keep the stove burning longer and Dessie gives you two extra seconds for each fishing strike.
@@ -117,7 +119,9 @@ Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accep
 
 ## The Lost Island
 
-The first three breakfast deliveries to Rowan Bank bring the families back to repair the school. Look for new slates, warm windows and six red flags. Each delivery earns one receipt for the ferry petition, even if you haven't read the council notice yet. Only one delivery counts each day.
+The first three breakfast deliveries to Rowan Bank bring the families back to repair the school. Look for new slates, warm windows and six red flags. Each delivery earns 14 coins and one receipt for the ferry petition, even if you haven't read the council notice yet. Only one delivery counts each day. The children give you a red scarf on the third delivery. You wear it automatically in cold weather and lose health half as fast outdoors.
+
+After the hull refit, board at West Pier and follow the C or Y prompt for **The Fog Line**. If you have another quest or map pin selected, you can also pick the route in Quests. The harbour reward and school orders help pay for the 70-coin engine. When the woodlot runs out, equip the axe and use five swings on a mature tree.
 
 After restoring the Friday Post, lift the loose board halfway along West Pier. Follow Grandad's log with **J**. Fish off Beacon Island in summer and visit Rosie in autumn. Follow her green arrows and rings through the channel to Rowan Bank. Slow down for the turns and dock at the gold ring. On the way home, steer east around the tip of West Pier before docking. Finish the winter story to unlock a daily schoolhouse order worth 14 coins.
 
@@ -151,7 +155,7 @@ Use the Steam Deck export preset with the standard Godot Linux x86_64 templates.
 
 Run `godot --resolution 1280x800 --fixed-fps 60 --script res://tests/first_day.gd -- --deck` from the project directory. Set `LOUGHSIDE_TEST_SAVE_PATH` to a new absolute scratch directory for screenshots. With the variable unset the test uses isolated slots and skips captures. The window stays still between captures to speed up the run.
 
-This exercises simulated joypad buttons and left-stick axes from naming a character through the café reopening, baking three loaves, delivering to Una, Bríd and Rosie, gathering blackberries in Hazel Wood, sharing tea, restoring the Friday Post and making Finn’s first delivery. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
+The test uses simulated joypad buttons and left-stick axes. It starts with a new character and covers the café reopening, the first bread round, Rosie's picnic, Friday Post and Finn's first delivery. It then follows the seasonal clues to Rowan Bank, gathers the school signatures, lights the buoys, delivers three breakfasts, completes both ferry repairs and plays through the council decision and Sophie's scene. On a physical Deck also check Steam Input, text size, suspend/resume, sound, frame pacing and reloading a save after quitting.
 
 ## Regression playtest
 
