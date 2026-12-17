@@ -228,6 +228,13 @@ const SCENES := {
 		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
 		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
 	],
+	"extension":[
+		["THE RED BOX","A ten pence piece rattles into the tray. Someone's wrapped it in a scrap of paper. 'Your turn to ring me. M.'","phone"],
+		["BEACON EXCHANGE","Dial the year on the ferry receipt. The exchange holds each correct digit for you.","phone"],
+		["MALACHY","I was the wee lad on the bike. First night on shift. Chain came off and I sat on the kerb, crying my eyes out.","phone"],
+		["MALACHY","Your granda put the bike on his boat. Told the foreman the tide was late. Imagine blaming the whole Atlantic to save me a telling off.","phone"],
+		["MALACHY","He wouldn't take a penny off me. So here's the deal. Every loaf you bring, I'll send a bag of malt flour back with you. On top of your pay.","phone"]
+	],
 	"white_star":[
 		["JOSHUA","There are three of them! Try the other rocks with the binoculars. Look for a white star between the eyes.","seal"],
 		["JOSHUA","There! I knew it. Hold the boat still while I draw it. We'll take the picture back to West Pier.","seal"]

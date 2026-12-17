@@ -2,6 +2,7 @@ extends RefCounted
 
 const ART := preload("res://art/coast.png")
 const TITLE := "The Last Ten Pence"
+const CALL := "The Late Tide"
 const PHONE := Vector2(657,-490)
 const STEPS := Vector2(660,-988)
 const DISTILLERY := Vector2(914,-980)
@@ -15,15 +16,21 @@ const HINTS := ["On Beacon Island, take the road west below the lighthouse. Some
 const WALLS := [Rect2(645,-513,24,17),Rect2(572,-1076,170,78),Rect2(817,-1064,194,75),Rect2(214,329,28,12)]
 var step := 0
 var last_delivery := -1
+var connected := false
+var digit := 0
+var dialled := ""
+var wrong := false
+const EXTENSION := "1974"
 
 
 func save() -> Dictionary:
-	return {"step":step,"last":last_delivery}
+	return {"step":step,"last":last_delivery,"connected":connected}
 
 
 func restore(state: Dictionary) -> void:
 	step = clampi(state.get("step",0),0,4)
 	last_delivery = state.get("last",-1)
+	connected = state.get("connected",false)
 
 
 func blocked(p: Vector2) -> bool:
@@ -47,6 +54,8 @@ func action(g) -> String:
 	if g.player.distance_to(BOARD)<19:
 		return "Check the ferry timetable"
 	if g.player.distance_to(PHONE)<22:
+		if step>=3 and not connected:
+			return "Ring the old malt house"
 		return "Answer the ringing phone" if step==0 else "Lift the receiver"
 	if g.player.distance_to(STEPS)<25:
 		return "Look between the stones" if step==1 else "Read the coast plaque"
@@ -61,6 +70,12 @@ func action(g) -> String:
 
 func interact(g, prompt: String) -> void:
 	match prompt:
+		"Ring the old malt house":
+			digit=0
+			dialled=""
+			wrong=false
+			g._start_scene("extension")
+			return
 		"Check the ferry timetable":
 			g._talk("WEST PIER  /  %d" % (1992+floori(g._day()/112.0)),"Eastshore and Beacon Island. Crossings by request. Someone's pencilled underneath, 'If the skipper's late, try the oven.'")
 			return
@@ -68,6 +83,9 @@ func interact(g, prompt: String) -> void:
 			step = 1
 			g._talk("A CRACKLY LINE","It's Malachy at Ballybracken. Your grandad left a biscuit tin in the Giant's Steps. Any chance you'd fetch it? That's my last ten pence, so if you could just—")
 		"Lift the receiver":
+			if connected:
+				g._talk("MALACHY","Aye, I'm still here. And before you ask, I've put your ten pence in the post. Cost me nineteen for the stamp.")
+				return
 			g._talk("BEACON EXCHANGE","A long dial tone. Someone has scratched 'MALACHY OWES ME 10P' into the paint.")
 			return
 		"Read the coast plaque":
@@ -78,7 +96,7 @@ func interact(g, prompt: String) -> void:
 			g._talk("A RUSTY BISCUIT TIN","Inside is a ferry receipt dated 1974. Two passengers, one bicycle and a hot loaf for the night shift. On the back, in Grandad's hand, 'Paid in full. Even the bike.'")
 		"Hand over the docket":
 			step = 3
-			g._talk("MALACHY  /  BALLYBRACKEN","We make whiskey here, but it's the smell of your grandad's bread I miss. Would you bring us a loaf for the night shift? I'll put the kettle on.")
+			g._talk("MALACHY  /  BALLYBRACKEN","Bring a loaf for the night shift, would you? And try the red box on your way home. The year on that docket is our old malt house number.")
 		"Knock at the distillery":
 			var line := "The cooper's on the phone. Has been since Tuesday. Try the red box below the lighthouse."
 			if step>=3:
@@ -94,7 +112,12 @@ func interact(g, prompt: String) -> void:
 			step = 4
 			last_delivery = g._day()
 			g.sound.play("till")
-			g._talk("MALACHY  /  +%d COINS" % fee,"That's the taste I remember. Same again tomorrow? Any chance of a lend of ten pence?")
+			var line := "That's the taste I remember. Try ringing the malt house from the red box. Use the year on the docket."
+			if connected:
+				# The returned flour takes the slot the loaf just freed.
+				g.flour_bags+=1
+				line="A bag of malt flour for tomorrow's bake. Mind the bottom. I stitched it myself and I'm better at whiskey."
+			g._talk("MALACHY  /  +%d COINS" % fee,line)
 	if step<4:
 		g.tracked = TITLE
 		g.mournes.tracking = ""
@@ -103,13 +126,60 @@ func interact(g, prompt: String) -> void:
 		g.tracked = ""
 
 
+func dial(g) -> void:
+	var left := Input.is_action_just_pressed("move_left")
+	if left or Input.is_action_just_pressed("move_right"):
+		digit=wrapi(digit+(-1 if left else 1),0,10)
+		wrong=false
+		g.sound.play("till",0.2,1.0+digit*0.05)
+	elif Input.is_action_just_pressed("interact"):
+		wrong=str(digit)!=EXTENSION[dialled.length()]
+		g.sound.play("bell",0.45,0.55 if wrong else 1.3)
+		if not wrong:
+			dialled+=str(digit)
+			if dialled==EXTENSION:
+				g._advance_scene()
+
+
+func exchange(g, beat: Array) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),Color("#11232b"))
+	o.draw_texture_rect_region(ART,Rect2(0,0,960,360),Rect2(770,40,766,287),Color("#8293a9"))
+	# Bakelite dial and the receipt tucked under the phone.
+	o.draw_rect(Rect2(149,96,345,194),Color("#49332b"))
+	o.draw_rect(Rect2(146,90,345,194),Color("#f6db9e"))
+	var ink:=Color("#61382c")
+	g._label(Vector2(170,131),"LOUGHSIDE   /   1974",22,ink)
+	o.draw_line(Vector2(171,144),Vector2(405,144),ink,2)
+	g._label(Vector2(170,177),"2 fares     1 bicycle",19,ink)
+	g._label(Vector2(170,205),"1 loaf      Paid in full",19,ink)
+	g._label(Vector2(170,254),"MALT HOUSE   "+dialled.rpad(4,"_"),19,ink)
+	var hub:=Vector2(581,181)
+	for ring in [[162,"311e24"],[156,"c64331"],[145,"702b27"],[137,"191f29"],[129,"e6be79"],[82,"38333a"],[73,"181f27"]]:
+		o.draw_circle(hub,ring[0],Color(ring[1]))
+	for n in 10:
+		var pos:=hub+Vector2.UP.rotated(n*TAU/10.0)*105
+		o.draw_circle(pos,24,g.GOLD if n==digit else ink)
+		o.draw_circle(pos,20,Color("#a73525") if n==digit else Color("#1c2731"))
+		g._label(pos+Vector2(-7,8),str(n),23)
+	var status: String="10p" if g.chapter.beat==0 else ("RING" if g.chapter.beat==1 else "LIVE")
+	if wrong:
+		status="RETRY"
+	g._label(hub+Vector2(-35,7),status,21,g.GOLD)
+	if g.chapter.beat>=2:
+		for i in 11:
+			var h:=4+absf(sin(i*7+g.time*6))*12
+			o.draw_rect(Rect2(549+i*6,211-h/2,3,h),g.GOLD)
+	g._draw_story(beat[0],beat[1])
+
+
 func draw(g) -> void:
 	var visible: Rect2 = g._visible_area().grow(150)
 	if visible.has_point(BOARD):
 		g.draw_texture_rect_region(ART,Rect2(207,301,42,42),Rect2(898,526,505,489))
 	if visible.has_point(PHONE):
 		g.draw_texture_rect_region(ART,Rect2(634,-556,46,63),Rect2(194,514,378,505))
-		if step==0 and sin(g.time*5)>0:
+		if (step==0 or (step>=3 and not connected)) and sin(g.time*5)>0:
 			for side in [-1,1]:
 				g.draw_line(PHONE+Vector2(side*21,-58),PHONE+Vector2(side*26,-63),g.GOLD,2)
 				g.draw_line(PHONE+Vector2(side*23,-53),PHONE+Vector2(side*29,-55),g.GOLD,2)

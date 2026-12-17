@@ -1323,6 +1323,21 @@ func side_stories() -> void:
 	g._interact()
 	verify(g.loaves==0 and g.coins==start+48)
 	print("PASS payphone, Giant's Steps, night shift and daily delivery")
+	g.tracked=g.coast_trip.CALL
+	verify(g._chapter_goal(true)==g.coast_trip.PHONE and g._objective_berth()==g.BEACON_BERTH)
+	g.player=g.coast_trip.PHONE
+	g._interact()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.coast_trip.connected and g.tracked=="")
+	g.player=g.coast_trip.DISTILLERY
+	g.minutes+=1440
+	g.loaves=2
+	var old_flour: int=g.flour_bags
+	for action in 4:
+		g._interact()
+	verify(g.loaves==1 and g.flour_bags==old_flour+1)
+	print("PASS The Late Tide saves, clears its pin and returns flour just once a day")
 	g._apply_game_state(g.new_game_state)
 	verify(g.book.hearts.is_empty() and m.giant == 0)
 	print("PASS Mourne trail, lunch tin, rewards and daily friendships")

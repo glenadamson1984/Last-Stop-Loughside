@@ -267,6 +267,8 @@ func quests(g) -> Array:
 			entries.append([m.FILM,m.film_task(day),m.frame==4,m.film_hint(day)])
 		entries.append([m.LUNCH,"Tin returned to Dessie." if m.lunch == 3 else m.MEALS[m.lunch],m.lunch==3,"Earned 6 coins." if m.lunch==3 else m.TIPS[m.lunch]])
 		var c = g.coast_trip
+		if c.step>=3:
+			entries.append([c.CALL,"Malt flour with every delivery." if c.connected else "Return to the red box.",c.connected,"Each night-shift loaf earns one bag of flour as well as coins." if c.connected else "Ring the malt house from the red payphone west of Beacon lighthouse. Try the year on the receipt."])
 		entries.append([c.TITLE,"One loaf daily for the night shift." if c.step==4 else c.GOALS[c.step],c.step==4,"Deliver daily at Ballybracken Distillery on Beacon Island." if c.step==4 else c.HINTS[c.step]])
 	return entries
 
@@ -389,6 +391,8 @@ func benefit(g, title: String) -> String:
 		return "15 coins and a keepsake print"
 	if title==g.mournes.LUNCH:
 		return "6 coins"
+	if title==g.coast_trip.CALL:
+		return "One bag of flour with every night-shift order"
 	if title==g.coast_trip.TITLE:
 		return "Night shift orders    •    %d coins per loaf" % (12+2*int(close_to("Malachy")))
 	return ""
@@ -408,7 +412,7 @@ func current(g) -> String:
 		return event
 	if g.tracked in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
 		return g.tracked
-	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION]:
+	if g.tracked in [g.coast_trip.TITLE,g.coast_trip.CALL,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
@@ -520,7 +524,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.coast_trip.CALL,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true
