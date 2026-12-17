@@ -322,7 +322,29 @@ func draw_stream(g) -> void:
 			g.draw_line(plank,plank+Vector2(4,14),Color("#543121"),6)
 			g.draw_line(plank,plank+Vector2(4,14),Color("#b57b4c"),4)
 	if bridge and not collected:
-		g._draw_crate(CACHE)
+		g.draw_rect(Rect2(CACHE+Vector2(-13,-3),Vector2(26,6)),Color("#34233166"))
+		g._sprite_pixels(g,CACHE-Vector2(12,17),[
+			"....################....",
+			"..##yybbhyyyyyyhbbby##..",
+			".#ybmmhmmmmmmmmmmhmmby#.",
+			"#ybbmhhbbbbbbbbbbhhmbby#",
+			"#mmdmhhmmmmmmmmmmhhmdmm#",
+			"#dddmhhddddddddddhhmddd#",
+			"#bbbbhhbbbbbbbbbbhhbbbb#",
+			"##########yyyy##########",
+			"#mmmmhhmmmyaaymmmhhmmmm#",
+			"#bbbmhhmbby##ybbmhhmbbb#",
+			"#mmmdhhmmmyaaymmmhhmmmd#",
+			"#ddddhhdddyyyydddhhdddd#",
+			"#bbbdhhdbbbbbbbbdhhdbbb#",
+			"#mmmdhhmmmmmmmmmmhhdmmm#",
+			"#ddddhhddddddddddhhdddd#",
+			".######################.",
+			"..###..............###.."
+		],{"#":Color("#342132"),"y":g.GOLD,"b":Color("#dc8e46"),"m":Color("#a65834"),"d":Color("#773335"),"h":Color("#586976"),"a":Color("#a56930")},false)
+		var gleam := CACHE-Vector2(0,24+roundi(sin(g.time*3)*2))
+		g.draw_rect(Rect2(gleam-Vector2(4,0),Vector2(9,1)),g.GOLD)
+		g.draw_rect(Rect2(gleam-Vector2(0,4),Vector2(1,9)),g.IVORY)
 	if pending==2:
 		crew(g,BRIDGE+Vector2(48,-9))
 

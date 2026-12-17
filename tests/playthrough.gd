@@ -750,6 +750,8 @@ func west_fields() -> void:
 	g._interact()
 	g.works.bridge=1
 	g.wood=17
+	g.tracked=w.TITLE
+	verify(w.quest() in g.book.quests(g) and g.book.current(g)==w.TITLE and g._chart_focus()==w.SIGN)
 	g._interact()
 	verify(not w.claimed)
 	g.wood=0
@@ -803,6 +805,29 @@ func west_fields() -> void:
 	g._interact()
 	verify(g.seeds==3 and g.wheat==0 and w.prompt(g)==w.INSPECT)
 	print("PASS bridge fields, seed gift, showers, independent crops, harvest and seed saving")
+	g.player=w.PUMP
+	verify(w.wheel_action(g)==w.REPAIR and w.connected()==0 and g._chart_focus()==w.PUMP)
+	g._interact()
+	verify(g.chapter.scene=="mill_burn")
+	w.elbows[0]=0
+	g._advance_scene(true)
+	reload_game()
+	verify(not w.working and w.connected()==1)
+	w.crops=[g.Crop.NEEDS_WATER,g.Crop.NEEDS_WATER,g.Crop.NEEDS_SECOND_WATER,g.Crop.RIPE,g.Crop.EMPTY]
+	g._interact()
+	verify(w.selected==1)
+	w.elbows=w.FLOW.duplicate()
+	finish_scene("mill_burn")
+	verify(w.working and w.wheel_action(g)==w.OPEN and w.quest()[2] and g.tracked=="")
+	verify(w.crops==[g.Crop.NEEDS_WATER,g.Crop.SPROUTING,g.Crop.RIPENING,g.Crop.RIPE,g.Crop.EMPTY])
+	var timers: Array=w.remaining.duplicate()
+	g._interact()
+	verify(w.remaining==timers)
+	w.restore({"claimed":true})
+	verify(w.connected()==0 and not w.working)
+	g.works.bridge=0
+	verify(w.wheel_action(g)=="")
+	print("PASS wheel repair persistence, mixed thirsty beds, mill plot isolation and old field saves")
 
 
 func friendships() -> void:

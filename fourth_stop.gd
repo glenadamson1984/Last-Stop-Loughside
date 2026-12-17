@@ -92,6 +92,11 @@ const SCENES := {
 		["ERIN","We'll need a timetable. First sailing after sums. Last one before the school bus.","penny"],
 		["RONAN","Will you tell Owen we've a spare boat now? He can have a lift any time he likes.","penny"]
 	],
+	"mill_burn":[
+		["KATE","Your granny had a wheel that watered four beds at once. I took the pipes off to clean them before the flood. Knew I should've drawn a picture.","sluice"],
+		["MILL BURN","Turn the bends to carry water from the wheel on the right, through all four numbers in order, to the fields on the left.","sluice"],
+		["KATE","Listen to her go! That's the first drink sorted. Come back to the wheel when the blue drops appear and give the shoots another.","sluice"]
+	],
 	"paper_bags":[
 		["KATE'S NOTE","Your granny saved her best wheat in three paper bags. She'd make me write the labels because my writing was that bit bigger.","seed_book"],
 		["KATE'S NOTE","One wet summer we lost the lot. She took down the second bag. I asked what we'd do next year. She said to keep an eye on the gate.","seed_book"],

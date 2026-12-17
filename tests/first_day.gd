@@ -1786,6 +1786,127 @@ func run() -> void:
 	await shot("first_guest")
 	await tap()
 	check(g.book.hearts.get(name_on_ticket,0)==mini(10,friendship+1) and g.festival.guest(g)<0,"Share the film with "+name_on_ticket+" once this week")
+
+	await travel(Vector2(-585,284))
+	if g.equipped!=g.Kit.Tool.AXE:
+		await tap(KEY_DOWN)
+	var logs_before: int=g.wood
+	for tree in [Vector2(-601,331),Vector2(-554,333),Vector2(-462,336)]:
+		await travel(tree+Vector2(0,-18))
+		for swing in 5:
+			await tap()
+			for tick in 16:
+				await frame()
+	check(g.wood==logs_before+3,"Gather three lengths of timber below the cottage")
+	await travel(Vector2(-356,284))
+	await travel(Vector2(-356,662))
+	await travel(Vector2(-523,662))
+	await shot("broken")
+	await tap()
+	check(g.speaker=="MILL BURN","Read the old crossing notice")
+	await tap()
+	await travel(Vector2(-356,662))
+	await travel(Vector2(-356,284))
+	await travel(Vector2(121,284))
+	await travel(Vector2(121,234))
+	for tree in [Vector2(121,154),Vector2(90,151)]:
+		await travel(tree+Vector2(0,18))
+		for swing in 5:
+			await tap()
+			for tick in 16:
+				await frame()
+	check(g.wood==logs_before+5,"Finish gathering the bridge timber")
+	await travel(Vector2(121,172))
+	await travel(Vector2(121,234))
+	await travel(Vector2(190,284))
+	await sail_to(g.EAST_BERTH)
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1950,273))
+	await travel(Vector2(1950,-34))
+	await travel(g.Civic.MERCHANT)
+	await tap()
+	for shift in 2:
+		if g.works.row<2:
+			await tap(KEY_DOWN)
+	check(g.works.opened and g.works.row==2,"Visit Kelly for a new span")
+	var savings: int=g.coins
+	await tap()
+	await tap()
+	check(g.works.pending==2 and g.coins==savings-45,"Pay for the new crossing")
+	await tap(KEY_B)
+	await travel(Vector2(1950,-34))
+	await travel(Vector2(1950,273))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1410,221))
+	await sail_to(g.WEST_BERTH)
+	await travel(Vector2(190,284))
+	await travel(Vector2(-510,284))
+	await travel(g.COTTAGE_DOOR)
+	await tap()
+	await travel(Vector2(74,170))
+	await tap()
+	await tap()
+	for tick in 65:
+		await frame()
+	check(g.works.bridge==1,"Wake to a repaired bridge")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(-356,284))
+	await travel(Vector2(-356,662))
+	await travel(g.works.BRIDGE)
+	await shot("crossing")
+	await travel(Vector2(-628,662))
+	await tap()
+	check(g.works.collected and g.coins==savings-30,"Recover Grandad's wood and fifteen coins")
+	await tap()
+	await travel(Vector2(-704,662))
+	await travel(g.fields.SIGN+Vector2(0,10))
+	await tap()
+	check(g.fields.claimed and g.seeds>=4,"Find Kate's seeds in the west fields")
+	await tap()
+
+	for i in [2,0,1,3]:
+		await travel(g.fields.WEST[i])
+		await tap()
+	check(g.fields.crops.slice(1).count(g.Crop.NEEDS_WATER)==4,"Sow all four beds")
+	await travel(g.fields.PUMP+Vector2(-12,0))
+	await shot("wheel_bank")
+	await tap()
+	check(g.chapter.scene=="mill_burn","Join Kate at the wheel")
+	await tap()
+	await shot("wheel_start")
+	await tap()
+	check(g.fields.connected()==1,"Turn the first brass pipe")
+	await tap(KEY_T if deck else KEY_X)
+	check(not g.fields.working and not g.chapter.playing(),"Leave without receiving a free repair")
+	await tap()
+	await tap()
+	check(g.fields.selected==1,"Resume at the first dry bend")
+	for key in [KEY_E,KEY_E,KEY_RIGHT,KEY_E,KEY_RIGHT,KEY_E,KEY_E]:
+		await tap(key)
+	check(g.chapter.beat==2 and g.fields.connected()==4,"Connect all four bends")
+	await shot("wheel_fixed")
+	await tap()
+	check(g.fields.working and g.fields.crops.slice(1).count(g.Crop.SPROUTING)==4,"Water four beds with one turn")
+	await shot("wheel_run")
+	for tick in 650:
+		if g.fields.crops[4]==g.Crop.NEEDS_SECOND_WATER:
+			break
+		await frame()
+	await tap()
+	check(g.fields.crops.slice(1).count(g.Crop.RIPENING)==4,"Give the shoots their second drink")
+	for tick in 650:
+		if g.fields.crops[4]==g.Crop.RIPE:
+			break
+		await frame()
+	await shot("west_wheat")
+	var wheat_before: int=g.wheat
+	for i in [3,1,0,2]:
+		await travel(g.fields.WEST[i])
+		await tap()
+	check(g.wheat==wheat_before+4,"Harvest four bundles in the west fields")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

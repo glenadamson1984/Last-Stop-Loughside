@@ -223,6 +223,8 @@ func quests(g) -> Array:
 		entries.append(g.petition.entry(g))
 	if g.cafe_open:
 		entries.append(g.works.quest(g))
+		if g.works.bridge:
+			entries.append(g.fields.quest())
 		if g.fog.available(g):
 			entries.append(g.fog.entry())
 		if g.sunday.available(g):
@@ -273,6 +275,8 @@ func category(g, title: String) -> String:
 		"Bread round": return "DAILY ORDERS"
 	if title==g.petition.TITLE:
 		return "MAIN STORY    /    CHAPTER 5"
+	if title==g.fields.TITLE:
+		return "RESTORATION    /    KATE"
 	if title==g.works.TITLE:
 		return "RESTORATION"
 	if title==Town.SESSION:
@@ -322,6 +326,8 @@ func benefit(g, title: String) -> String:
 			return "%d coins left to earn today" % balance if balance else "All paid    •    New orders tomorrow"
 	if title==g.petition.TITLE:
 		return "Keep the morning ferry on the timetable"
+	if title==g.fields.TITLE:
+		return "Water four beds with one pull"
 	if title==g.works.TITLE:
 		return "Warmer home, faster ferry and a shortcut"
 	if title==Town.SESSION:
@@ -353,7 +359,7 @@ func current(g) -> String:
 		return event
 	if g.tracked in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
 		return g.tracked
-	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
+	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,Town.SESSION]:
 		return g.tracked
 	if g.chapter.step != g.Chapter.Step.REOPENED:
 		return "The Fourth Stop"
@@ -465,7 +471,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

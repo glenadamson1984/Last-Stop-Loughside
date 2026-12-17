@@ -13,9 +13,40 @@ var learnt := false
 const LESSON := "Read Granny's seed book"
 const SAVE_SEED := "Split 1 wheat into 3 seed packets"
 const SCENE := "paper_bags"
+const PUMP := Vector2(-605,556)
+const TITLE := "The Mill Burn Wheel"
+const REPAIR := "Mend Kate's waterwheel"
+const OPEN := "Water the west beds"
+const JOINTS := [Vector2(556,100),Vector2(556,252),Vector2(404,252),Vector2(404,100)]
+# Arms point east and south before clockwise quarter-turns.
+const FLOW := [0,2,3,1]
+const START := [3,0,2,3]
+var elbows := START.duplicate()
+var selected := 0
+var working := false
+var flowing := 0.0
+
+
+func objective() -> String:
+	if working:
+		return "Water now reaches all four beds."
+	if not claimed:
+		return "Read Kate's sign by the west fields"
+	return "Join Kate at the waterwheel"
+
+
+func quest() -> Array:
+	var guide := "Cross Mill Burn. Leave four spaces in your bag for Kate's seeds and read the sign south of the beds."
+	if claimed:
+		guide="Meet Kate at the stream beside the wheat. Connect the four pipe bends from right to left, in number order. You can leave and return."
+	if working:
+		guide="Use the wheel after sowing and again when the blue drops return. The mill plot still needs the watering can."
+	return [TITLE,objective(),working,guide]
 
 
 func hint(g) -> String:
+	if g.works.bridge and not working:
+		return objective()
 	if learnt:
 		return "Split one wheat into three seed packets at the west sign."
 	if g.book.hearts.get("Kate",0)<2:
@@ -26,12 +57,21 @@ func hint(g) -> String:
 
 
 func save() -> Dictionary:
-	return {"crops":crops.slice(1),"remaining":remaining.slice(1),"claimed":claimed,"learnt":learnt}
+	return {"crops":crops.slice(1),"remaining":remaining.slice(1),"claimed":claimed,"learnt":learnt,
+		"elbows":elbows.duplicate(),"working":working}
 
 
 func restore(state: Dictionary) -> void:
 	learnt=state.get("learnt",false)
 	claimed=state.get("claimed",false)
+	working=claimed and state.get("working",false)
+	var stored: Array=state.get("elbows",[])
+	elbows=START.duplicate()
+	if stored.size()==4:
+		for i in 4:
+			elbows[i]=clampi(int(stored[i]),0,3)
+	selected=0
+	flowing=0
 	var planted: Array = state.get("crops",[])
 	var timers: Array = state.get("remaining",[])
 	for i in 4:
@@ -59,7 +99,12 @@ func report(g, site := "") -> String:
 		if growing:
 			tasks.append("%d growing"%growing)
 		if tasks.is_empty():
-			return "Collect Kate's seeds" if site=="West fields" and not claimed else "Ready to sow"
+			if site=="West fields":
+				if not claimed:
+					return "Collect Kate's seeds"
+				if not working:
+					return "Mend the waterwheel"
+			return "Ready to sow"
 	return "  •  ".join(tasks)
 
 
@@ -104,7 +149,7 @@ func signpost(g) -> void:
 			return
 		claimed=true
 		g.seeds+=4
-		g._talk("KATE'S NOTE","Four wee packets to get you going. The rain will start the seeds off, but give the shoots a second drink yourself. I promised your granny I'd keep this field going.")
+		g._talk("KATE'S NOTE","Four wee packets to get you going. Sow one in each bed. See the old wheel on the bank to your right? Help me fix it and we can water the lot in one go.")
 	else:
 		match prompt(g):
 			LESSON:
@@ -212,9 +257,156 @@ func film(g, beat: Array, pan: float) -> void:
 	g._draw_story(beat[0],beat[1])
 
 
+func wheel_action(g) -> String:
+	if not claimed or not g.works.bridge or g.player.distance_to(PUMP)>24:
+		return ""
+	return OPEN if working else REPAIR
+
+
+func pull(g) -> void:
+	if not working:
+		selected=mini(3,connected())
+		g._start_scene("mill_burn")
+		return
+	var beds := 0
+	for i in range(1,5):
+		if crops[i] in [g.Crop.NEEDS_WATER,g.Crop.NEEDS_SECOND_WATER]:
+			crops[i]+=1
+			remaining[i]=duration(g)
+			beds+=1
+	if beds:
+		flowing=g.time+3.0
+		g.sound.play("splash",0.6)
+		g._show_notice("Watered %d west bed%s"%[beds,"" if beds==1 else "s"])
+	else:
+		g._show_notice("No thirsty beds   •   Watch for blue drops")
+
+
+func connected() -> int:
+	for i in 4:
+		if elbows[i]!=FLOW[i]:
+			return i
+	return 4
+
+
+func turn(g) -> void:
+	if Input.is_action_just_pressed("move_left"):
+		selected=posmod(selected-1,4)
+	elif Input.is_action_just_pressed("move_right"):
+		selected=(selected+1)%4
+	elif Input.is_action_just_pressed("interact"):
+		var before := connected()
+		elbows[selected]=(elbows[selected]+1)%4
+		if connected()>before:
+			g.sound.play("splash",0.6)
+		else:
+			g.sound.play("till",0.35)
+		if connected()==4:
+			g._advance_scene()
+
+
+func wheel(o,at: Vector2,r: float,t: float) -> void:
+	var ink := Color("#422637")
+	for i in 10:
+		var direction := Vector2.RIGHT.rotated(TAU*i/10+t)
+		o.draw_line(at,at+direction*r,ink,r*0.17)
+		o.draw_line(at,at+direction*r,Color("#d98340"),r*0.09)
+		var rim := at+direction*r
+		var paddle := direction.orthogonal()*r*0.24
+		o.draw_line(rim-paddle,rim+paddle,ink,r*0.3)
+		o.draw_line(rim-paddle,rim+paddle,Color("#e39750"),r*0.16)
+	o.draw_arc(at,r*0.78,0,TAU,32,ink,r*0.16)
+	o.draw_arc(at,r*0.78,0,TAU,32,Color("#f9b959"),r*0.08)
+	o.draw_circle(at,r*0.28,ink)
+	o.draw_circle(at,r*0.16,Color("#ffce69"))
+
+
+func wheel_film(g,beat: Array) -> void:
+	var o=g.overlay
+	o.draw_rect(Rect2(0,0,960,540),Color("#283643"))
+	for i in 14:
+		o.draw_rect(Rect2(0,i*30,960,27),Color("#623b35" if i%2 else "#704038"))
+		o.draw_rect(Rect2(0,i*30,960,3),Color("#925941"))
+		for j in 17:
+			o.draw_rect(Rect2((i*303+j*145)%960,i*30+6+j,58,1),Color("#421f3066"))
+	var water := Color("#49cde4")
+	var dry := Color("#352938")
+	var filled := connected()
+	for x in [117,831]:
+		var origin := Vector2(x,100)
+		o.draw_circle(origin,57,g.INK)
+		o.draw_circle(origin,50,Color("#8d543c"))
+	for i in 2:
+		var pipe := Rect2(632 if i==0 else 160,82,197 if i==0 else 168,36)
+		o.draw_rect(pipe.grow(8),g.INK)
+		o.draw_rect(pipe.grow(5),Color("#e9a162"))
+		o.draw_rect(pipe,water if i==0 or filled==4 else dry)
+	for row in 3:
+		o.draw_rect(Rect2(73,72+21*row,87,16),Color("#422537"))
+		for sprout in 5:
+			var leaf := Vector2(81+17*sprout,80+21*row)
+			var colours := {"h":Color("#d3f684") if filled==4 else Color("#bc9159"),"d":Color("#648e45") if filled==4 else Color("#815941")}
+			o.draw_set_transform(leaf,0,Vector2(3,3))
+			g._sprite_pixels(o,Vector2(-2,-3),["h...h","dh.hd",".ddd.","..d.."],colours,false)
+			o.draw_set_transform(Vector2.ZERO)
+	wheel(o,Vector2(836,102),78,g.time*0.8 if filled==4 else 0.12*sin(g.time))
+	g._label(Vector2(752,227),"MILL BURN",20,g.GOLD)
+	g._label(Vector2(80,227),"WEST BEDS",20,g.GOLD)
+	for i in 4:
+		var p: Vector2=JOINTS[i]
+		o.draw_rect(Rect2(p-Vector2(76,76),Vector2(152,152)),g.INK)
+		o.draw_rect(Rect2(p-Vector2(72,72),Vector2(144,144)),Color("#436574"))
+		for side in 2:
+			var dir := Vector2.RIGHT.rotated((elbows[i]+side)*PI/2).round()
+			o.draw_line(p,p+dir*76,Color("#efad61"),47)
+			o.draw_line(p,p+dir*76,water if i<filled else dry,34)
+			if i<filled:
+				var progress := fposmod(g.time*65,51)
+				var outward := (i in [1,2])==(side==0)
+				var ripple := p+dir*(25+progress if outward else 76-progress)
+				o.draw_rect(Rect2(ripple-Vector2(3,2),Vector2(6,4)),g.IVORY)
+		o.draw_circle(p,25,Color("#ffc96d"))
+		o.draw_circle(p,19,g.INK)
+		g._label(p+Vector2(-7,8),str(i+1),22,g.IVORY)
+		if g.chapter.beat==1 and i==selected:
+			o.draw_rect(Rect2(p-Vector2(72,72),Vector2(144,144)),g.GOLD,false,5)
+	for i in 4:
+		o.draw_rect(Rect2(90+34*i,250,27,24),g.INK)
+		o.draw_rect(Rect2(93+34*i,253,21,18),water if i<filled else dry)
+	for i in 12:
+		var x := 746-fposmod(g.time*90+i*13,110)
+		o.draw_rect(Rect2(x,89+9*(i%3),8,3),g.IVORY)
+	var words: String=beat[1]
+	if g.chapter.beat==2 and not (g.Crop.NEEDS_WATER in crops.slice(1)):
+		words="She's turning again! Pull the handle here after sowing, then again when the blue drops appear. The wee bed up at the mill still needs your can."
+	g._draw_story(beat[0],words)
+
+
 func draw(g) -> void:
 	if not g._visible_area().intersects(AREA):
 		return
+	if claimed and g.works.bridge:
+		var wet: bool=flowing>g.time
+		var at := PUMP+Vector2(11,-11)
+		g.draw_rect(Rect2(at-Vector2(14,4),Vector2(36,14)),Color("#543338"))
+		g.draw_rect(Rect2(at-Vector2(14,4),Vector2(36,4)),Color("#ebad53"))
+		wheel(g,at,19,g.time*(2.5 if wet else 0.6) if working else 0.0)
+		if not working:
+			g.draw_circle(at-Vector2(0,31+roundi(sin(g.time*3)*2)),4,g.GOLD)
+		else:
+			var end := Vector2(-749,545)
+			g.draw_line(end,at-Vector2(17,0),Color("#472f31"),6)
+			g.draw_line(end,at-Vector2(17,0),Color("#55d7f0" if wet else "#ae6842"),3)
+			if wet:
+				for i in 20:
+					g.draw_rect(Rect2(-617-fposmod(g.time*50+i*7,132),544,4,2),g.IVORY)
+			for bed_pos: Vector2 in WEST:
+				var join := Vector2(bed_pos.x,545)
+				var outlet := join+Vector2(0,-28 if bed_pos.y<545 else 24)
+				g.draw_line(join,outlet,Color("#472f31"),6)
+				g.draw_line(join,outlet,Color("#55d7f0" if wet else "#ae6842"),3)
+				g.draw_circle(join,4,Color("#573230"))
+				g.draw_circle(join,2,Color("#ffcc73"))
 	for y in [467,617]:
 		for x in [-777,-689]:
 			g.draw_rect(Rect2(x,y,62,5),Color("#673a32"))

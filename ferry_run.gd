@@ -601,6 +601,8 @@ func _physics_process(delta: float) -> void:
 		chapter.elapsed += delta
 		if Input.is_action_just_pressed("skip_scene"):
 			_advance_scene(true)
+		elif chapter.scene=="mill_burn" and chapter.beat==1:
+			fields.turn(self)
 		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			festival.backwards=not festival.backwards
 			sound.play("till",0.4)
@@ -1487,6 +1489,16 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in ["spare_chair","kitchen_secret"]:
 		_show_notice("20 coins   •   "+("Sunday café orders" if completed=="spare_chair" else "Jam now uses two berries"))
 		return
+	if completed=="mill_burn":
+		if fields.connected()==4 and not fields.working:
+			fields.working=true
+			if tracked==fields.TITLE:
+				tracked=""
+			book.greet("Kate",_day())
+			fields.pull(self)
+		else:
+			_show_notice("Return to the wheel to finish the pipes")
+		return
 	if completed==fields.SCENE:
 		fields.learnt=true
 		_show_notice("West sign   •   Split one wheat into three seed packets")
@@ -1598,6 +1610,9 @@ func _chapter_action() -> String:
 			return recording
 		if penny.prompt(self)!="":
 			return penny.prompt(self)
+		var wheel := fields.wheel_action(self)
+		if wheel!="":
+			return wheel
 		var repair := works.prompt(self)
 		if repair!="":
 			return repair
@@ -1687,6 +1702,9 @@ func _chapter_interact(action: String) -> void:
 		return
 	if action!="" and action==penny.prompt(self):
 		penny.meet(self)
+		return
+	if action!="" and action==fields.wheel_action(self):
+		fields.pull(self)
 		return
 	if action!="" and action==works.prompt(self):
 		works.use(self,action)
@@ -1832,6 +1850,8 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
+	if tracked==fields.TITLE:
+		return WEST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
 	if tracked==Bell.TITLE:
@@ -1896,6 +1916,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
+	if tracked==fields.TITLE:
+		return fields.PUMP if fields.claimed else fields.SIGN
 	if tracked==works.TITLE:
 		return works.target(self)
 	if tracked==Bell.TITLE:
@@ -3397,6 +3419,8 @@ func _draw_hud() -> void:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
+			elif tracked==fields.TITLE:
+				objective=fields.objective()
 			elif tracked==works.TITLE:
 				objective=works.objective(self)
 			elif tracked==Bell.TITLE:
@@ -3674,6 +3698,9 @@ func _draw_cutscene() -> void:
 	if cue=="tape":
 		tape.film(self,beat)
 		return
+	if cue=="sluice":
+		fields.wheel_film(self,beat)
+		return
 	if cue=="seed_book":
 		fields.film(self,beat,progress)
 		return
@@ -3760,6 +3787,8 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
+	if chapter.scene=="mill_burn" and chapter.beat==1:
+		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
 	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
 		hint=["Left   Fold","Right   Fold","A   Press" if controller else "E   Press"][chapter.beat-1]
 	if chapter.scene=="roll_call" and chapter.beat<3:

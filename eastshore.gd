@@ -186,6 +186,16 @@ static func speak(g, i: int, chat_only := false) -> void:
 		line=["Aoife's given me a new round. Two tins, every Friday. Never had a customer try to eat the post till I met those sparrows.","May used to draw a tiny face inside the flap of every envelope. I've started doing it on the gas bills. Takes the bad look off them."][day%2]
 	if name=="Owen" and g.book.close_to(name):
 		line="See the wee buds round a stump? Give them a drink within two days of the axe. You'll get a week's head start on the next tree."
+	if name=="Kate" and g.works.bridge:
+		if not g.fields.claimed:
+			line="Cross the new bridge and look for the sign between the two fences. I've left four packets of wheat seed for you."
+		elif not g.fields.working:
+			line="Meet me at the waterwheel by the west fields. There's four bends to fit. The first takes the water from the right and sends it straight down."
+		elif not g.fields.learnt:
+			line="Your granny kept a book on saving seed. I'll put it by the sign for you. Keep a bundle of wheat back when you go to the mill."
+		else:
+			line=["Hear that little knock every turn? Your granny could hear it from her pillow. If it stopped, she'd be down here in her slippers.",
+				"A heron landed on the wheel this morning. Went round twice before he worked it out."][day%2]
 	if name=="Hugh" and g.book.close_to(name):
 		line="See the old benches out the back? Your grandad made those out of ferry planks. Kelly's putting them by for your jobs. Mind the chewing gum."
 	if chat_only:
