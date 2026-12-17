@@ -1396,6 +1396,14 @@ func _advance_scene(skip: bool = false) -> void:
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
 		return
+	if completed=="blue_tin":
+		orders.tin=3
+		orders.lunch_day=_day()
+		book.greet("Bríd",_day())
+		if tracked==orders.TIN:
+			tracked=""
+		_show_notice("Lunch at the garage   •   12 coins per loaf")
+		return
 	if completed=="mug_song":
 		if Family.supper_ready(self):
 			festival.supper=true
@@ -1498,6 +1506,9 @@ func _chapter_action() -> String:
 		var fest := festival.prompt(self)
 		if fest!="":
 			return fest
+		var tin := orders.tin_prompt(self)
+		if tin!="":
+			return tin
 		var envelope := letters.prompt(self)
 		if envelope!="":
 			return envelope
@@ -1572,6 +1583,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action!="" and action==orders.tin_prompt(self):
+		orders.find_tin(self)
+		return
 	if action==catches.HAND_IN:
 		catches.award(self)
 		return
@@ -1697,6 +1711,8 @@ func _available_berths() -> Array:
 func _objective_berth() -> Vector2:
 	if legacy.pending():
 		return WEST_BERTH
+	if tracked==orders.TIN:
+		return EAST_BERTH
 	if tracked==sunday.TITLE:
 		return EAST_BERTH if sunday.ready(self) else WEST_BERTH
 	if tracked==catches.TITLE:
@@ -1755,6 +1771,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return _boarding_point()
 	if legacy.pending():
 		return COTTAGE_DOOR
+	if tracked==orders.TIN:
+		return orders.PIER if orders.tin==1 else GARAGE
 	if tracked==sunday.TITLE:
 		return sunday.goal(self)
 	if tracked==catches.TITLE:
@@ -1840,7 +1858,7 @@ func _local_action() -> String:
 		return ("Repair van · 1 coin" if book.close_to("Bríd") else "Repair van · 3 coins") if mileage >= _service_limit() else "Talk to Bríd"
 	if player.distance_to(VillageLife.pose(2,minutes)[0]) < 22:
 		return "Talk to Finn"
-	if player.distance_to(VillageLife.pose(3,minutes)[0]) < 22:
+	if player.distance_to(_neighbour_pose(3)[0]) < 22:
 		return "Talk to Bríd"
 	if van_owned and player.distance_to(van) < 14 and player.distance_to(_boarding_point()) > 24:
 		return "Drive van"
@@ -2194,6 +2212,7 @@ func _draw() -> void:
 	bakery.draw_shop(self)
 	Family.draw(self)
 	letters.draw(self)
+	orders.draw_tin(self)
 	Town.draw_walkers(self)
 	fog.draw(self)
 	_draw_ferry()
@@ -2924,7 +2943,7 @@ func _destinations() -> Array:
 		if actor==4 and not chapter.unlocked():
 			continue
 		var neighbour: String = {5:"Una",3:"Bríd",2:"Finn",4:"Rosie"}[actor]
-		places.append([neighbour,VillageLife.pose(actor,minutes)[0],Chapter.BERTH if actor==4 else EAST_BERTH])
+		places.append([neighbour,_neighbour_pose(actor)[0],Chapter.BERTH if actor==4 else EAST_BERTH])
 	# Append unlocks so buying the bakehouse cannot shift a live north coast pin.
 	if bakery.level>=3:
 		places.append(["Bakehouse",bakery.DOOR,WEST_BERTH])
@@ -3047,7 +3066,7 @@ func _draw_chart() -> void:
 	for person in [2,3,4,5]:
 		if person == 4 and not chapter.unlocked():
 			continue
-		var feet: Vector2 = VillageLife.pose(person,minutes)[0]
+		var feet: Vector2 = _neighbour_pose(person)[0]
 		overlay.draw_circle(origin + feet*scale_factor,3,Color("#aef8ee"))
 	if van_owned:
 		overlay.draw_circle(origin + van*scale_factor,4,Color("#de7354"))
@@ -3188,6 +3207,8 @@ func _draw_hud() -> void:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective(self)
 			if fog.active(self):
 				objective="Board ferry   •   The Fog Line"
+			elif tracked==orders.TIN:
+				objective=orders.CLUES[orders.tin]
 			elif tracked==sunday.TITLE:
 				objective=sunday.objective(self)
 			elif tracked==catches.TITLE:
@@ -3438,6 +3459,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="mugs":
 		Family.mugs(self,beat)
+		return
+	if cue=="tin":
+		orders.film(self,beat,progress)
 		return
 	if cue=="drawing":
 		Family.drawing(self,beat,progress)
@@ -3806,7 +3830,7 @@ func _chat_target() -> int:
 	var nearest := -1
 	var reach := 31.0
 	for person in [2,3,4,5,6,7,8,9,19,20,21,22,23,24]:
-		var distance := player.distance_to(VillageLife.pose(person,minutes)[0])
+		var distance := player.distance_to(_neighbour_pose(person)[0])
 		if distance<reach:
 			nearest=person
 			reach=distance
@@ -3830,6 +3854,8 @@ func _chat(person: int) -> void:
 		Town.speak(self,person-10,true)
 	else:
 		var seasonal := festival.chat(self,who)
+		if orders.lunch(self,person) and _neighbour_pose(5)[0]==Vector2(2350,-58):
+			seasonal="She kept that spanner all those years. I thought she'd thrown it away." if person==5 else "Una's made us an egg sandwich each. She's brought one for the lad who sent me for the spanner too."
 		if seasonal=="" and who=="Maeve" and post.light_on(minutes):
 			seasonal="See the wee light upstairs? Conor says he can pick it out before he sees the lighthouse. I leave it on every Friday now."
 		_talk(who.to_upper(),seasonal if seasonal!="" else SMALL_TALK[person][_day()%2])
@@ -3846,8 +3872,14 @@ func _resident_pose(pose: Array, person: int) -> void:
 		_draw_avatar(pose[0],pose[1],pose[2],self,person)
 
 
+func _neighbour_pose(person: int) -> Array:
+	if orders.lunch(self,person):
+		return VillageLife.follow(orders.LUNCH_ROUTES[person],minutes,42.0,Vector2.RIGHT if person==5 else Vector2.LEFT)
+	return VillageLife.pose(person,minutes)
+
+
 func _draw_resident(person: int) -> void:
-	var pose := VillageLife.pose(person, minutes)
+	var pose := _neighbour_pose(person)
 	_resident_pose(pose,person)
 	if person!=1 and _shower():
 		Town.umbrella(self,pose[0],Color(Town.COATS[person]))
@@ -3855,7 +3887,7 @@ func _draw_resident(person: int) -> void:
 
 func _near_resident(person: int, base: Vector2, radius: float) -> bool:
 	# Customers still accept a doorstep drop while they are out.
-	return player.distance_to(base) < radius or player.distance_to(VillageLife.pose(person,minutes)[0]) < 22
+	return player.distance_to(base) < radius or player.distance_to(_neighbour_pose(person)[0]) < 22
 
 
 func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> void:
@@ -3864,7 +3896,7 @@ func _scene_actor(at: Vector2, villager: int, offset: Vector2, start: int) -> vo
 		_draw_resident(villager)
 		return
 	if villager in [3,4,5] and chapter.scene not in ["bell","post_run"]:
-		var moving: Vector2 = VillageLife.pose(villager,minutes)[0]
+		var moving: Vector2 = _neighbour_pose(villager)[0]
 		if player.distance_to(moving) < 22:
 			at = moving
 	if chapter.beat < start:
@@ -3914,7 +3946,7 @@ func _order_action() -> String:
 		return ""
 	if loaves < 1:
 		return "Ask about the order"
-	return "Deliver to %s   +%d coins" % [RoundBook.CUSTOMERS[customer], RoundBook.PRICES[customer]]
+	return "Deliver to %s   +%d coins" % [RoundBook.CUSTOMERS[customer], orders.price(customer)]
 
 
 func _fill_order() -> void:
@@ -3935,6 +3967,15 @@ func _fill_order() -> void:
 	coins += payment
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
+	if person==0 and orders.picnic and orders.tin==0:
+		orders.tin=1
+		line="I left a blue tin down on Eastshore pier. Will ye fetch it? Don't laugh at the drawing inside. She was only eight."
+		if tracked=="" and pin==0 and mournes.tracking=="" and book.current(self) in ["","Bread round"]:
+			tracked=orders.TIN
+	elif person==0 and orders.tin==3:
+		line="Lunch at Bríd's again. She's put a wee chair in the garage for me. It's the passenger seat out of a Cortina."
+	elif person==1 and orders.tin==3:
+		line="Twelve coins, as promised. Una brings the butter. I supply a perfectly clean screwdriver to spread it with."
 	if person==4 and petition.breakfasts<3 and not petition.renewed:
 		line=Lost.RECEIPTS[petition.breakfasts]
 		petition.breakfasts+=1
@@ -4043,7 +4084,7 @@ func _round_log() -> void:
 	for person in orders.count_customers():
 		var y := 225 + person*28
 		var complete := not orders.due(person, day)
-		var status := "Paid" if complete else "%d coins" % RoundBook.PRICES[person]
+		var status := "Paid" if complete else "%d coins" % orders.price(person)
 		_label(Vector2(160,y), RoundBook.CUSTOMERS[person])
 		_label(Vector2(338,y), RoundBook.PLACES[person],17)
 		_label(Vector2(660,y),status,17, Color("#9edacc") if complete else IVORY)

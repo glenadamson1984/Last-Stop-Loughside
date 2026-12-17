@@ -149,6 +149,10 @@ On the save slots screen, select an occupied slot and press **Delete** on a keyb
 
 The pause menu has separate music and effects controls shared between slots. The original daytime theme *Two for Tea* fades into *The Last Light* at dusk. Waves change with shoreline distance and ferry speed. The soundtrack and effects are included as WAVs. To regenerate them from the original score and synthesis code, run `node tools/soundscape.cjs` from the project folder. This is optional.
 
+### The Blue Tin
+
+After the Willow Bank picnic, bring Una another loaf to hear about a missing lunch tin. Follow the lead in Quests. Finishing the story raises Bríd's regular order from 9 to 12 coins and changes both women's daily walks. Visit the garage at 12:30 the following day and use C or Y to catch up with them. Una still accepts deliveries at her door while she's out.
+
 ## Steam Deck test build
 
 Use the Steam Deck export preset with the standard Godot Linux x86_64 templates. Extract the test ZIP in Desktop Mode, keep Loughside.pck next to Loughside.x86_64 and mark the executable runnable under Properties → Permissions if needed. Add the executable to Steam as a non-Steam game and use the Gamepad layout in Gaming Mode. Leave forced Proton compatibility off for the native Linux build. Test saves are local to the device.

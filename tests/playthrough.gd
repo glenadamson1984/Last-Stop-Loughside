@@ -32,6 +32,7 @@ func test() -> void:
 	shopping_round()
 	g._apply_game_state(g.new_game_state)
 	round_trip()
+	blue_tin()
 	friday_post()
 	lost_island()
 	await morning_ferry()
@@ -1722,6 +1723,7 @@ func friday_post() -> void:
 	var starting_coins = g.coins
 	g._interact()
 	finish_scene("mailbag")
+	verify(g.orders.tin==1 and g.tracked!=g.orders.TIN)
 	verify(g._objective_berth() == g.WEST_BERTH)
 	g.player = g.SHOP_DOOR
 	g._interact()
@@ -2679,6 +2681,62 @@ func shopping_round() -> void:
 	g.cupboard.stock["loaves"]=1
 	verify(g.orders.shopping(g)==Vector2i.ZERO)
 	print("PASS daily shopping, cupboard, oven, space and affordability")
+
+
+func blue_tin() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.legacy.step=g.legacy.Step.HOME
+	g.orders.restore({"picnic":true})
+	g.post.step=g.Post.Step.REGULAR
+	g.lost.step=g.Lost.Step.HOME
+	g.petition.renewed=true
+	g.minutes=1440+500
+	g.ferry=g.EAST_BERTH
+	g.docked_berth=g.EAST_BERTH
+	g.player=g.Chapter.UNA
+	g.loaves=2
+	var old_balance=g.coins
+	verify(g.orders.tin==0 and g.orders.price(1)==9)
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(g.orders.tin==1 and g._chapter_goal(true)==g.orders.PIER)
+	verify(g.book.quests(g).any(func(q):return q[0]==g.orders.TIN and not q[2]))
+	g.player=g.orders.PIER
+	g._interact()
+	g._interact()
+	reload_game()
+	verify(g.orders.tin==2 and g._chapter_goal(true)==g.GARAGE)
+	g.player=g.GARAGE
+	g._interact()
+	g._advance_scene()
+	reload_game()
+	finish_scene("blue_tin")
+	verify(g.orders.tin==3 and g.tracked=="" and g.orders.price(1)==12)
+	verify(g._order_action().contains("12 coins"))
+	g._interact()
+	g._interact()
+	verify(g.coins==old_balance+21 and g.loaves==0 and g.orders.earnings==21)
+	verify(g._order_action()=="")
+	var day=g._day()
+	g.minutes=day*1440+750
+	verify(not g.orders.lunch(g,5))
+	g.minutes+=1440
+	reload_game()
+	verify(g._neighbour_pose(5)[0]==Vector2(2350,-58) and g._neighbour_pose(3)[0]==Vector2(2390,-58))
+	g.player=Vector2(2350,-43)
+	verify(g._chat_target()==5 and g._order_target()==0)
+	g._chat(5)
+	verify("spanner" in g.conversation)
+	g._interact()
+	for minute in range(720,960):
+		g.minutes=(day+1)*1440+minute
+		verify(g._can_walk(g._neighbour_pose(5)[0]))
+	print("PASS Una and Bríd, saved blue tin, lunch walk and garage order price")
 
 
 func round_trip() -> void:

@@ -157,6 +157,11 @@ func card(g) -> void:
 		g._label(Vector2(314,316),"Likes "+FAVOURITES[person][1]+status,16,MINT)
 	if person=="Maeve":
 		g._label(Vector2(314,258),g.sunday.objective(g) if g.sunday.available(g) else "Two hearts unlock The Spare Chair.",17,g.GOLD)
+	if person in ["Una","Bríd"] and g.orders.picnic:
+		var hint: String="Deliver bread to Una again." if g.orders.tin==0 else g.orders.CLUES[g.orders.tin]
+		if g.orders.tin==3:
+			hint="Lunch together by the garage at 12:30."
+		g._label(Vector2(314,258),hint,17,g.GOLD)
 	if person=="Kate":
 		g._label(Vector2(314,258),g.fields.hint(g),17,g.GOLD)
 	if person=="Owen":
@@ -200,6 +205,8 @@ func quests(g) -> Array:
 		entries.append(["Bread round","%d of %d deliveries made today." % [g.orders.count_customers()-remaining,g.orders.count_customers()],remaining==0,"Daily orders. Open the ferry log with J / X during play to see each delivery."])
 		entries.append(["Tea on Willow Bank",g._tea_task(),g.orders.picnic,"Finn has joined the bread round." if g.orders.picnic else ("Take Rosie one loaf with a jar of jam or three loads of blackberries." if g.orders.invitation else "Deliver to everyone in the ferry log on the same day. Rosie will put the kettle on.")])
 	if g.orders.picnic:
+		if g.orders.tin>0:
+			entries.append([g.orders.TIN,g.orders.CLUES[g.orders.tin],g.orders.tin==3,g.orders.NOTES[g.orders.tin]])
 		var post: String = g.post.objective(day)
 		entries.append(["The Friday Post",post if post else "Mail service restored. More post on Friday.",post.is_empty(),"Take the weekly mailbag from Willow Bank to Niall."])
 	if g.post.step == g.Post.Step.REGULAR:
@@ -235,6 +242,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==g.orders.TIN:
+		return "FRIENDSHIP    /    UNA & BRÍD"
 	if title==g.sunday.TITLE:
 		return "SUNDAY ORDERS" if g.sunday.deliveries>0 else "FRIENDSHIP    /    MAEVE"
 	if title==g.catches.TITLE:
@@ -263,6 +272,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==g.orders.TIN:
+		return "Garage orders pay 12 coins per loaf"
 	if title==g.fog.TITLE:
 		return "15 coins and a pennant for your ferry"
 	if title==g.sunday.TITLE:
@@ -296,7 +307,7 @@ func benefit(g, title: String) -> String:
 			var balance := 0
 			for i in g.orders.count_customers():
 				if g.orders.due(i,g._day()):
-					balance+=g.RoundBook.PRICES[i]
+					balance+=g.orders.price(i)
 			return "%d coins left to earn today" % balance if balance else "All paid    •    New orders tomorrow"
 	if title==g.petition.TITLE:
 		return "Keep the morning ferry on the timetable"
@@ -329,7 +340,7 @@ func current(g) -> String:
 	var event: String=g.festival.local_task(g)
 	if event!="":
 		return event
-	if g.tracked in [g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
+	if g.tracked in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or g.tracked in g.festival.TASKS:
 		return g.tracked
 	if g.tracked in [g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION]:
 		return g.tracked
@@ -443,7 +454,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.Bell.TITLE,g.works.TITLE,Town.SESSION,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

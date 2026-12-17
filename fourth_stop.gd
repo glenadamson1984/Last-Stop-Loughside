@@ -122,6 +122,12 @@ const SCENES := {
 		["CONOR","I saw a big hand come over the roof. Smelled of turf smoke. Left a thumbprint the size of my dinner plate.","festival"],
 		["ERIN","Best take it home. If the giant comes asking for it, tell him Conor's away to his granny's.","festival"]
 	],
+	"blue_tin":[
+		["BRÍD","Where did you get that? Una used to bring me my dinner in it when I was serving my time. I was the only girl in the place.","tin"],
+		["BRÍD","First week, one of the lads told me to fetch a left-handed spanner. Una took him at his word. Made me one in the school metalwork room.","tin"],
+		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
+		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
+	],
 	"mug_song":[
 		["LAURA","Hear the bells still? We worked out the tune on three mugs. Come on, love, give it a go before the spuds get cold.","mugs"],
 		["JOSHUA","Start on my one. It's only a wee chip.","mugs"],
