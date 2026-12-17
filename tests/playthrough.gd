@@ -1030,9 +1030,7 @@ func lost_island() -> void:
 	walk(Vector2(829,1052))
 	walk(g._boarding_point())
 	g._interact()
-	via(Vector2(330,-200))
-	via(Vector2(300,-510))
-	cross(g.Lost.BERTH)
+	channel_cross(g.Lost.BERTH)
 	walk(g.Lost.SCHOOL)
 	g._interact()
 	finish_scene("rowan_school")
@@ -1043,15 +1041,11 @@ func lost_island() -> void:
 	walk(Vector2(-180,-884))
 	walk(g._boarding_point())
 	g._interact()
-	via(Vector2(300,-510))
-	via(Vector2(410,327))
-	cross(g.WEST_BERTH)
+	channel_cross(g.WEST_BERTH)
 	g._rest_until(84*1440+420)
 	g.loaves = 2
 	g._interact()
-	via(Vector2(410,327))
-	via(Vector2(300,-510))
-	cross(g.Lost.BERTH)
+	channel_cross(g.Lost.BERTH)
 	walk(Vector2(-180,-790))
 	walk(g.Lost.BELL)
 	g._interact()
@@ -2663,6 +2657,17 @@ func walk(point: Vector2) -> void:
 		g._walk(pos.direction_to(point), 1.0 / 60)
 	print("Stuck walking to ", point, " from ", g.player, g.inside)
 	quit(1)
+
+
+func channel_cross(to: Vector2) -> void:
+	for i in 4:
+		var marker: Vector2=g.lost.course(g,to)
+		verify(g._can_sail(marker))
+		if marker==to:
+			cross(to)
+			return
+		via(marker)
+	verify(false)
 
 
 func via(to: Vector2) -> void:

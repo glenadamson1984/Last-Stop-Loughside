@@ -2819,7 +2819,8 @@ func _story_goal() -> Vector2:
 
 
 func _draw_goal() -> void:
-	var at := _goal_position()
+	var destination := _goal_position()
+	var at := lost.course(self,destination)
 	if not at.is_finite():
 		return
 	if stage == Stage.SAILING:
@@ -2829,13 +2830,18 @@ func _draw_goal() -> void:
 					draw_arc(berth, 29.0, 0, TAU, 26, Color("#819d9e"), 1.0, true)
 		if festival.guided(self):
 			return
+		if at!=destination:
+			draw_arc(at,18,0,TAU,24,Color("#8effcf"),2,true)
+			draw_arc(at,12+3*sin(time*3),0,TAU,24,IVORY,1,true)
+			return
 		draw_arc(at, 29.0, 0, TAU, 26, IVORY if _dock_ready() else GOLD, 2.0, true)
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
 
 
 func _draw_offscreen_goal() -> void:
-	var goal := _goal_position()
+	var destination := _goal_position()
+	var goal := lost.course(self,destination)
 	if not goal.is_finite():
 		return
 	var point := (goal - camera.position) * CAMERA_ZOOM + VIEW_SIZE * 0.5
@@ -2850,7 +2856,7 @@ func _draw_offscreen_goal() -> void:
 		marker + forward * 8.0,
 		marker - forward * 5.0 + side * 5.0,
 		marker - forward * 5.0 - side * 5.0
-	]), GOLD)
+	]), GOLD if destination==goal else Color("#8effcf"))
 
 
 func _destinations() -> Array:
@@ -3121,6 +3127,10 @@ func _draw_hud() -> void:
 				var target := _goal_position()
 				if ports.has(target):
 					objective = "Sail to " + ports[target]
+					var bend := lost.course(self,target)
+					if bend!=target:
+						var directions := {Lost.CLEAR_PIER:"Round West Pier",Lost.INLET:"Head for the channel",Lost.TURN:"Follow the channel"}
+						objective=ports[target]+"   •   "+directions[bend]
 			detail = _sailing_tip(controller)
 			if festival.guided(self):
 				objective=festival.objective(self)

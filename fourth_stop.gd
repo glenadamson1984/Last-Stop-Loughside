@@ -160,7 +160,7 @@ const SCENES := {
 		["ROSIE", "Where in under heaven did you get that? My ma sewed that strap on with fishing line.", "rosie"],
 		["ROSIE", "Rose Kelly. Aye, I'm your missing passenger. I got off at Beacon before the head count. I'd heard the school bell ringing out on the water.", "rosie"],
 		["ROSIE", "Your grandad came after me. We saw a hand lift the bell clear of the flood. Then the mist came down and the whole island went with it.", "rosie"],
-		["ROSIE", "Look west from Beacon when the rowans turn red. Here, give us your chart. I still know the way to school.", "rosie"]
+		["ROSIE", "Give us your chart. I'll mark the turns in green. Mind the tip of West Pier on your way back. I still know the way to school.", "rosie"]
 	],
 	"rowan_school": [
 		["ROWAN BANK  /  THE SCHOOL", "Twenty-three coat hooks. Twenty-two are bare. A small red scarf hangs from the last one.", "hooks"],

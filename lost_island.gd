@@ -9,6 +9,9 @@ const SCHOOL := Vector2(-180,-980)
 const STONE := Vector2(-370,-884)
 const BELL := Vector2(-64,-790)
 const LOG := Vector2(267,285)
+const CLEAR_PIER := Vector2(400,337)
+const INLET := Vector2(320,-190)
+const TURN := Vector2(291,-515)
 const ART := preload("res://art/rowan.png")
 const PROMISE := preload("res://art/promise.png")
 const SCENES := ["rowan_log","rowan_catch","rowan_rosie","rowan_school","rowan_stone","rowan_promise"]
@@ -31,6 +34,28 @@ var step := Step.LOG
 
 func unlocked() -> bool:
 	return step >= Step.SCHOOL
+
+
+# Rosie's directions mark the bends. The skipper still steers and brakes.
+func course(g, target: Vector2) -> Vector2:
+	if not unlocked() or g.stage!=g.Stage.SAILING:
+		return target
+	var boat: Vector2=g.ferry
+	if target==BERTH:
+		if boat.y>=319 and boat.x<365:
+			return CLEAR_PIER
+		if boat.x>358 and boat.y>-250:
+			return INLET
+		if boat.y>-475 or boat.x>345:
+			return TURN
+	elif g.docked_berth==BERTH and target in [g.WEST_BERTH,g.EAST_BERTH,g.BEACON_BERTH,g.Chapter.BERTH]:
+		if boat.y<-440 and boat.x<253:
+			return TURN
+		if boat.y<-235:
+			return INLET
+		if target==g.WEST_BERTH and boat.y<320:
+			return CLEAR_PIER
+	return target
 
 
 func ready_day() -> int:
