@@ -8,6 +8,7 @@ var frames := 0
 # Add -- --deck to drive the whole journey with joypad events.
 var deck := "--deck" in OS.get_cmdline_user_args()
 const BUTTONS := {
+	KEY_C:JOY_BUTTON_Y,
 	KEY_T:JOY_BUTTON_Y, KEY_LEFT:JOY_BUTTON_DPAD_LEFT,
 	KEY_E:JOY_BUTTON_A, KEY_B:JOY_BUTTON_B, KEY_J:JOY_BUTTON_X,
 	KEY_DELETE:JOY_BUTTON_X, KEY_ESCAPE:JOY_BUTTON_START,
@@ -826,6 +827,27 @@ func run() -> void:
 	for tick in 65:
 		await frame()
 	check(g.works.ferry==1 and g.works.pending==-1 and g._day()==85,"Wake to the repaired hull and improved brakes")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(190,284))
+	await travel(g._boarding_point())
+	await tap()
+	await shot("lampstart")
+	await tap(KEY_C)
+	check(g.fog.active(g),"Accept the Fog Line at West Pier")
+	for i in 3:
+		await travel(g.fog.MARKS[i],true)
+		await tap()
+		if i<2:
+			check(g.fog.lit==i+1 and g.conversation!="","Read the inscription under the lamp lid")
+			await tap()
+		else:
+			await follow_scene(g.fog.SCENE)
+	check(g.coins==59 and g.fog.lit==3 and g.tracked==g.petition.TITLE,"Collect harbour money and resume the petition")
+	await travel(g.WEST_BERTH,true)
+	await tap()
+	check(g.docked_berth==g.WEST_BERTH and g.stage==g.Stage.EXPLORE,"Return to West Pier with the pennant")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

@@ -1,6 +1,18 @@
 extends RefCounted
 
 const NAMES := ["Laura","Joshua","Sophie","Cookie"]
+const LAMPS := [
+	"There's fifteen coins for lighting the buoys, love. Take the Fog Line from West Pier. I'll keep an eye out for ye.",
+	"Three lamps on the water. I could put three in our window. Then you'd know which house was ours.",
+	"Joshua says there's a lamp for people coming home. Can we leave ours on too?",
+	"At the sound of the fog bell Cookie trots over to the window, nose against the glass."
+]
+const LIGHTS := [
+	"I waved at the wrong boat twice today. Then I saw the yellow stripe. Your granny had the right idea.",
+	"The big lamp's mine. Sophie got two wee ones because apparently that's fair.",
+	"I put mine on the sill and Joshua put his beside it. Cookie licked the glass so you'd see better.",
+	"Three little lamps and a wet nose print on the window. Cookie looks very pleased with himself."
+]
 const COATS := ["b64766","3989ac","ed72aa"]
 const HAIR := ["713e2e","804831","995735"]
 const INSIDE := [Vector2(184,123),Vector2(278,148),Vector2(310,135),Vector2(212,149)]
@@ -164,6 +176,10 @@ static func chat(g,i: int) -> void:
 		line=AFTER_BELLS[kind][i] if g.festival.played else HOLIDAY[kind][i]
 	elif g.orders.invitation and not g.orders.picnic:
 		line=TEA[i]
+	elif g.fog.available(g) and g.fog.lit<3:
+		line=LAMPS[i]
+	elif g.fog.lit==3 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
+		line=LIGHTS[i]
 	elif g.orders.picnic and not g.orders.visits.has(3):
 		line=GIANT[i]
 	g._talk(NAMES[i].to_upper(),line)

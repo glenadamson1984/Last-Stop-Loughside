@@ -647,6 +647,10 @@ func _physics_process(delta: float) -> void:
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
+	if Input.is_action_just_pressed("chat") and not _dialogue_open() and fog.offer(self):
+		tracked=fog.TITLE
+		_show_notice("Harbour fund   •   Light three buoys for 15 coins")
+		return
 	var target := _chat_target() if Input.is_action_just_pressed("chat") else -1
 	if book.chatting!="" and conversation!="" and Input.is_action_just_pressed("journal"):
 		book.give(self)
@@ -2166,6 +2170,7 @@ func _draw() -> void:
 	_draw_home_island()
 	_draw_resident(8)
 	works.cottage(self)
+	fog.window_lights(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
 	Family.draw(self)
@@ -3132,6 +3137,8 @@ func _draw_hud() -> void:
 						var directions := {Lost.CLEAR_PIER:"Round West Pier",Lost.INLET:"Head for the channel",Lost.TURN:"Follow the channel"}
 						objective=ports[target]+"   •   "+directions[bend]
 			detail = _sailing_tip(controller)
+			if fog.offer(self):
+				detail += ("    Y" if controller else "    C")+"   Follow the Fog Line"
 			if festival.guided(self):
 				objective=festival.objective(self)
 			elif fog.active(self) and pin==0:

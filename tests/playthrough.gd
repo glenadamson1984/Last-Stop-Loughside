@@ -547,11 +547,20 @@ func fog_line() -> void:
 	var route=g.fog
 	verify(not route.available(g))
 	g.works.ferry=1
-	g.tracked=route.TITLE
+	g.Family.chat(g,0)
+	verify(g.conversation==g.Family.LAMPS[0])
+	g._interact()
 	verify(route.entry() in g.book.quests(g))
 	g.player=g._boarding_point()
 	g._interact()
 	verify(g.stage==g.Stage.SAILING)
+	verify(route.offer(g))
+	g.pin=1
+	verify(not route.offer(g))
+	g.pin=0
+	g.tracked="Another quest"
+	verify(not route.offer(g))
+	g.tracked=route.TITLE
 	var before=g.coins
 	for i in 3:
 		verify(g._goal_position()==route.MARKS[i])
@@ -574,6 +583,11 @@ func fog_line() -> void:
 		verify(route.lit==i+1 and g.stage==g.Stage.SAILING)
 	g._interact()
 	verify(g.coins==before+15 and g.tracked=="" and route.entry()[2])
+	g.minutes=1200
+	g.room=g.Room.HOME
+	g.Family.chat(g,2)
+	verify(g.conversation==g.Family.LIGHTS[2])
+	g._interact()
 	print("PASS ferry refit, three buoy routes, brake checks and pennant")
 
 

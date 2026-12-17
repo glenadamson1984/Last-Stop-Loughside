@@ -19,6 +19,12 @@ func active(g) -> bool:
 	return available(g) and lit<3 and g.tracked==TITLE
 
 
+func offer(g) -> bool:
+	return (g.stage==g.Stage.SAILING and g.ferry.distance_to(g.WEST_BERTH)<60
+		and available(g) and lit<3 and not g.festival.racing(g)
+		and g.pin==0 and g.mournes.tracking=="" and g.tracked in ["",g.petition.TITLE])
+
+
 func entry() -> Array:
 	return [TITLE,TASKS[lit],lit==3,"The three lamps are lit. Granny's pennant flies on your ferry." if lit==3 else "Take the ferry out and follow the chart. Hold Shift or LB to slow down beside the brass lamp. Use E or A to light it."]
 
@@ -48,7 +54,7 @@ func finish(g) -> void:
 		return
 	lit=3
 	if g.tracked==TITLE:
-		g.tracked=""
+		g.tracked=g.petition.TITLE if g.petition.started and not g.petition.renewed else ""
 	g.coins+=15
 	g._show_notice("Harbour fund   •   15 coins and Granny's pennant")
 
@@ -135,6 +141,20 @@ func film(g, beat: Array, pan: float) -> void:
 	g._draw_story(beat[0],beat[1].replace("{name}",g.player_name))
 
 
+func window_lights(g) -> void:
+	var hour := fposmod(g.minutes,1440)/60.0
+	if lit<3 or (hour>=7 and hour<18):
+		return
+	var sill: Vector2 = g.COTTAGE_DOOR+Vector2(27,-32)
+	for i in 3:
+		var p := sill+Vector2(4*i-4,0)
+		var h := 3 if i==1 else 2
+		g.draw_circle(p-Vector2(0,h),6+sin(g.time*3+i),Color("#ff9b2a35"))
+		g.draw_rect(Rect2(p+Vector2(-1,-h),Vector2(2,h)),Color("#fff4be"))
+		g.draw_rect(Rect2(p+Vector2(-1,-h-2),Vector2(2,2)),Color("#ff8726"))
+		g.draw_rect(Rect2(p+Vector2(0,-h-2),Vector2(1,2)),Color("#fffcde"))
+
+
 func draw(g) -> void:
 	if not available(g):
 		return
@@ -151,6 +171,16 @@ func draw(g) -> void:
 		g.draw_rect(Rect2(at+Vector2(-5,-23),Vector2(10,11)),g.INK)
 		g.draw_rect(Rect2(at+Vector2(-3,-21),Vector2(6,7)),g.GOLD if i<lit else Color("#528692"))
 		g.draw_rect(Rect2(at+Vector2(-6,-24),Vector2(12,2)),Color("#de8848"))
+		for side in [-1,1]:
+			g.draw_line(at+Vector2(3*side,-13),at+Vector2(7*side,-5),Color("#512d32"),1)
+			g.draw_rect(Rect2(at+Vector2(4*side-1,-21),Vector2(2,8)),Color("#ba6d36"))
+			g.draw_rect(Rect2(at+Vector2(7*side-1,-4),Vector2(2,2)),Color("#ffac55"))
+		g.draw_rect(Rect2(at+Vector2(-7,-1),Vector2(14,2)),Color("#782f34"))
+		g.draw_rect(Rect2(at+Vector2(-7,-5),Vector2(9,1)),Color("#ff9760"))
+		g.draw_rect(Rect2(at+Vector2(-3,-26),Vector2(6,2)),g.INK)
+		g.draw_rect(Rect2(at+Vector2(-2,-26),Vector2(3,2)),g.GOLD)
+		g.draw_rect(Rect2(at+Vector2(-5,-24),Vector2(6,1)),Color("#ffda83"))
+		g.draw_rect(Rect2(at+Vector2(-2,-20),Vector2(1,4)),Color("#fff8bc" if i<lit else "#9ad9cb"))
 		if i<lit:
 			for r in [22,14,9]:
 				g.draw_circle(at-Vector2(0,18),r,Color("#ffcf521f"))
