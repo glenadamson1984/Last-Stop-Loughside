@@ -1042,6 +1042,9 @@ func _walk(direction: Vector2, delta: float) -> void:
 func _can_walk(point: Vector2, generating_bushes := false) -> bool:
 	if not generating_bushes and Family.blocked(point):
 		return false
+	# Let an older save or a midnight arrival walk out of the choir's spot.
+	if not generating_bushes and festival.occupied(self,point) and not festival.occupied(self,player):
+		return false
 	if works.water(point) or Civic.blocked(point) or Town.blocked(point) or coast_trip.blocked(point):
 		return false
 	if bakery.level >= 3 and bakery.WALL.has_point(point):
@@ -2863,6 +2866,11 @@ func _draw_goal() -> void:
 			draw_arc(at,12+3*sin(time*3),0,TAU,24,IVORY,1,true)
 			return
 		draw_arc(at, 29.0, 0, TAU, 26, IVORY if _dock_ready() else GOLD, 2.0, true)
+	if stage==Stage.EXPLORE and festival.today(self)>=0:
+		if at==festival.SQUARE or (at-festival.SQUARE) in festival.CHOIR:
+			if festival.step==5 or (festival.today(self)==festival.SPRING and at!=festival.SQUARE):
+				return
+			at+=festival.STAND
 	var marker := (at + Vector2(0, -25 + sin(time * 4.0) * 4.0)).round()
 	draw_colored_polygon(PackedVector2Array([marker + Vector2(-6, -5), marker + Vector2(6, -5), marker + Vector2(0, 3)]), GOLD)
 

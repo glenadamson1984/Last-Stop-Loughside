@@ -6,7 +6,8 @@ const DATES := [82,108,8,36]
 const TITLES := ["Turnip Night","The Christmas Parcel","The Spring Tasting","Summer Regatta"]
 const BELLS := "Five Little Bells"
 const TASKS := [TITLES[0],TITLES[1],TITLES[2],TITLES[3],BELLS]
-const SQUARE := Vector2(2023,793)
+const SQUARE := Vector2(2023,809)
+const STAND := Vector2(0,-28)
 const LAMPS := [Vector2(1816,798),Vector2(2186,798),Vector2(2426,798)]
 const OPEN := ["turnip_start","parcel_start","tasting_start","regatta_start"]
 const END := ["turnip_end","parcel_end","tasting_end","regatta_end"]
@@ -50,7 +51,7 @@ func riddle(g) -> String:
 
 
 const ENCORE := ["hollow_bells","harbour_bells"]
-const CHOIR := [Vector2(-152,45),Vector2(-86,36),Vector2(77,23),Vector2(130,48),Vector2(181,23)]
+const CHOIR := [Vector2(-183,10),Vector2(-88,8),Vector2(68,10),Vector2(197,8),Vector2(271,10)]
 const TUNES := [[1.0,1.1892,1.4983,1.0595,1.0],[1.0,1.2599,1.4983,1.6818,1.4983]]
 const LINES := [
 	["I carved the headmaster out of a turnip. He gave me full marks for the ears.",
@@ -205,7 +206,7 @@ func objective(g) -> String:
 	if step==4:
 		return "Return to Market Square"
 	if step==5:
-		return choir_entry(g)[1] if g.tracked==BELLS else "See you next year!"
+		return choir_entry(g)[1] if not played else "See you next year!"
 	if today(g)==SPRING:
 		return ORDERS[step-1]
 	if today(g)==0:
@@ -236,9 +237,37 @@ func target(g) -> Vector2:
 	return SQUARE
 
 
+func local_task(g) -> String:
+	if g.stage!=g.Stage.EXPLORE or g.room!=g.Room.OUTSIDE or g.tracked!="" or played:
+		return ""
+	var kind := today(g)
+	if kind<0 or not Rect2(1670,736,810,140).has_point(g.player):
+		return ""
+	return BELLS if step==5 else TITLES[kind]
+
+
+func by_child(g, spot: Vector2) -> bool:
+	var offset: Vector2=g.player-spot
+	return absf(offset.x)<18 and offset.y>=-38 and offset.y<=16
+
+
+func occupied(g, point: Vector2) -> bool:
+	if not Rect2(1820,766,500,50).has_point(point):
+		return false
+	var kind := today(g)
+	if kind<0:
+		return false
+	for index in range(-1,0 if kind==SUMMER else CHOIR.size()):
+		var feet: Vector2=SQUARE+STAND+(Vector2.ZERO if index<0 else CHOIR[index])
+		var d := point-feet
+		if absf(d.x)<13 and d.y>-10 and d.y<21:
+			return true
+	return false
+
+
 func singer(g) -> int:
 	for i in CHOIR.size():
-		if g.player.distance_to(SQUARE+CHOIR[i])<19:
+		if by_child(g,SQUARE+CHOIR[i]):
 			return i
 	return -1
 
@@ -247,17 +276,17 @@ func prompt(g) -> String:
 	if today(g)<0:
 		return ""
 	if today(g)==SUMMER:
-		return ("Meet Erin" if step in [0,4] else "Check the course") if step<5 and g.player.distance_to(SQUARE)<23 else ""
+		return ("Meet Erin" if step in [0,4] else "Check the course") if step<5 and by_child(g,SQUARE) else ""
 	if today(g)==SPRING:
 		return spring_prompt(g)
 	var i := singer(g)
 	if i>=0:
 		return "Talk to "+g.Civic.NAMES[i+1]
 	if step==5:
-		if voices==31 and not played and g.player.distance_to(SQUARE)<23:
+		if voices==31 and not played and by_child(g,SQUARE):
 			return "Conduct the school bells"
 		return ""
-	if g.player.distance_to(SQUARE)<23:
+	if by_child(g,SQUARE):
 		return "Meet Erin" if step in [0,4] else "Ask Erin for a hint"
 	if today(g)==0 and step>0:
 		for at: Vector2 in LAMPS:
@@ -380,18 +409,51 @@ func token(o, at: Vector2, winter: bool, lit := true) -> void:
 		o.draw_rect(Rect2(at+Vector2(x+1,-16),Vector2(2,1)),ink)
 
 
+func bunting(g, kind: int) -> void:
+	var view: Rect2=g._visible_area().grow(25)
+	var posts: Array=g.Town.LAMP_POSTS
+	var shades := [Color("#ff554a"),Color("#ffef8c"),Color("#57e4bb"),Color("#ffbc6a")]
+	for i in range(1,posts.size()):
+		var span: int=posts[i]-posts[i-1]
+		var start := Vector2(posts[i-1],758)
+		if not view.intersects(Rect2(start,Vector2(span,22))):
+			continue
+		var count := roundi(span/12.0)
+		var last := start
+		for j in range(1,count+1):
+			var u := float(j)/count
+			var point := start+Vector2(roundf(span*u),roundf(sin(PI*u)*minf(9,span*0.07)))
+			g.draw_line(last,point,Color("#47333c"),1)
+			last=point
+			if j==count:
+				continue
+			var col: Color=shades[(i+j)%4]
+			if kind==1:
+				g.draw_circle(point+Vector2(0,3),5+sin(g.time*2+i+j),Color(col,0.23))
+				g.draw_rect(Rect2(point+Vector2(-1,0),Vector2(2,2)),g.INK)
+				g.draw_rect(Rect2(point+Vector2(-2,2),Vector2(4,4)),col)
+				g.draw_rect(Rect2(point+Vector2(-1,2),Vector2(2,2)),g.IVORY)
+			else:
+				if kind==0:
+					col=Color("#ff8a30") if j%2 else Color("#583663")
+				for k in 4:
+					g.draw_rect(Rect2(point+Vector2(k-4,1+2*k),Vector2(8-2*k,2)),col)
+
+
 func draw(g) -> void:
 	var kind := today(g)
 	if kind<0:
 		return
-	g.Civic.child(g,0,SQUARE-Vector2(0,12),Vector2.DOWN)
+	bunting(g,kind)
+	var host := SQUARE+STAND
+	g.Civic.child(g,0,host,Vector2.DOWN)
 	if kind==SUMMER:
 		course(g)
 		for side in [-1,1]:
-			flag(g,SQUARE+Vector2(18*side,-8),Color(COLOURS[side+1]))
+			flag(g,host+Vector2(18*side,4),Color(COLOURS[side+1]))
 		return
 	for i in CHOIR.size():
-		var at: Vector2 = SQUARE+CHOIR[i]
+		var at: Vector2 = SQUARE+CHOIR[i]+STAND
 		g.Civic.child(g,i+1,at,Vector2.DOWN)
 		if kind!=SPRING and step==5 and not (voices & (1<<i)):
 			note(g,at-Vector2(0,24),g.GOLD)
@@ -399,19 +461,22 @@ func draw(g) -> void:
 		fair(g)
 		return
 	if step==5 and voices==31 and not played:
-		note(g,SQUARE-Vector2(0,36),g.GOLD)
+		note(g,host-Vector2(0,24),g.GOLD)
 	for side in [-1,1]:
-		token(g,SQUARE+Vector2(side*19,-10),kind==1)
+		token(g,host+Vector2(side*19,2),kind==1)
 	if kind==0:
 		for i in 3:
 			token(g,LAMPS[i],false,step>ROUTES[trail_year(g)].find(i)+1)
 
 
 func note(o,at: Vector2,tint: Color) -> void:
-	o.draw_rect(Rect2(at+Vector2(-2,-6),Vector2(9,10)),Color("#202438"))
-	o.draw_rect(Rect2(at,Vector2(4,2)),tint)
-	o.draw_rect(Rect2(at+Vector2(3,-4),Vector2(1,5)),tint)
-	o.draw_rect(Rect2(at+Vector2(3,-4),Vector2(3,2)),tint)
+	var ink := Color("#202438")
+	o.draw_circle(at,4,ink)
+	o.draw_rect(Rect2(at+Vector2(1,-10),Vector2(4,11)),ink)
+	o.draw_rect(Rect2(at+Vector2(4,-9),Vector2(4,5)),ink)
+	o.draw_rect(Rect2(at+Vector2(-2,-1),Vector2(5,3)),tint)
+	o.draw_rect(Rect2(at+Vector2(2,-9),Vector2(2,10)),tint)
+	o.draw_rect(Rect2(at+Vector2(4,-8),Vector2(3,2)),tint)
 
 
 func ring(g, delta: float) -> void:
@@ -497,7 +562,7 @@ const REVIEWS := [
 
 
 func spring_prompt(g) -> String:
-	if g.player.distance_to(SQUARE)<23 and step<5:
+	if by_child(g,SQUARE) and step<5:
 		return "Meet Erin" if step in [0,4] else "Check the tasting list"
 	var i := singer(g)
 	if i<0:
@@ -539,7 +604,7 @@ func ribbon(o, at: Vector2) -> void:
 
 func fair(g) -> void:
 	for j in 3:
-		var at: Vector2 = SQUARE+CHOIR[JUDGES[j]]
+		var at: Vector2 = SQUARE+CHOIR[JUDGES[j]]+STAND
 		g.draw_rect(Rect2(at+Vector2(-16,-4),Vector2(32,12)),Color("#6b3f33"))
 		g.draw_rect(Rect2(at+Vector2(-16,-5),Vector2(32,8)),Color("#fff0bf"))
 		for i in 4:
@@ -548,7 +613,7 @@ func fair(g) -> void:
 			g.Kit.icon(g,PLATES[j],Rect2(at+Vector2(-8,-11),Vector2(16,16)))
 		elif step==j+1:
 			g.Kit.icon(g,PLATES[j],Rect2(at+Vector2(-11,-48),Vector2(22,22)))
-	ribbon(g,SQUARE+Vector2(17,-8))
+	ribbon(g,SQUARE+STAND+Vector2(17,4))
 
 
 func tasting(g,beat: Array,pan: float) -> void:

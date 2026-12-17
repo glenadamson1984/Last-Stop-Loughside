@@ -109,10 +109,21 @@ static func follow(route: Array, minutes: float, speed: float, rest_facing := Ve
 	return [home,rest_facing,0.0]
 
 
+const Festivals := preload("res://festivals.gd")
+# Leave the fountain and the children's line clear on market days.
+const MARKET_ROUTES := {
+	19:[Vector3(2270,793,8),Vector3(2270,840,0),Vector3(2354,840,0),Vector3(2354,777,11),Vector3(2354,840,0),Vector3(2270,840,0)],
+	20:[Vector3(1880,790,9),Vector3(1880,842,0),Vector3(1800,842,0),Vector3(1800,781,12),Vector3(1800,842,0),Vector3(1880,842,0)],
+	24:[Vector3(1975,787,9),Vector3(1975,850,0),Vector3(2054,850,11),Vector3(1975,850,0)]
+}
+
+
 static func pose(person: int, minutes: float) -> Array:
 	var speed := 39.0 if person==1 else SPEED + float(person%5-2)*2.0
 	var day := floori(minutes/1440.0)
 	var clock := fposmod(minutes,1440.0)
+	if MARKET_ROUTES.has(person) and day%112 in Festivals.DATES:
+		return follow(MARKET_ROUTES[person],minutes,speed)
 	if RAIN_ROUTES.has(person) and wet_day(day):
 		var wet := clock>=540 and clock<900
 		return follow(RAIN_ROUTES[person] if wet else ROUTES[person],minutes,speed,Vector2.DOWN,Vector2(60,420))

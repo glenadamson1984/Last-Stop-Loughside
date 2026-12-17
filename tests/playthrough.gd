@@ -1411,6 +1411,19 @@ func festivals() -> void:
 		g._rest_until(f.DATES[kind]*1440.0+510)
 		g.player=f.SQUARE
 		verify(f.today(g)==kind and g._can_walk(g.player))
+		verify(g.book.current(g)==f.TITLES[kind] and f.prompt(g)=="Meet Erin")
+		verify(not g._can_walk(f.SQUARE+f.STAND))
+		verify(g._can_walk(f.SQUARE+f.STAND+Vector2(0,22)))
+		g.pin=1
+		verify(g.book.current(g)=="")
+		g.pin=0
+		for offset in f.CHOIR:
+			var spot: Vector2=f.SQUARE+offset
+			verify(g._can_walk(spot) and not g._can_walk(spot+f.STAND))
+			for person in [19,20,24]:
+				for minute in range(450,1230,5):
+					var feet: Vector2=g.VillageLife.pose(person,g._day()*1440+minute)[0]
+					verify(not f.occupied(g,feet))
 		g._chat(33)
 		verify(g.conversation==g.Family.HOLIDAY[kind][2])
 		g._interact()
@@ -1451,6 +1464,7 @@ func festivals() -> void:
 		verify(f.step==5 and g.tracked=="" and f.prompt(g)=="")
 		verify(g.coins==before+12*(kind+1)+5*kind)
 		verify(f.voices==0 and not f.played)
+		verify(g.book.current(g)==f.BELLS)
 		g._chat(24)
 		verify("Conor" in g.conversation)
 		g._interact()

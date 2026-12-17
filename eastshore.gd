@@ -2,6 +2,7 @@ extends RefCounted
 
 const MARKET := preload("res://art/market_day.png")
 const SQUARE := [Vector2(1880,770),Vector2(2023,762),Vector2(2270,770)]
+const LAMP_POSTS := [1710,1850,1918,1994,2060,2204,2320,2470,2580]
 const GOODS := [Rect2(6,236,516,592),Rect2(524,254,480,582),Rect2(1007,234,529,589)]
 const FRONT := preload("res://art/high_street.png")
 const FACES := preload("res://art/eastshore_faces.png")
@@ -101,7 +102,7 @@ static func destinations(g, sites: Array) -> void:
 		sites.append([TITLES[i],DOORS[i],g.EAST_BERTH])
 	for i in range(9,15):
 		sites.append([NAMES[i],position(i,g.minutes),g.WEST_BERTH if i in [11,12,13] else g.EAST_BERTH])
-	sites.append(["Market Square",Vector2(2023,788),g.EAST_BERTH])
+	sites.append(["Market Square",g.festival.SQUARE,g.EAST_BERTH])
 	sites.append(["Hazel Wood",Vector2(-649,-124),g.WEST_BERTH])
 
 
@@ -245,13 +246,21 @@ static func facade(i: int) -> Rect2:
 static func draw(g) -> void:
 	var view: Rect2 = g._visible_area().grow(155)
 	if view.intersects(Rect2(1620,610,1060,260)):
-		for x in [1710,1850,1918,1994,2060,2220,2320,2470,2580]:
+		for x in LAMP_POSTS:
 			var lamp := Vector2(x,795)
-			g.draw_rect(Rect2(lamp-Vector2(2,29),Vector2(4,29)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(2,29),Vector2(4,29)),Color("#283237"))
+			g.draw_rect(Rect2(lamp-Vector2(1,29),Vector2(1,28)),Color("#697574"))
+			g.draw_rect(Rect2(lamp-Vector2(3,7),Vector2(6,6)),g.INK)
 			g.draw_rect(Rect2(lamp-Vector2(4,4),Vector2(8,4)),g.INK)
-			g.draw_rect(Rect2(lamp-Vector2(5,35),Vector2(10,10)),g.INK)
-			g.draw_rect(Rect2(lamp-Vector2(3,34),Vector2(6,7)),g.GOLD)
-			g.draw_rect(Rect2(lamp-Vector2(2,38),Vector2(4,3)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(5,35),Vector2(10,11)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(4,34),Vector2(8,8)),g.GOLD)
+			g.draw_rect(Rect2(lamp-Vector2(3,33),Vector2(6,5)),Color("#fff7b4"))
+			g.draw_rect(Rect2(lamp-Vector2(1,34),Vector2(1,8)),Color("#80502e"))
+			for tier in 3:
+				g.draw_rect(Rect2(lamp+Vector2(-6+2*tier,-35-tier*2),Vector2(12-4*tier,2)),g.INK)
+			g.draw_rect(Rect2(lamp-Vector2(1,41),Vector2(2,2)),g.GOLD)
+			if g._night()>0.3:
+				g.draw_circle(lamp-Vector2(0,30),16,Color("#ffb34332"))
 		for x in [1730,1820,2080,2190,2350,2430,2490,2540]:
 			g._draw_hedge(Vector2(x,854))
 		for x in [1820,2090,2340,2480]:
