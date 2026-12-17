@@ -18,6 +18,8 @@ const RoundBook = preload("res://bread_round.gd")
 const PICNIC := preload("res://art/tea.png")
 var orders := RoundBook.new()
 var linen := preload("res://linen_round.gd").new()
+var seals := preload("res://seal_watch.gd").new()
+const LoughLife := preload("res://lough_life.gd")
 const WHEELHOUSE := preload("res://art/wheelhouse.png")
 const MEMORY := preload("res://art/crossword.png")
 const REPAIR := preload("res://art/chimney.png")
@@ -617,6 +619,8 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="birthday_card" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			book.party.choice=1-book.party.choice
 			sound.play("bell",0.25,1.35)
+		elif chapter.scene=="white_star" and chapter.beat==0:
+			seals.input(self)
 		elif chapter.scene=="wind_globe" and chapter.beat<2:
 			festival.steer_globe(self,delta)
 		elif chapter.scene=="farls" and chapter.beat==1:
@@ -694,6 +698,9 @@ func _physics_process(delta: float) -> void:
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
+	if Input.is_action_just_pressed("chat") and not _dialogue_open() and seals.offer(self):
+		seals.depart(self)
+		return
 	if Input.is_action_just_pressed("chat") and not _dialogue_open() and festival.Winter.nearby(self):
 		festival.toy_x=0.0
 		_start_scene("wind_globe")
@@ -778,6 +785,7 @@ func _game_state() -> Dictionary:
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"linen":linen.save(),
+		"seals":seals.save(),
 		"van": van, "van_facing":van_facing, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
@@ -795,7 +803,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key=="linen":
+		if key=="seals":
+			seals.restore(state[key])
+		elif key=="linen":
 			linen.restore(state[key])
 		elif key=="cupboard":
 			cupboard.restore(state[key])
@@ -1212,6 +1222,8 @@ func _sailing_tip(controller: bool) -> String:
 	var action := "A" if controller else "E"
 	var brake := "LB" if controller else "Shift"
 	var speed := velocity.length()
+	if seals.near(self):
+		return action+"   Raise binoculars" if speed<=42 else "Hold "+brake+" to watch the seals"
 	if fog.near(self):
 		return action+"   Light buoy" if speed<=42 else "Hold "+brake+" to brake beside buoy"
 	var berth := _destination()
@@ -1973,6 +1985,8 @@ func _available_berths() -> Array:
 
 
 func _objective_berth() -> Vector2:
+	if tracked==seals.TITLE:
+		return WEST_BERTH
 	if legacy.pending():
 		return WEST_BERTH
 	if tracked==orders.TIN:
@@ -2036,6 +2050,8 @@ func _objective_berth() -> Vector2:
 
 
 func _chapter_goal(remote := false) -> Vector2:
+	if tracked==seals.TITLE:
+		return seals.PIER if remote else _boarding_point()
 	if festival.guided(self):
 		return festival.target(self) if remote else _boarding_point()
 	if fog.active(self):
@@ -2293,7 +2309,9 @@ func _interact() -> void:
 			if player.distance_to(Vector2(316, 289)) <= 28.0:
 				stage = Stage.SAILING
 		Stage.SAILING:
-			if fog.near(self):
+			if seals.near(self):
+				seals.look(self)
+			elif fog.near(self):
 				fog.light(self)
 			elif _dock_ready():
 				sound.play("bell", 0.5)
@@ -2303,6 +2321,7 @@ func _interact() -> void:
 				velocity = Vector2.ZERO
 				player = _boarding_point()
 				stage = Stage.EXPLORE if cafe_open else Stage.WALK_TO_CAFE
+				seals.dock(self)
 		Stage.CAFE_CUTSCENE:
 			dialogue_line += 1
 			if dialogue_line == CAFE_LINES.size():
@@ -2534,6 +2553,7 @@ func _draw() -> void:
 	orders.draw_tin(self)
 	Town.draw_walkers(self)
 	fog.draw(self)
+	seals.draw(self)
 	_draw_ferry()
 	if chapter.scene == "storm" and chapter.current()[2] in ["rope","hand"]:
 		var end := ferry + Vector2(-172, 40)
@@ -2655,6 +2675,7 @@ func _draw_contents() -> void:
 
 func _draw_water() -> void:
 	var visible_area := _visible_area()
+	LoughLife.draw(self,visible_area)
 	for i in waves.size():
 		if not visible_area.has_point(waves[i]):
 			continue
@@ -3325,6 +3346,8 @@ func _story_goal() -> Vector2:
 		Stage.READY_TO_BOARD:
 			return Vector2(316, 289)
 		Stage.SAILING:
+			if seals.aboard:
+				return WEST_BERTH if seals.found else seals.WATCH
 			if festival.guided(self):
 				return festival.target(self)
 			if festival.step==4 and tracked==festival.TITLES[festival.SUMMER]:
@@ -3527,6 +3550,10 @@ func _draw_chart() -> void:
 	Town.map_icons(self,origin,scale_factor)
 	Civic.icons(self,origin,scale_factor)
 	fog.chart(self,origin,scale_factor)
+	if seals.aboard or seals.voyages:
+		var at := origin+seals.WATCH*scale_factor
+		overlay.draw_circle(at,6,INK)
+		overlay.draw_circle(at,4,GOLD if seals.aboard else IVORY)
 	festival.chart(self,origin,scale_factor)
 	for i in islands.size():
 		if zoom_level > 0:
@@ -3669,7 +3696,9 @@ func _draw_hud() -> void:
 			detail = _sailing_tip(controller)
 			if fog.offer(self):
 				detail += ("    Y" if controller else "    C")+"   Follow the Fog Line"
-			if festival.guided(self):
+			if seals.aboard:
+				objective=seals.entry(self)[1]
+			elif festival.guided(self):
 				objective=festival.objective(self)
 			elif fog.active(self) and pin==0:
 				objective=fog.TASKS[fog.lit]
@@ -3685,7 +3714,9 @@ func _draw_hud() -> void:
 			objective = "The café is open"
 		Stage.EXPLORE:
 			objective = orders.objective(_day()) if chapter.step == Chapter.Step.REOPENED else chapter.objective(self)
-			if fog.active(self):
+			if tracked==seals.TITLE:
+				objective=seals.entry(self)[1]
+			elif fog.active(self):
 				objective="Board ferry   •   The Fog Line"
 			elif tracked==orders.TIN:
 				objective=orders.CLUES[orders.tin]
@@ -3825,7 +3856,9 @@ func _draw_hud() -> void:
 	if cast_time>=bite_at and cast_time>=0:
 		detail = "Brass reel   •   Three green stops" if catches.awards>0 else "Three green stops land the catch"
 	var neighbour := _chat_target()
-	if festival.Winter.nearby(self):
+	if seals.offer(self):
+		detail+=("    Y" if controller else "    C")+"   Sail with Joshua"
+	elif festival.Winter.nearby(self):
 		detail+=("    Y  " if controller else "    C  ")+"Wind snow globe"
 	elif Family.by_picture(self):
 		detail+=("    Y  " if controller else "    C  ")+"View picture"
@@ -4031,6 +4064,9 @@ func _draw_cutscene() -> void:
 	if cue=="seed_book":
 		fields.film(self,beat,progress)
 		return
+	if cue=="seal":
+		seals.film(self,beat)
+		return
 	if cue=="cards":
 		book.party.film(self)
 		return
@@ -4139,6 +4175,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
+	if chapter.scene=="white_star" and chapter.beat==0:
+		hint="Left / Right   Scan     "+("A" if controller else "E")+"   Look closer"
 	if chapter.scene=="wind_globe" and chapter.beat<2:
 		hint="Hold right   Sail to Eastshore" if chapter.beat==0 else "Hold left   Sail home"
 	if chapter.scene=="farls" and chapter.beat==1:

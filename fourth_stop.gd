@@ -224,6 +224,18 @@ const SCENES := {
 		["LAURA","One more on Joshua's and we're home.","mugs"],
 		["LAURA","There. All of us round the table, and the roasties are still hot. Same time next year, love?","mugs"]
 	],
+	"small_skipper":[
+		["JOSHUA","You said I'd get a turn when I could see over the wheel. Stand back a wee bit. I've brought a biscuit tin to stand on.","seal"],
+		["JOSHUA","Keep your hand on the wheel with mine. There's a seal with a star on its head out by those rocks. Nobody at school believes me.","seal"]
+	],
+	"white_star":[
+		["JOSHUA","There are three of them! Try the other rocks with the binoculars. Look for a white star between the eyes.","seal"],
+		["JOSHUA","There! I knew it. Hold the boat still while I draw it. We'll take the picture back to West Pier.","seal"]
+	],
+	"seal_log":[
+		["JOSHUA","Look what I found under the biscuit tin. Your grandad wrote your height on the wheelhouse door, same as Mum did for us.","seal"],
+		["JOSHUA","I've marked mine beside it. I'm a wee bit taller. Well, the height of a biscuit tin. I'll put the drawing up at school.","seal"]
+	],
 	"birthday_card":[
 		["FAMILY","A birthday at home.","cards"],
 		["BIRTHDAY CARD","Pick a picture.","cards"],

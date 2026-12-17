@@ -78,6 +78,15 @@ static func interview(g, i: int) -> void:
 		line=g.petition.FOLLOW_UP[i]
 	elif g.festival.school_review(g,i)!="":
 		line=g.festival.school_review(g,i)
+	elif g.seals.voyages>0 and g._day()%3==g.seals.last%3:
+		line=[
+			"We're putting Joshua's seal in the school paper. I had to take a paragraph out about my own birthday.",
+			"See the star on its head? I looked it up. Every seal has different markings, like our fingerprints.",
+			"I've named the seal Twinkle. Ronan calls it Mr Fish. We've agreed to disagree.",
+			"We're keeping a chart of the days you see the seals. Will you tell us next time?",
+			"I was drawing a seal too. Miss thought it was a potato with whiskers.",
+			"There's no rule says a seal can't be in the swimming gala. I checked."
+		][i]
 	elif g.fields.club and g._day()%2==1:
 		line=[
 			"Our dog stood still at last. The wheat's four inches ahead. I don't suppose you'd measure Cookie as well?",

@@ -54,6 +54,8 @@ func finish(g) -> void:
 	g.book.wishes[who]=g._day()
 	g.sound.play("bell",0.4,1.35)
 	g._show_notice("Card kept   •   "+who+"'s birthday in Calendar")
+	if person==1 and g.seals.ready(g):
+		g._show_notice("Joshua wants a turn   •   Meet at West Pier")
 
 func icon(g,o,at: Vector2,id: int,size: float) -> void:
 	o.draw_set_transform(at.round(),0,Vector2.ONE*size)

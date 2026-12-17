@@ -600,6 +600,36 @@ func birthdays() -> void:
 		verify(g.book.party.choice==0)
 		finish_scene("birthday_card")
 		verify(g.book.party.cards[relative]==2*i and not g.book.hearts.has(relative))
+	g.room=g.Room.OUTSIDE
+	g.ferry=g.WEST_BERTH
+	g.docked_berth=g.WEST_BERTH
+	g.player=g._boarding_point()
+	verify(g.seals.offer(g))
+	g.seals.depart(g)
+	finish_scene("small_skipper")
+	g._interact()
+	verify(not g.seals.aboard and g.seals.offer(g))
+	g.seals.depart(g)
+	finish_scene("small_skipper")
+	g.ferry=g.seals.WATCH
+	g.velocity=Vector2(60,0)
+	g._interact()
+	verify(not g.chapter.playing() and g.seals.aboard)
+	g.velocity=Vector2.ZERO
+	g._interact()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.seals.aboard and not g.seals.found and g.seals.near(g))
+	g.seals.found=true
+	reload_game()
+	verify(g._goal_position()==g.WEST_BERTH)
+	g.ferry=g.WEST_BERTH
+	g._interact()
+	finish_scene("seal_log")
+	verify(g.seals.voyages==1 and not g.seals.offer(g))
+	g.minutes+=7*1440
+	verify(g.seals.offer(g))
+	print("PASS Joshua at the wheel, slow approach, interrupted outing and weekly reset")
 	g._apply_game_state(g.new_game_state)
 	verify(g.book.party.cards.is_empty())
 	print("PASS family cards, cottage marker, saved choice and next birthday")
