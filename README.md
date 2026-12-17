@@ -119,6 +119,8 @@ After Kelly fits double glazing, speak to Sophie inside on an ordinary morning. 
 
 **Four Corners** opens when you hire Colm for 16 coins. Visit his griddle to the right of the bakery between 07:00 and 17:00. Turn the four pieces of soda bread with the arrow keys or D-pad. One restores up to 20 health. Take the rest home and use **C / Y** to share with Laura, Joshua or Sophie. The parcel keeps overnight and travels separately from your backpack. Share a lunch with each of them on different days to raise Niall’s first stamped loaf bonus from two coins to three.
 
+At Niall's, use left and right to change the quantity of flour, yeast, seeds, bread, trout, berries, wood or jam. Check the total and press E / A once. Only the first loaf earns the daily stamp bonus. Changing rows or completing a sale resets the quantity to one.
+
 Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
 
 After delivering 12 wholesale loaves, read the red ledger to the right of Niall's shop door for **Good for It**. Future orders need only wages up front. Niall deducts the cost of supplies when you deliver, including your discount for bringing flour. The Accounts screen shows how much you'll collect. Orders already in progress keep their original terms.

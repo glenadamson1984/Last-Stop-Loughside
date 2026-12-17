@@ -3229,6 +3229,24 @@ func family_stamp() -> void:
 	reload_game()
 	verify(g.bakery.stamp==1 and g._sale_price()==price+2)
 	g.shop_selection=3
+	g.loaves=2
+	g.trade_count=3
+	var cash_before: int=g.coins
+	g._trade()
+	verify(g.loaves==2 and g.coins==cash_before and g.trade_count==3)
+	g.loaves=3
+	g._trade()
+	verify(g.loaves==0 and g.coins==cash_before+3*price+2 and g.trade_count==1)
+	g.shop_selection=0
+	g.trade_count=3
+	var flour_before: int=g.flour_bags
+	g.coins=2*g.FLOUR_PRICE
+	g._trade()
+	verify(g.flour_bags==flour_before and g.coins==2*g.FLOUR_PRICE)
+	g.coins=cash_before
+	g.trade_count=1
+	g.shop_selection=3
+	g.bakery.stamp_day=-1
 	g.loaves=0
 	g._trade()
 	verify(g._sale_price()==price+2)

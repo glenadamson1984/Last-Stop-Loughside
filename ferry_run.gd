@@ -197,6 +197,8 @@ var growth_time: float:
 	get: return fields.remaining[0]
 	set(value): fields.remaining[0]=value
 var shop_selection := 0
+var trade_count := 1
+const LOT_ROWS := [0,1,2,3,4,5,6,9]
 const SPARES := ["seeds","wheat","flour_bags","yeast"]
 const SPARE_NAMES := ["seed","wheat","flour","yeast"]
 var spare_item := 0
@@ -685,6 +687,11 @@ func _physics_process(delta: float) -> void:
 	notice_time = maxf(0.0, notice_time - delta)
 	if stage == Stage.SHOP_MENU:
 		var first := -1 if chapter.step==Chapter.Step.REOPENED else 0
+		if shop_selection in LOT_ROWS:
+			var change:=int(Input.is_action_just_pressed("move_right"))-int(Input.is_action_just_pressed("move_left"))
+			if change:
+				trade_count=clampi(trade_count+change,1,Kit.CAPACITY)
+				notice_time=0.0
 		if shop_selection == 7:
 			if Input.is_action_just_pressed("move_left"):
 				spare_item = wrapi(spare_item-1,0,SPARES.size())
@@ -693,8 +700,12 @@ func _physics_process(delta: float) -> void:
 				spare_item = wrapi(spare_item+1,0,SPARES.size())
 				notice_time = 0
 		if Input.is_action_just_pressed("move_up"):
+			trade_count=1
+			notice_time=0.0
 			shop_selection = wrapi(shop_selection - 1, first, 11)
 		if Input.is_action_just_pressed("move_down"):
+			trade_count=1
+			notice_time=0.0
 			shop_selection = wrapi(shop_selection + 1, first, 11)
 	var direction := Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down")
 	_advance_fishing(delta, direction)
@@ -806,6 +817,7 @@ func _game_state() -> Dictionary:
 
 
 func _apply_game_state(state: Dictionary) -> void:
+	trade_count=1
 	for key in new_game_state:
 		if key=="seals":
 			seals.restore(state[key])
@@ -2327,6 +2339,7 @@ func _interact() -> void:
 		elif _near_resident(8,SHOP_DOOR,23):
 			return_stage = stage
 			shop_selection = 0
+			trade_count = 1
 			notice_time = 0.0
 			book.greet("Niall",_day())
 			stage = Stage.SHOP_MENU if met_niall else Stage.SHOP_SCENE
@@ -2392,6 +2405,14 @@ func _sale_price() -> int:
 	return LOAF_PRICE+int(book.close_to("Niall"))+bakery.stamp_bonus(_day())
 
 
+func _lot_price() -> int:
+	# Only one loaf per day can earn the window premium.
+	if shop_selection==3:
+		return trade_count*(_sale_price()-bakery.stamp_bonus(_day()))+bakery.stamp_bonus(_day())
+	var prices: Array=[FLOUR_PRICE,YEAST_PRICE,SEED_PRICE,0,catches.price(),2,1,1,BIKE_PRICE,kitchen.JAM_PRICE]
+	return prices[shop_selection]*trade_count
+
+
 func _trade() -> void:
 	if shop_selection == -1:
 		if chapter.step!=Chapter.Step.REOPENED:
@@ -2404,31 +2425,30 @@ func _trade() -> void:
 			yeast+=list.y
 			_show_notice("Packed %d flour and %d yeast for the round" % [list.x,list.y])
 		return
-	if shop_selection < 3 and not _space():
+	if shop_selection < 3 and not _space(trade_count):
 		return
 	match shop_selection:
-		0:
-			if _pay(FLOUR_PRICE):
-				flour_bags += 1
-		1:
-			if _pay(YEAST_PRICE):
-				yeast += 1
-		2:
-			if _pay(SEED_PRICE):
-				seeds += 1
+		0,1,2:
+			if _pay(_lot_price()):
+				var item: String=["flour_bags","yeast","seeds"][shop_selection]
+				set(item,get(item)+trade_count)
+				trade_count=1
 		3:
-			if loaves > 0:
-				loaves -= 1
+			if loaves >= trade_count:
+				loaves -= trade_count
 				sound.play("till", 0.55)
-				var price := _sale_price()
+				var price := _lot_price()
 				coins += price
 				if bakery.stamp_bonus(_day()):
 					bakery.stamp_day=_day()
 					_show_notice("Window loaf sold for %d coins"%price)
 				else:
 					_show_notice("Loaf sold for %d coins"%price)
+				if trade_count>1:
+					_show_notice("Sold %d loaves for %d coins"%[trade_count,price])
+				trade_count=1
 			else:
-				_show_notice("Bring a baked loaf to sell")
+				_show_notice("Bring a baked loaf to sell" if not loaves else "Only %d in your bag"%loaves)
 		4:
 			_sell("fish", "trout", catches.price())
 		5:
@@ -2453,13 +2473,14 @@ func _trade() -> void:
 
 
 func _sell(item: String, caption: String, price: int) -> void:
-	if get(item) > 0:
-		set(item, get(item) - 1)
+	if get(item) >= trade_count:
+		set(item, get(item) - trade_count)
 		sound.play("till", 0.55)
-		coins += price
-		_show_notice("Sold %s   +%d" % [caption,price])
+		coins += price*trade_count
+		_show_notice("Sold %s   +%d" % [caption,price*trade_count])
+		trade_count=1
 	else:
-		_show_notice("No %s to sell" % caption)
+		_show_notice("No %s to sell" % caption if not get(item) else "Only %d in your bag"%get(item))
 
 
 func _pay(price: int) -> bool:
@@ -3133,6 +3154,10 @@ func _draw_shop_menu() -> void:
 	]
 	if extra:
 		items.push_front(orders.shopping_label(self))
+	if shop_selection in LOT_ROWS and trade_count>1:
+		var names:=["Flour","Yeast","Seed","Bread","Trout","Berries","Wood","","","Jam"]
+		var held: Array=[flour_bags,yeast,seeds,loaves,fish,berries,wood,0,0,jam]
+		items[shop_selection+int(extra>0)]="%s %s  ‹ %d ›    %d coins    (%d)"%["Buy" if shop_selection<3 else "Sell",names[shop_selection],trade_count,_lot_price(),held[shop_selection]]
 	for row in items.size():
 		var i: int=row-int(extra>0)
 		var y := 176 + i * 22
@@ -3142,10 +3167,14 @@ func _draw_shop_menu() -> void:
 	var guide := "Up / Down to choose   •   Interact to confirm"
 	if shop_selection==-1:
 		guide="Buy only what's missing for today's deliveries"
-	if shop_selection==3 and bakery.stamp:
-		guide="First loaf today includes %d extra coins"%bakery.stamp_bonus(_day()) if bakery.stamp_bonus(_day()) else "Today's loaf is in the window. More tomorrow!"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
+	if shop_selection in LOT_ROWS:
+		guide="Left / Right   Quantity     •     "+("A" if input_hint.begins_with("Stick") else "E")+"   Confirm"
+		if shop_selection==3 and bakery.stamp_bonus(_day()):
+			guide="Left / Right   Quantity     •     First loaf +%d"%bakery.stamp_bonus(_day())
+		elif shop_selection==3 and bakery.stamp:
+			guide="Left / Right   Quantity     •     Window loaf sold"
 	if notice_time > 0.0:
 		guide = notice
 	PauseBoard.fit(self,Vector2(284,429),guide,398,16,GOLD)
