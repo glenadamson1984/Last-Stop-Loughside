@@ -21,6 +21,9 @@ const PAPER := Color("#203d45")
 const RED := Color("#ff9972")
 
 var level := 1
+var stamp := 0
+var stamp_day := -1
+var design := 1
 var staff := 0
 var day_started := -1
 var quantity := 0
@@ -39,12 +42,16 @@ var history := []
 
 func save() -> Dictionary:
 	return {"level":level,"staff":staff,"day_started":day_started,"quantity":quantity,
+		"stamp":stamp,"stamp_day":stamp_day,
 		"finish":finish,"dispatch":dispatch,"vans":vans,"profit":profit,"delivered":delivered,
 		"current":current.duplicate(),"history":history.duplicate(true)}
 
 
 func restore(state: Dictionary) -> void:
 	level = clampi(state.get("level",1),1,5)
+	stamp = clampi(state.get("stamp",0),0,2)
+	stamp_day = state.get("stamp_day",-1)
+	design = 1
 	staff = clampi(state.get("staff",0),0,LIMIT[level-1])
 	day_started = state.get("day_started",-1)
 	quantity = state.get("quantity",0)
@@ -73,6 +80,10 @@ func capacity() -> int:
 
 func batch_seconds() -> int:
 	return 14-2*level
+
+
+func stamp_bonus(day: int) -> int:
+	return 2 if stamp and stamp_day!=day else 0
 
 
 func drivers() -> int:

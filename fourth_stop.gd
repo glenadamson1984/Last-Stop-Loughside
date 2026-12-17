@@ -128,6 +128,12 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"bread_stamp":[
+		["JOSHUA","We had two loaves cooling, and I thought, how will anybody know they're ours once they're in the bag? So we cut up two of Mum's spuds.","stamp"],
+		["SOPHIE","Joshua did the ferry. I did Cookie's paw. He wouldn't sit for a portrait. Which one goes on the bags?","stamp"],
+		["LAURA","Hold it steady now. Grandad stamped every ticket at this very table. Mind the ink on your cuffs, love.","stamp"],
+		["JOSHUA","Niall wants one for the shop window every morning! Two extra coins for the first loaf you sell him each day.","stamp"]
+	],
 	"mug_song":[
 		["LAURA","Hear the bells still? We worked out the tune on three mugs. Come on, love, give it a go before the spuds get cold.","mugs"],
 		["JOSHUA","Start on my one. It's only a wee chip.","mugs"],

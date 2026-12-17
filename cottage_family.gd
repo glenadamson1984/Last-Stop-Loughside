@@ -331,6 +331,73 @@ static func near(g) -> int:
 	return closest
 
 
+const PRINTS := [
+	[".....#.....",".....###...",".....#.....","...#####...","...#.#.#...","..#######..","...........","###########",".#########.","..#######..","#..##..##.."],
+	["...#...#...","..##..##...","..##..##...",".#.......#.","##..###..##","##.#####.##","...#####...","..#######..",".#########.",".####.####.","..##...##.."]
+]
+
+
+static func bag(g,o,at: Vector2,scale_factor: float,design: int) -> void:
+	o.draw_set_transform(at,0,Vector2.ONE*scale_factor)
+	o.draw_rect(Rect2(-9,-12,19,26),Color("#482b32"))
+	o.draw_rect(Rect2(-8,-12,17,25),Color("#cd834f"))
+	o.draw_rect(Rect2(-8,-10,16,21),Color("#edb973"))
+	o.draw_rect(Rect2(-9,-13,18,3),Color("#ffda8b"))
+	o.draw_rect(Rect2(-8,-10,16,1),Color("#b96d48"))
+	o.draw_rect(Rect2(-7,-8,1,18),Color("#ffda8b"))
+	o.draw_rect(Rect2(-5,9,11,1),Color("#ad6235"))
+	if design:
+		g._sprite_pixels(o,Vector2(-5,-4),PRINTS[design-1],{"#":Color("#343b59")},false)
+	o.draw_set_transform(Vector2.ZERO)
+
+
+static func print_bags(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	o.draw_texture_rect_region(g.INTERIORS,Rect2(0,0,960,380),Rect2(320,0,716,310))
+	o.draw_rect(Rect2(0,0,960,380),Color("#40152870"))
+	actor(g,o,1,Vector2(141,272),9,Vector2.RIGHT)
+	actor(g,o,2,Vector2(832,264),9,Vector2.LEFT)
+	for y in range(211,541,37):
+		o.draw_rect(Rect2(0,y,960,37),Color("#623237"))
+		o.draw_rect(Rect2(0,y,960,34),Color("#a45838"))
+		o.draw_rect(Rect2(0,y,960,3),Color("#db8451"))
+		for j in 7:
+			o.draw_rect(Rect2((y*7+j*179)%960,y+6+j*4,82,2),Color("#78383577"))
+	for i in [1,2]:
+		var selected: bool=g.bakery.design==i
+		if n>1 and not selected:
+			continue
+		var x := 480 if n>1 else 350 if i==1 else 610
+		var lift := roundi(6*sin(g.time*3)) if n==1 and selected else 0
+		if n==1 and selected:
+			o.draw_rect(Rect2(x-95,36+lift,198,267),g.GOLD,false,5)
+		var press: float=clampf(g.chapter.elapsed/0.45,0,2)
+		bag(g,o,Vector2(x,165+lift),9,0 if n==2 and press<1 else i)
+		if n==2:
+			var spud := Vector2(480,180-280*pow(press-1,2))
+			o.draw_circle(spud,72,Color("#462536"))
+			o.draw_circle(spud,67,Color("#333959"))
+			o.draw_circle(spud-Vector2(0,11),64,Color("#a76138"))
+			o.draw_circle(spud-Vector2(5,18),56,Color("#ebad5d"))
+			for eye in [Vector2(-32,-38),Vector2(-7,-54),Vector2(19,8),Vector2(26,-23)]:
+				o.draw_circle(spud+eye,6,Color("#975532"))
+				o.draw_circle(spud+eye+Vector2(1,-3),4,Color("#ffda81"))
+		if n==1:
+			o.draw_rect(Rect2(x-82,311,170,32),Color("#392539"))
+			g._label(Vector2(x-65,335),"Joshua's ferry" if i==1 else "Sophie's paw",20,g.GOLD if selected else Color.WHITE)
+	if n>=2:
+		actor(g,o,3,Vector2(690+roundi(90*exp(-3*g.chapter.elapsed)),336),6,Vector2.LEFT)
+	g._draw_story(beat[0],beat[1])
+	if n==1:
+		o.draw_rect(Rect2(42,477,880,38),Color("#142832"))
+		g._label(Vector2(48,502),"Left / Right    Choose a stamp       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Print the bags",18,g.GOLD)
+
+
+static func stamp_ready(g) -> bool:
+	return g.room==g.Room.HOME and g.bakery.level>=2 and not g.bakery.stamp and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed)
+
+
 static func chat(g,i: int) -> void:
 	if i==0 and supper_ready(g):
 		g.chapter.start("mug_song")
@@ -352,6 +419,18 @@ static func chat(g,i: int) -> void:
 	var kind: int=g.festival.today(g)
 	if kind in [0,1]:
 		line=AFTER_BELLS[kind][i] if g.festival.played else HOLIDAY[kind][i]
+	elif stamp_ready(g):
+		if i==1:
+			g._start_scene("bread_stamp")
+			return
+		line=["Joshua's got an idea for the bread bags. Ask him before he gets into the good potatoes.","","Joshua says I can do half of the drawing. Go and see!","Cookie has one blue paw. Joshua is looking very innocent."][i]
+	elif g.bakery.stamp_day==g._day() and g.room==g.Room.HOME:
+		line=["I nipped down for a pint of milk. There was our name in the window. I went round the block just to see it again.",
+			"A boy asked his mum for the bread with the "+("boat" if g.bakery.stamp==1 else "paw")+" on it. And it wasn't even me.",
+			"Joshua put me in charge of the waves. It's a bumpy crossing today!" if g.bakery.stamp==1 else "Cookie's famous now. I tried telling him. He brought me his lead.",
+			"Cookie presents a clean paw, then the other one. The ink has finally come off."][i]
+	elif g.bakery.stamp and i==1 and g.room==g.Room.HOME and g.loaves:
+		line="Have you a loaf for Niall's window? He'll pay two extra coins for the first one each day."
 	elif g.orders.invitation and not g.orders.picnic:
 		line=TEA[i]
 	elif g.fog.available(g) and g.fog.lit<3:

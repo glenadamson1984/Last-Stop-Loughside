@@ -158,6 +158,13 @@ func draw_oven(g) -> void:
 
 func draw(g) -> void:
 	draw_oven(g)
+	if g.bakery.stamp:
+		g.Family.bag(g,g,Vector2(380,53),1,g.bakery.stamp)
+	if g.Family.stamp_ready(g):
+		var p: Vector2=g.Family.INSIDE[1]-Vector2(4,35+roundi(sin(g.time*3)))
+		g.draw_rect(Rect2(p,Vector2(9,11)),g.INK)
+		g.draw_rect(Rect2(p+Vector2(4,2),Vector2(2,4)),g.GOLD)
+		g.draw_rect(Rect2(p+Vector2(4,7),Vector2(2,2)),g.GOLD)
 	if not g.storage_seen and not g.legacy.reading:
 		var y := 51+roundi(2*sin(g.time*3))
 		g.draw_rect(Rect2(255,66,59,25),Color("#ffe397"),false,1)

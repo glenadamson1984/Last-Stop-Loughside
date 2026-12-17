@@ -33,6 +33,7 @@ func test() -> void:
 	g._apply_game_state(g.new_game_state)
 	round_trip()
 	blue_tin()
+	family_stamp()
 	friday_post()
 	lost_island()
 	await morning_ferry()
@@ -2684,6 +2685,45 @@ func shopping_round() -> void:
 	g.cupboard.stock["loaves"]=1
 	verify(g.orders.shopping(g)==Vector2i.ZERO)
 	print("PASS daily shopping, cupboard, oven, space and affordability")
+
+
+func family_stamp() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g._enter(g.Room.HOME)
+	g.bakery.restore({"level":2})
+	var price: int=g._sale_price()
+	g.Family.chat(g,1)
+	verify(g.chapter.scene=="bread_stamp")
+	g._advance_scene(true)
+	g._advance_scene(true)
+	verify(g.chapter.beat==1 and g.bakery.stamp==0)
+	g._interact()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.bakery.stamp==1 and g._sale_price()==price+2)
+	g.shop_selection=3
+	g.loaves=0
+	g._trade()
+	verify(g._sale_price()==price+2)
+	g.loaves=1
+	g._trade()
+	reload_game()
+	verify(g.loaves==0 and g._sale_price()==price)
+	g.Family.chat(g,2)
+	verify("waves" in g.conversation)
+	g._interact()
+	g._chat(8)
+	verify("timetable" in g.conversation)
+	g._interact()
+	g.minutes+=1440
+	verify(g._sale_price()==price+2)
+	g.Family.chat(g,1)
+	verify(not g.chapter.playing())
+	print("PASS family bread bags, deliberate choice, window bonus, neighbours and reload")
 
 
 func blue_tin() -> void:

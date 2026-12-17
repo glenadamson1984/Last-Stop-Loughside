@@ -602,6 +602,9 @@ func _physics_process(delta: float) -> void:
 			_advance_scene(true)
 		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
 			Family.play_mug(self)
+		elif chapter.scene=="bread_stamp" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			bakery.design=3-bakery.design
+			sound.play("bell",0.35,1.2)
 		elif Input.is_action_just_pressed("interact"):
 			_advance_scene()
 		_update_camera(delta)
@@ -1381,6 +1384,11 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	# A skip can shorten the conversation, but the bag design belongs to the player.
+	if skip and chapter.scene=="bread_stamp" and chapter.beat<2:
+		chapter.beat=1
+		chapter.elapsed=0.0
+		return
 	var completed := chapter.advance(skip)
 	if completed.is_empty():
 		match chapter.current()[2]:
@@ -1395,6 +1403,11 @@ func _advance_scene(skip: bool = false) -> void:
 			"relit":
 				if chapter.beat == 3:
 					sound.play("bell", 0.5, 1.5)
+		return
+	if completed=="bread_stamp":
+		bakery.stamp=bakery.design
+		sound.play("till",0.5)
+		_show_notice("Niall pays 2 extra coins for the first loaf each day")
 		return
 	if completed=="blue_tin":
 		orders.tin=3
@@ -2027,7 +2040,7 @@ func _service_limit() -> int:
 
 
 func _sale_price() -> int:
-	return LOAF_PRICE+int(book.close_to("Niall"))
+	return LOAF_PRICE+int(book.close_to("Niall"))+bakery.stamp_bonus(_day())
 
 
 func _trade() -> void:
@@ -2058,8 +2071,13 @@ func _trade() -> void:
 			if loaves > 0:
 				loaves -= 1
 				sound.play("till", 0.55)
-				coins += _sale_price()
-				_show_notice("Loaf sold for %d coins" % _sale_price())
+				var price := _sale_price()
+				coins += price
+				if bakery.stamp_bonus(_day()):
+					bakery.stamp_day=_day()
+					_show_notice("Window loaf sold for %d coins"%price)
+				else:
+					_show_notice("Loaf sold for %d coins"%price)
 			else:
 				_show_notice("Bring a baked loaf to sell")
 		4:
@@ -2595,6 +2613,8 @@ func _draw_home_island() -> void:
 	draw_texture_rect_region(Chapter.LANDING_ART,Rect2(Bell.SHED-Vector2(39,76),Vector2(78,68)),Rect2(20,18,519,475))
 	draw_texture_rect_region(HARBOUR, Rect2(-564, 145, 109, 100), COTTAGE_ART)
 	draw_texture_rect_region(HARBOUR, Rect2(140, 109, 109, 92), SHOP_ART)
+	if bakery.stamp and bakery.stamp_day==_day():
+		Family.bag(self,self,Vector2(216,168),0.5,bakery.stamp)
 	if burn_time > 0.0:
 		for i in range(4):
 			var rise := fposmod(time * 12.0 + i * 8.0, 32.0)
@@ -2641,12 +2661,14 @@ func _draw_shop_menu() -> void:
 	overlay.draw_rect(Rect2(263, 92-extra, 434, 355+extra), Color("#1c3038"))
 	overlay.draw_rect(Rect2(263, 92-extra, 434, 355+extra), GOLD, false, 2)
 	overlay.draw_string(font, Vector2(284, 124-extra), "NIALL'S ISLAND SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD)
+	if bakery.stamp:
+		Family.bag(self,overlay,Vector2(655,129-extra),2,bakery.stamp)
 	overlay.draw_string(font, Vector2(284, 151-extra), "Coins %d    •    Backpack %d / 20" % [coins, _used()], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, IVORY)
 	var items := [
 		"Buy flour  ·  %d coins  (%d)" % [FLOUR_PRICE,flour_bags],
 		"Buy yeast  ·  %d coin  (%d)" % [YEAST_PRICE,yeast],
 		"Buy wheat seed  ·  %d coins  (%d)" % [SEED_PRICE,seeds],
-		"Sell a loaf  ·  +%d coins  (%d)" % [_sale_price(),loaves],
+		("Window loaf" if bakery.stamp_bonus(_day()) else "Sell a loaf")+"  ·  +%d coins  (%d)" % [_sale_price(),loaves],
 		"Sell trout  ·  +%d coins  (%d)" % [catches.price(),fish],
 		"Sell berries  ·  +2 coins  (%d)" % berries,
 		"Sell wood  ·  +1 coin  (%d)" % wood,
@@ -2666,6 +2688,8 @@ func _draw_shop_menu() -> void:
 	var guide := "Up / Down to choose   •   Interact to confirm"
 	if shop_selection==-1:
 		guide="Buy only what's missing for today's deliveries"
+	if shop_selection==3 and bakery.stamp:
+		guide="First loaf today includes 2 extra coins" if bakery.stamp_bonus(_day()) else "Today's loaf is in the window. More tomorrow!"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
 	if notice_time > 0.0:
@@ -3457,6 +3481,9 @@ func _draw_cutscene() -> void:
 	if cue=="cafe_table":
 		sunday.film(self,beat,progress)
 		return
+	if cue=="stamp":
+		Family.print_bags(self,beat)
+		return
 	if cue=="mugs":
 		Family.mugs(self,beat)
 		return
@@ -3858,6 +3885,13 @@ func _chat(person: int) -> void:
 			seasonal="She kept that spanner all those years. I thought she'd thrown it away." if person==5 else "Una's made us an egg sandwich each. She's brought one for the lad who sent me for the spanner too."
 		if seasonal=="" and who=="Maeve" and post.light_on(minutes):
 			seasonal="See the wee light upstairs? Conor says he can pick it out before he sees the lighthouse. I leave it on every Friday now."
+		if seasonal=="" and who=="Niall" and bakery.stamp:
+			if bakery.stamp_bonus(_day()):
+				seasonal="I've a space in the window for you. Two extra coins for the first loaf. The wee ones are doing a grand job with those bags."
+			elif bakery.stamp==1:
+				seasonal="Man came in asking what time the boat sailed. Hadn't the timetable handy, so I wrote it on his loaf."
+			else:
+				seasonal="Three people have asked if the dog delivers. I told them he's on quality control."
 		_talk(who.to_upper(),seasonal if seasonal!="" else SMALL_TALK[person][_day()%2])
 	if not conversation.is_empty():
 		book.chatting=who
