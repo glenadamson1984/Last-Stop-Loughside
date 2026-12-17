@@ -227,6 +227,25 @@ func school_bell() -> void:
 	g.mournes.etta(g)
 	verify(g.mournes.giant==1 and "PRESENT" in g.conversation)
 	g._interact()
+	g.player=g.mournes.PRINT+Vector2(42,4)
+	g._interact()
+	verify(g.mournes.giant==2)
+	g._interact()
+	g.player=g.mournes.CAIRN
+	g._interact()
+	g._advance_scene(true)
+	g.mournes.asked_lace=true
+	reload_game()
+	verify(g.chapter.scene=="eleven_yards" and g.mournes.asked_lace and g.chapter.beat==2)
+	g._interact()
+	g._advance_scene(true)
+	g.player=g.mournes.TENT
+	g._interact()
+	verify("grandad" in g.conversation and g.coins==before+37)
+	g._interact()
+	reload_game()
+	verify(g.mournes.giant==4 and g.mournes.asked_lace)
+	g.player=g.Bell.target(1)
 	g.minutes=84*1440+901
 	verify(g.Bell.action(g)=="")
 	print("PASS six weekday school runs, classroom, clue saves, statement retries and deductions, recovered bell and police medal")
@@ -961,6 +980,13 @@ func side_stories() -> void:
 	for p in [m.TENT,m.PRINT,m.CAIRN,m.TENT]:
 		walk(p)
 		g._interact()
+		if p==m.CAIRN:
+			g._advance_scene(true)
+			reload_game()
+			verify(g.chapter.beat==2 and not m.asked_lace and m.giant==2)
+			finish_scene("eleven_yards")
+			verify(m.giant==3 and m.destination(m.GIANT)==m.TENT)
+			continue
 		verify(g.conversation != "")
 		g._interact()
 		reload_game()

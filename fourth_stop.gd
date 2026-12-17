@@ -179,6 +179,13 @@ const SCENES := {
 		["A MAN IN A FLAT CAP","I paid good money for that haddock. I mean... ah, away on.","theft"],
 		["THE SKIPPER","That's Davy Cole from the scrap yard. Funny thing is, the tag's still in my pocket. I haven't shown it to a soul.","theft"]
 	],
+	"eleven_yards":[
+		["THE CAIRN","The wind drops. A stone rolls off the top of the cairn. Then the hill clears its throat.","boot"],
+		["A VOICE IN THE MIST","Mind your toes down there. I've a stone in my boot. One of the smaller mountains, I think.","boot"],
+		["THE SKIPPER","What do you ask the stranger?","boot"],
+		["A VOICE IN THE MIST","Eleven. Aye, I know what you're thinking. That's not so big. Eleven yards, mind.","boot"],
+		["A VOICE IN THE MIST","Take that red rope back to Etta, would ye? Tell her Finn says thanks. And that her tent's still up. Last I looked.","boot"]
+	],
 	"roll_call":[
 		["ERIN","That's the new rope. Give it three good pulls. We're doing an experiment. Miss says it's acoustics. Ronan says it's a man.","echo"],
 		["CONOR","One. Hear it going over the roofs?","echo"],

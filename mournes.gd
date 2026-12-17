@@ -26,16 +26,18 @@ const PRINT_TITLE := "ETTA  /  THE LAST FRAME"
 var frame := 0
 var ready_day := 0
 var giant := 0
+var asked_lace := false
 var lunch := 0
 var tracking := ""
 
 
 func save() -> Dictionary:
-	return {"frame":frame,"ready_day":ready_day,"giant":giant,"lunch":lunch,"tracking":tracking}
+	return {"frame":frame,"ready_day":ready_day,"giant":giant,"lunch":lunch,"tracking":tracking,"asked_lace":asked_lace}
 
 
 func restore(state: Dictionary) -> void:
 	giant = clampi(state.get("giant",0),0,4)
+	asked_lace = state.get("asked_lace",false)
 	lunch = clampi(state.get("lunch",0),0,3)
 	frame = clampi(state.get("frame",0),0,4)
 	ready_day = maxi(0,state.get("ready_day",0))
@@ -68,7 +70,7 @@ func prompt(at: Vector2, minutes := 480.0) -> String:
 		return "Talk to Etta"
 	if at.distance_to(PIER) < 23 or at.distance_to(Walk.pose(7,minutes)[0])<22:
 		return "Talk to Dessie"
-	if giant == 1 and at.distance_to(PRINT) < 23:
+	if giant == 1 and (at.distance_to(PRINT)<23 or at.distance_to(PRINT+Vector2(42,4))<23):
 		return "Measure the print"
 	if frame==1 and at.distance_to(CAIRN)<23:
 		return "Raise the camera"
@@ -91,9 +93,8 @@ func interact(g, action: String) -> void:
 			giant = 2
 			g._talk("THE RIDGE","Nine of your trainers, heel to toe. A strand of red rope leads towards the cairn. From above comes a mighty sneeze.")
 		"Listen at the cairn":
-			giant = 3
 			g.sound.play("bell")
-			g._talk("A VOICE IN THE MIST","Bless me. Here, would ye take this lace back to Etta? Tell her Finn says thanks. And tell her I take a size eleven. In yards.")
+			g._start_scene("eleven_yards")
 		"Talk to Dessie":
 			if lunch == 0:
 				lunch = 1
@@ -143,7 +144,7 @@ func etta(g) -> void:
 	elif giant==3:
 		giant = 4
 		g.coins += 12
-		g._talk("ETTA  /  +12 COINS","That's my tent rope! I lent it to a very tall fellow with one loose boot. Oh. Give us a minute here.")
+		g._talk("ETTA  /  +12 COINS","He remembered the knot? Your grandad taught us that one on the ferry. We used to tie up both ends in case the island got away." if asked_lace else "Eleven yards? That's my tent rope! I lent it to a very tall fellow with one loose boot. Oh. Give us a minute here.")
 	elif giant<4:
 		g._talk("ETTA",HINTS[giant])
 	elif g.book.hearts.get("Etta",0)<3:
@@ -218,11 +219,177 @@ func photo(g, developed: bool) -> void:
 		g._label(Vector2(632,346),"1 FRAME LEFT",16,g.IVORY)
 
 
+const BOOT := [
+	".........................#ssSssssSssSssSssSss#...",
+	".........................#ssSssssSssSssSssSss#...",
+	".........................#ssSssssSssSssSssSss#...",
+	".........................#SSSSSSSSSSSSSSSSSSS#...",
+	".......................########################..",
+	"......................#bbbbbbhbbbbbbbbbbbbbbbdb#.",
+	"......................#hbbbbbhbbbbbbbbbbbbbbbdb#.",
+	"......................#bbdddddddddddddddddddddd#.",
+	".......................########################..",
+	".......................#dddddddbbggggggbbbbbd#...",
+	".......................#dddddddbhhhhhhggbbbbd#...",
+	"......................#dddddddbhhhhhhhhhbbbbd#...",
+	"......................#dddddddbhhbhhhhhhbbbbd#...",
+	".....................#dddddddbhhhbhhhhhhbbbbd#...",
+	".....................#ddddddbhhhhhhhhhhhbbbbd#...",
+	"....................#ddddddbhhhhhhbbbbbbhbbbd#...",
+	"...................#ddddddbhhhhhbbhhhhbbbbbbd#...",
+	"..................#ddddddbhhhhhhbhhhhhhhbbbbd#...",
+	".................#ddddddbhhhhbbbhhhhhhhhbbbbd#...",
+	"...............##ddddddbhhhhbbhhhhhhhhhhbbbbd#...",
+	"...........####bbdddddbhhhbbhhhhhhhhhhbbbbbbdd#..",
+	".......####gggghhbdddbhhbbhhhhhhhhhhhbbbbbbbdd#..",
+	".....##hggghhhhhhhbbbhbbhhhhhhhhhhhbbbbddddddd#..",
+	"...##hghhhhhhhhhhbbbbbhhhhhhhhhhbbbbdddggggbbd#..",
+	"..#hghhhhhhhhhhhbbbbhhhhhhhhhhbbbbddggbbbbbbdd#..",
+	".#hhhhhhhhhhhhhbbbbhhhhhhhbbbbbbddgbbbbbbbbbdd#..",
+	".#bhhhhhhhhhhbbbbbbbbbbbbbbbbbbbdbbbbbbbbbbbdd#..",
+	"#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbdbbbbbbbbbbbddd#..",
+	"#dbbbbbbbbbbbbbbbbbbbddddddddddddddddddddddddd#..",
+	"#ddddddddddddddddddddddddddddddddddddddddddddd#..",
+	"#ggggggggggggggggggggggggggggggggggggggggggggg#..",
+	"###############################################..",
+	"#SSSSSSSSSSSSSSSSSSSSSSSSSSSSSS########SSSSSSS#..",
+	".##############################.......#########..",
+	"..###.###.###.###.###.###.###.........###.###...."]
+
+
+func rope(o, cord: PackedVector2Array) -> void:
+	o.draw_polyline(cord,Color("#372235"),13)
+	o.draw_polyline(cord,Color("#ca293b"),8)
+	o.draw_polyline(cord,Color("#ff946f"),3)
+
+
+func boot_film(g,line: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var t: float=g.chapter.elapsed
+	var ink := Color("#352535")
+	var leather := {"#":ink,"s":Color("#a8a06a"),"S":Color("#565447"),"g":Color("#f5b75e"),"h":Color("#c7753b"),"b":Color("#91492f"),"d":Color("#5b302c")}
+	o.draw_rect(Rect2(0,0,960,540),Color("#b0ccd9"))
+	o.draw_texture_rect_region(ART,Rect2(-80,0,1190,372),Rect2(0,0,1536,479))
+	o.draw_rect(Rect2(0,0,960,380),Color("#bac9db66"))
+	for i in 12:
+		var mist := Vector2(fposmod(g.time*14+173*i,1360)-210,125+(i*61)%156)
+		o.draw_set_transform(mist,0,Vector2(5,1))
+		o.draw_circle(Vector2.ZERO,49,Color("#f2eee346"))
+	o.draw_set_transform(Vector2.ZERO)
+	for i in 160:
+		var y := 280+roundi(10*cos(i*0.1))
+		o.draw_rect(Rect2(i*6,y,6,400-y),Color("#556b39"))
+		o.draw_rect(Rect2(i*6,y,6,6),Color("#92a74d"))
+		o.draw_rect(Rect2(i*6,y+11+(43*i)%65,12,4),Color("#748543"))
+		if i%4==0:
+			o.draw_rect(Rect2(i*6,y-9,6,14),Color("#704869"))
+			o.draw_rect(Rect2(i*6,y-13,5,8),Color("#ce93b4"))
+	o.draw_texture_rect_region(ART,Rect2(233,94,283,249),Rect2(539,580,467,392))
+	var fall := minf(1,t*1.1) if n==0 else 1.0
+	var stone := Vector2(365-169*fall,115+212*fall*fall-33*sin(PI*fall))
+	o.draw_circle(stone,12,ink)
+	o.draw_circle(stone-Vector2(1,3),9,Color("#a09b96"))
+	if n>0:
+		var drop := smoothstep(0.0,0.42,t) if n==1 else 1.0
+		var boot := Vector2(417+roundi(93*(1-drop)),-roundi(371*(1-drop)))
+		o.draw_rect(Rect2(boot.x,333,465,24),Color(0.12,0.12,0.1,0.55*drop))
+		o.draw_set_transform(boot,0,Vector2(10,10))
+		g._sprite_pixels(o,Vector2.ZERO,BOOT,leather,false)
+		o.draw_set_transform(Vector2.ZERO)
+		for i in 29:
+			o.draw_rect(Rect2(boot+Vector2(12+i*16,291),Vector2(9,4)),Color("#eca561"))
+		for i in 11:
+			o.draw_rect(Rect2(boot+Vector2(324+i*11,83),Vector2(6,3)),Color("#e59148"))
+		for i in 5:
+			var eye := boot+Vector2(291-6*i-4*i*i,104+24*i)
+			o.draw_circle(eye,13,ink)
+			o.draw_circle(eye,10,g.GOLD)
+			o.draw_circle(eye,6,ink)
+			var tip := eye-Vector2(54,10)
+			o.draw_line(eye,tip,ink,16)
+			o.draw_line(eye,tip,Color("#b62738"),11)
+			o.draw_line(eye-Vector2(0,3),tip-Vector2(0,3),Color("#ff8461"),4)
+		var knot := boot+Vector2(240,95)
+		var cord := PackedVector2Array([knot])
+		for i in 35:
+			var a := i/34.0
+			cord.append(knot+Vector2(-318*a-18*sin(a*4.4),244*a+9*sin(9*a+g.time*2)*sin(a*PI)))
+		rope(o,cord)
+		for side in [-1,1]:
+			var loop := PackedVector2Array()
+			for j in 33:
+				var phase := j*TAU/32
+				loop.append(knot+Vector2(side*38*(1-cos(phase)),17*sin(phase)-17*(1-cos(phase))))
+			rope(o,loop)
+		o.draw_circle(knot,14,ink)
+		o.draw_circle(knot,10,Color("#d33242"))
+		o.draw_circle(knot-Vector2(3,3),4,Color("#ff986b"))
+		if n==4:
+			var at := Vector2(228,331-23*absf(sin(t*6))*exp(-t*3))
+			for j in 3:
+				o.draw_arc(at-Vector2(0,j*7),20,0,TAU,24,ink,10)
+				o.draw_arc(at-Vector2(0,j*7),20,0,TAU,24,Color("#cc3944"),6)
+			rope(o,PackedVector2Array([at,at+Vector2(20,12),at+Vector2(52,12)]))
+	o.draw_set_transform(Vector2(118,346),0,Vector2(6,6))
+	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0,o)
+	o.draw_set_transform(Vector2.ZERO)
+	var words: String=line[1]
+	if n==3 and asked_lace:
+		words="Your grandad taught me that knot. Said if I tripped on the way to school again he'd have to go and put the hills back."
+	g._draw_story(line[0],words)
+	if n==2:
+		o.draw_rect(Rect2(40,443,880,72),g.INK)
+		for i in 2:
+			var x := 48+345*i
+			var selected := int(asked_lace)==i
+			o.draw_rect(Rect2(x,444,327,32),g.GOLD if selected else Color("#385161"))
+			g._label(Vector2(x+12,467),["What size are your boots?","Who taught you that knot?"][i],18,g.INK if selected else g.IVORY)
+		g._label(Vector2(48,505),"Left / Right    Choose       "+("A" if g.input_hint.begins_with("Stick") else "E")+"    Ask",16,g.GOLD)
+
+
+func bootprint(g,at: Vector2,reverse: bool) -> void:
+	var rows := [
+		"............##########......",
+		"..#####....##bbhbbhbbh###...",
+		".#bbhbb#..##bhhbhhbhhbhb##..",
+		"#bbbhbb#.##bhbbhbbhbbhhbb##.",
+		"#hbbhbb#.#bhbbhbbhbbhbbhbb#.",
+		"#hhbhhh#.#hhbhhbhhbhhbhhbh#.",
+		"#bbbhbb#.#bhbbhbbhbbhbbhbb#.",
+		"#bbbhbb#.##bhbbhbbhbbhhbb##.",
+		".#bbhbb#..##bhhbhhbhhbhb##..",
+		".hh###hh....##bhbbhbbh###...",
+		"...hhh.......hhh####hhh....."]
+	if reverse:
+		rows.reverse()
+	g._sprite_pixels(g,at,rows,{"#":Color("#69422e"),"b":Color("#895634"),"h":Color("#b77940")},false)
+
+
+func draw_ridge(g) -> void:
+	# The panorama ends halfway down each slope. Cut the last few columns
+	# back to the heather at the foot of the ridge.
+	var scale_x := 1536.0/560
+	g.draw_texture_rect_region(ART,Rect2(1932,-531,496,175),Rect2(32*scale_x,0,496*scale_x,479))
+	for side in [-1,1]:
+		for i in 16:
+			var x := i*2 if side<0 else 558-i*2
+			var top := maxi(0,162-i*8-(i*7)%9)
+			var bottom := mini(175,166+2*i)
+			var slice := Rect2(x*scale_x,top*479.0/175,2*scale_x,(bottom-top)*479.0/175)
+			g.draw_texture_rect_region(ART,Rect2(1900+x,-531+top,2,bottom-top),slice)
+		for i in 12:
+			var stem := Vector2(2180+side*(283-2*i),-362+(i*7)%5)
+			g.draw_rect(Rect2(stem,Vector2(3,5)),Color("#4d622c"))
+			g.draw_rect(Rect2(stem-Vector2(0,4),Vector2(2,5)),Color("#894677"))
+			g.draw_rect(Rect2(stem-Vector2(0,5),Vector2(2,2)),Color("#df9ac1"))
+
+
 func draw(g) -> void:
 	if g._visible_area().intersects(Rect2(1840,-540,640,340)):
 		for path: Rect2 in TRAIL:
 			g._draw_path(path)
-		g.draw_texture_rect_region(ART,Rect2(1900,-531,560,175),Rect2(0,0,1536,479))
+		draw_ridge(g)
 		for i in 94:
 			var point := Vector2(1910+(i*79)%506,-390+(i*43)%138)
 			if absf(point.y+320)<28 or absf(point.x-1954)<17 or CAMP.grow(6).has_point(point):
@@ -233,13 +400,18 @@ func draw(g) -> void:
 		g.draw_texture_rect_region(ART,Rect2(TENT-Vector2(40,58),Vector2(81,55)),Rect2(5,632,518,348))
 		g.draw_texture_rect_region(ART,Rect2(CAIRN-Vector2(25,46),Vector2(50,43)),Rect2(539,580,467,392))
 		for i in 2:
-			var at := PRINT+Vector2(i*30,i*10-5)
-			g.draw_rect(Rect2(at,Vector2(9,10)),Color("#855834"))
-			for dx in 6:
-				g.draw_rect(Rect2(at+Vector2(12+dx*2,-1+abs(dx-3)),Vector2(2,13-abs(dx-3)*2)),Color("#77452f" if dx%2 else "#a16b3d"))
+			var at := PRINT+Vector2(i*35-6,i*12-13)
+			bootprint(g,at,i==1)
+		if giant==2:
+			for i in 8:
+				var mark := PRINT+Vector2(50+8*i,-8+roundf(3*sin(i)))
+				g.draw_line(mark,mark+Vector2(5,-2),Color("#8c2734"),2)
+				g.draw_line(mark-Vector2.UP,mark+Vector2(4,0),Color("#ef5443"),1)
 		g._draw_resident(6)
-		if giant == 3:
-			g.draw_circle(CAIRN+Vector2(0,-38),4,Color("#ffc55c"))
+		if giant==3:
+			var glint := TENT+Vector2(0,-62+roundf(sin(g.time*3)*2))
+			g.draw_rect(Rect2(glint-Vector2(4,0),Vector2(9,1)),g.GOLD)
+			g.draw_rect(Rect2(glint-Vector2(0,4),Vector2(1,9)),g.IVORY)
 	g._draw_resident(7)
 	if lunch == 1:
 		g._sprite_pixels(g,GULL-Vector2(8,10),["..........###...",".........#wwb#..",".........#wwwyyy","........#www#...","##gggggggwww#...","..#gggggwwww#...","...#wwwwwww#....","....#######.....","......y..y......",".....yy.yy......"],{"#":Color("#40364a"),"w":Color.WHITE,"b":Color.BLACK,"g":Color("#b3bace"),"y":Color.ORANGE},false)

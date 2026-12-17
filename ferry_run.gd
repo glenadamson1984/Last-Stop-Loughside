@@ -603,6 +603,9 @@ func _physics_process(delta: float) -> void:
 			_advance_scene(true)
 		elif chapter.scene=="mug_song" and chapter.beat in [1,2,3,4,5]:
 			Family.play_mug(self)
+		elif chapter.scene=="eleven_yards" and chapter.beat==2 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			mournes.asked_lace=not mournes.asked_lace
+			sound.play("bell",0.35,1.2)
 		elif chapter.scene=="bread_stamp" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.design=3-bakery.design
 			sound.play("bell",0.35,1.2)
@@ -1388,6 +1391,10 @@ func _play_memory(delta: float) -> void:
 
 
 func _advance_scene(skip: bool = false) -> void:
+	if skip and chapter.scene=="eleven_yards" and chapter.beat<3:
+		chapter.beat=2
+		chapter.elapsed=0.0
+		return
 	# A skip can shorten the conversation, but the bag design belongs to the player.
 	if skip and chapter.scene=="bread_stamp" and chapter.beat<2:
 		chapter.beat=1
@@ -1472,6 +1479,10 @@ func _advance_scene(skip: bool = false) -> void:
 		return
 	if completed=="pub_reel":
 		_show_notice("16 coins    •    Friday orders at the Copper Hare")
+		return
+	if completed=="eleven_yards":
+		mournes.giant=3
+		_show_notice("Return the red rope to Etta's tent")
 		return
 	if completed=="roll_call":
 		bell_echo=true
@@ -3513,6 +3524,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="echo":
 		Bell.echo_film(self,beat)
+		return
+	if cue=="boot":
+		mournes.boot_film(self,beat)
 		return
 	if cue=="measure":
 		Family.measure(self,beat)
