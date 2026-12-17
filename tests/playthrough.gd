@@ -1059,6 +1059,12 @@ func lost_island() -> void:
 	var balance = g.coins
 	g._interact()
 	verify(g.coins == balance+14 and g.loaves == 0)
+	verify(g.petition.breakfasts==1 and not g.petition.started)
+	g._interact()
+	reload_game()
+	g.loaves=1
+	g._interact()
+	verify(g.loaves==1 and g.petition.breakfasts==1 and g.coins==balance+14)
 	print("PASS Lost Island and school delivery")
 
 

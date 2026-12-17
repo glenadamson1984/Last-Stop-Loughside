@@ -135,6 +135,8 @@ func objective(g) -> String:
 
 func entry(g) -> Array:
 	var note := "A council envelope is pinned to the board just south of the pier on Home Island."
+	if not started and breakfasts>0:
+		note+=" School receipts already in your log: %d/3."%breakfasts
 	if renewed:
 		note="The main story is complete. Tomorrow the children still need breakfast. Keep baking, exploring and making friends at your own pace."
 	elif started:

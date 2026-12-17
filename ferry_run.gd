@@ -3867,15 +3867,22 @@ func _fill_order() -> void:
 		return
 	var customer: String = RoundBook.CUSTOMERS[person].to_upper()
 	if loaves < 1:
-		_talk(customer, "Just the one loaf for me, thanks. Anytime today will do rightly.")
+		var request := "Just the one loaf for me, thanks. Anytime today will do rightly."
+		if person==4:
+			request="One loaf a day for the breakfast club. The families are coming over to patch the school up. Keep the receipts for the council."
+			if petition.breakfasts==3:
+				request="One loaf a day for the breakfast club. Leave it in the tin by the green door. Mind the lid, the gulls have it nearly figured out."
+		_talk(customer,request)
 		return
 	loaves -= 1
 	var payment := orders.deliver(person, _day())
 	coins += payment
-	if person==4 and petition.started and not petition.renewed:
-		petition.breakfasts=mini(3,petition.breakfasts+1)
 	sound.play("till",0.6)
 	var line: String = RoundBook.GREETINGS[person][_day() % 2]
+	if person==4 and petition.breakfasts<3 and not petition.renewed:
+		line=Lost.RECEIPTS[petition.breakfasts]
+		petition.breakfasts+=1
+		customer="SCHOOL RECEIPT  %d / 3"%petition.breakfasts
 	if orders.remaining(_day()) == 0 and not orders.picnic and person<RoundBook.INVITATIONS.size():
 		line = RoundBook.INVITATIONS[person]
 	_talk(customer + "  /  +%d COINS" % payment, line)

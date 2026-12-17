@@ -113,6 +113,8 @@ Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accep
 
 ## The Lost Island
 
+The first three breakfast deliveries to Rowan Bank bring the families back to repair the school. Look for new slates, warm windows and six red flags. Each delivery earns one receipt for the ferry petition, even if you haven't read the council notice yet. Only one delivery counts each day.
+
 After restoring the Friday Post, lift the loose board halfway along West Pier. Follow Grandad's log with **J**. Fish off Beacon Island in summer and visit Rosie in autumn. Follow her green arrows and rings through the channel to Rowan Bank. Slow down for the turns and dock at the gold ring. On the way home, steer east around the tip of West Pier before docking. Finish the winter story to unlock a daily schoolhouse order worth 14 coins.
 
 Clues stay available after their season starts. When waiting for a clue, press **T / Y** at the cottage bed. Confirm with **E / A** to rest until its season, choose **J / X** to wake on an intervening festival morning, or cancel with **Esc / B**. After restoring school deliveries, **T / Y** followed by **J / X** takes you to the next festival, even across New Year. Long rests skip intervening delivery days. Interact normally for one night's sleep.
