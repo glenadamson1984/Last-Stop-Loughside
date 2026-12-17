@@ -30,6 +30,18 @@ const GARDEN := [
 ]
 
 
+const TEA := [
+	"Rosie's bringing out the good china? You'd best bring a fresh loaf. There's a pot by the oven if you fancy making jam.",
+	"See the road west past our gate? Turn right up into Hazel Wood. You'll get three loads of brambles round the bend.",
+	"Can you ask Rosie if a giant comes for tea? Joshua says giants only drink out of rivers. I bet him my big blue marble.",
+	"Cookie sniffs the wheelbarrow, then looks hopefully towards Hazel Wood."
+]
+const GIANT := [
+	"One loaf, cut thick. Did Rosie happen to say what size of knife she thinks we've got?",
+	"Try the bell by the shelter on Willow Bank. If the ground starts shaking, put the bread down and stand well back.",
+	"I knew it! Joshua owes me two buttons and the big blue marble.",
+	"Cookie's ears prick up when you imitate Finn's great booming laugh."
+]
 const HOLIDAY := [
 	[
 		"Erin's got a lantern walk on in Market Square. Take your coat. It's a brave night for drying washing if you can keep hold of it.",
@@ -150,6 +162,10 @@ static func chat(g,i: int) -> void:
 	var kind: int=g.festival.today(g)
 	if kind in [0,1]:
 		line=AFTER_BELLS[kind][i] if g.festival.played else HOLIDAY[kind][i]
+	elif g.orders.invitation and not g.orders.picnic:
+		line=TEA[i]
+	elif g.orders.picnic and not g.orders.visits.has(3):
+		line=GIANT[i]
 	g._talk(NAMES[i].to_upper(),line)
 
 

@@ -23,11 +23,12 @@ var sold := 0
 var earnings := 0
 var invitation := false
 var picnic := false
+var fresh_berries := false
 var school := false
 
 
 func serialise() -> Dictionary:
-	return {"visits": visits.duplicate(), "sold": sold, "earnings": earnings, "invitation": invitation, "picnic": picnic}
+	return {"visits": visits.duplicate(), "sold": sold, "earnings": earnings, "invitation": invitation, "picnic": picnic, "fresh_berries":fresh_berries}
 
 
 func restore(state: Dictionary) -> void:
@@ -36,6 +37,16 @@ func restore(state: Dictionary) -> void:
 	earnings = state.get("earnings", 0)
 	invitation = state.get("invitation", false)
 	picnic = state.get("picnic", false)
+	fresh_berries = state.get("fresh_berries",false)
+
+
+func picnic_line(beat: int, original: String) -> String:
+	if fresh_berries:
+		if beat==0:
+			return "Look at the juice on your fingers, %s! Mash those brambles onto the warm bread. I'll fetch the good china."
+		if beat==1:
+			return "I could smell those brambles from the far side of the lough. Have ye a slice to spare?"
+	return original
 
 
 func count_customers() -> int:

@@ -1170,6 +1170,7 @@ func sunday_table() -> void:
 	verify(g._tea_goal()==g.player and g._objective_berth()==g.Chapter.BERTH)
 	g._interact()
 	verify(g.chapter.scene=="tea" and g.loaves==0 and g.jam==0 and g.berries==1)
+	verify(not g.orders.fresh_berries and "jam" in g.orders.picnic_line(0,g.chapter.current()[1]))
 	g._advance_scene(true)
 	g._apply_game_state(g.new_game_state)
 	verify(s.deliveries==0 and s.recipe()==3)
@@ -2205,6 +2206,12 @@ func fieldwork() -> void:
 	g.shop_selection = 5
 	g._trade()
 	verify(g.berries == 19 and g.coins == 10)
+	var original_time=g.minutes
+	g.minutes=492
+	g.player=Vector2(-562,-113)
+	verify(g._chat_target()==21 and g.Town.prompt(g)=="Talk to Owen")
+	verify(g._local_action()=="Pick blackberries")
+	g.minutes=original_time
 	print("PASS berries")
 	g.player = Vector2(20, 370)
 	var tree = Vector2(44, 370)
@@ -2528,6 +2535,9 @@ func round_trip() -> void:
 		print(g.conversation)
 		g._interact()
 	verify(g.orders.sold == 3 and g.coins == 37 and g.orders.invitation)
+	g._chat(33)
+	verify(g.conversation==g.Family.TEA[2])
+	g._interact()
 	g._interact()
 	verify("barrow" in g.conversation)
 	g._interact()
@@ -2563,8 +2573,12 @@ func round_trip() -> void:
 	verify(g.chapter.scene == "tea" and g.loaves == 0 and g.berries == 0)
 	verify(g.saves.write_slot(0, g._game_state()) == OK)
 	g._apply_game_state(g.saves.read_slot(0, g.new_game_state))
+	verify(g.orders.fresh_berries and "brambles" in g.orders.picnic_line(0,g.chapter.current()[1]))
 	g._advance_scene(true)
 	verify(g.orders.picnic and g.orders.remaining(0) == 1 and g.tracked=="")
+	g._chat(33)
+	verify(g.conversation==g.Family.GIANT[2])
+	g._interact()
 	g.loaves = 2
 	g.player = g.Chapter.BELL
 	g._interact()

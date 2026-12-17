@@ -1626,10 +1626,11 @@ func _chapter_interact(action: String) -> void:
 			_start_scene("post_run")
 		"Share 1 loaf and 3 berries for tea", "Share 1 loaf and jam for tea":
 			loaves -= 1
-			if action=="Share 1 loaf and jam for tea":
-				jam-=1
-			else:
+			orders.fresh_berries=action=="Share 1 loaf and 3 berries for tea"
+			if orders.fresh_berries:
 				berries-=3
+			else:
+				jam-=1
 			_start_scene("tea")
 		"Watch the weather turn":
 			_start_scene("storm")
@@ -1803,6 +1804,9 @@ func _local_action() -> String:
 			return "Talk to Bert"
 	if room==Room.OUTSIDE and stage==Stage.EXPLORE:
 		var greeting := Town.prompt(self)
+		# Owen walks past the Hazel Wood bushes. C/Y still starts a chat.
+		if greeting.begins_with("Talk to ") and equipped==Kit.Tool.BARROW and _ripe_bush()>=0:
+			return "Pick blackberries"
 		if greeting!="":
 			return greeting
 	if player.distance_to(CAFE_DOOR) <= 27:
@@ -3425,7 +3429,9 @@ func _draw_cutscene() -> void:
 			overlay.draw_line(at, at + Vector2(-4,12), Color("#b2dcf675"), 1)
 	overlay.draw_rect(Rect2(0,0,960,39), Color("#101f29eb"))
 	var title := "THE FRIDAY POST" if chapter.scene in Post.SCENES else "THE FOURTH STOP"
-	if cue=="notice":
+	if chapter.scene=="tea":
+		title="TEA ON WILLOW BANK"
+	elif cue=="notice":
 		title=petition.TITLE.to_upper()
 		petition.notice(self,progress)
 	elif chapter.scene in Lost.SCENES:
@@ -3433,6 +3439,8 @@ func _draw_cutscene() -> void:
 	_label(Vector2(32,26), title, 15, GOLD)
 	_label(Vector2(855,26), "%02d   /   %02d" % [chapter.beat + 1, Chapter.SCENES[chapter.scene].size()], 15)
 	var line: String = beat[1]
+	if chapter.scene=="tea":
+		line=orders.picnic_line(chapter.beat,line)
 	if cue in ["catch","crash","giant"]:
 		overlay.draw_rect(Rect2(0,438,960,102),INK)
 		overlay.draw_rect(Rect2(0,438,960,2),GOLD)
