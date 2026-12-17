@@ -35,7 +35,7 @@ func frame() -> void:
 	frames+=1
 
 
-func tap(key := KEY_E) -> void:
+func tap(key := KEY_E,hold_frames := 2) -> void:
 	var event
 	if deck:
 		event=InputEventJoypadButton.new()
@@ -46,8 +46,8 @@ func tap(key := KEY_E) -> void:
 		event.physical_keycode=key
 	event.pressed=true
 	Input.parse_input_event(event)
-	await frame()
-	await frame()
+	for tick in hold_frames:
+		await frame()
 	event=event.duplicate()
 	event.pressed=false
 	Input.parse_input_event(event)
@@ -2402,6 +2402,82 @@ func run() -> void:
 	await travel(Vector2(310,152))
 	await tap(KEY_C)
 	check(g.bakery.griddle.family==4 and g.speaker=="SOPHIE","Share farls with Sophie")
+	await tap()
+	await travel(Vector2(74,170))
+	await tap(KEY_T)
+	await tap(KEY_J)
+	for tick in 65:
+		await frame()
+	check(g._day()==220 and g.festival.today(g)==1,"Wake for a second Christmas")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(190,284))
+	await sail_to(g.EAST_BERTH)
+	await travel(Vector2(1410,221))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1950,275))
+	await travel(Vector2(1950,821))
+	await travel(g.festival.SQUARE)
+	await shot("second_xmas")
+	await tap()
+	await follow_scene("parcel_start")
+	var winter_purse: int=g.coins
+	for recipient in [1,7,4]:
+		var venue: Vector2=g.Town.DOORS[recipient/3]
+		check(g.festival.target(g)==venue,"Follow the new Christmas route")
+		await travel(Vector2(venue.x,821))
+		await travel(venue)
+		await tap()
+		if recipient==1:
+			await shot("strings")
+		for tick in 240:
+			var current_pos: Vector2=g.Town.indoor(recipient,g.minutes)[0]
+			if g.inside.distance_to(current_pos)<13 and g.Town.contact(g)==recipient:
+				break
+			steer(g.inside.direction_to(current_pos))
+			await frame()
+		steer(Vector2.ZERO)
+		await tap()
+		check(g.speaker==g.Town.NAMES[recipient].to_upper(),"Deliver to "+g.Town.NAMES[recipient])
+		await tap()
+		await travel(g.EXIT)
+		await tap()
+		await travel(Vector2(venue.x,821))
+	await travel(g.festival.SQUARE)
+	await tap()
+	check(g.chapter.scene=="parcel_end","Assemble the winter keepsake")
+	await tap()
+	await shot("globe")
+	await tap()
+	await tap()
+	check(g.festival.globe==1 and g.coins>=winter_purse+12,"Take home a model of the ferry")
+	for offset in g.festival.CHOIR:
+		await travel(g.festival.SQUARE+offset)
+		await tap()
+		await tap()
+	await travel(Vector2(g.festival.SQUARE.x,821))
+	await travel(g.festival.SQUARE)
+	await tap()
+	await follow_scene("harbour_bells")
+	await travel(Vector2(1950,821))
+	await travel(Vector2(1950,275))
+	await travel(Vector2(1410,266))
+	await travel(Vector2(1410,221))
+	await sail_to(g.WEST_BERTH)
+	await travel(Vector2(190,284))
+	await travel(Vector2(-510,284))
+	await travel(g.COTTAGE_DOOR)
+	await tap()
+	await travel(g.tape.RECORDER)
+	await shot("sill")
+	await tap(KEY_C)
+	check(g.chapter.scene=="wind_globe","Wind the model ferry at home")
+	await tap(KEY_RIGHT,42)
+	check(g.chapter.beat==1,"Tilt east to start the snow")
+	await shot("small_boat")
+	await tap(KEY_LEFT,83)
+	check(g.chapter.beat==2,"Bring the model home")
 	await tap()
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)

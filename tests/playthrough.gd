@@ -1873,6 +1873,50 @@ func festivals() -> void:
 	f.restore({"keepsakes":15})
 	verify(f.cinema==0 and f.guest(g)==-1)
 	print("PASS hidden film, calendar unlock, tracking, skipping, replay and rotating guests")
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.docked_berth=g.EAST_BERTH
+	g.ferry=g.EAST_BERTH
+	for edition in [1,2,0]:
+		g._rest_until((108+112*(edition if edition else 3))*1440.0+510)
+		g.player=f.SQUARE
+		g._interact()
+		finish_scene("parcel_start")
+		for index in f.Winter.TEAMS[edition]:
+			var expected: Vector2=g.Town.DOORS[index/3]
+			verify(f.target(g)==expected and g.Town.NAMES[index] in f.objective(g))
+			g.player=expected
+			g._interact()
+			verify(g.room==g.Room.PUB+index/3 and not f.delivery(g,(index+1)%9))
+			g.inside=g.Town.indoor(index,g.minutes)[0]
+			verify(g._room_action()==f.objective(g))
+			g._interact()
+			verify(g.speaker==g.Town.NAMES[index].to_upper())
+			g._interact()
+			g.inside=g.EXIT
+			g._interact()
+			reload_game()
+		g.player=f.SQUARE
+		g._interact()
+		finish_scene("parcel_end")
+		verify(f.last_winter==edition and f.globe==(1 if edition==1 else 2))
+		g.van_owned=true
+		g.player=f.SQUARE+f.CHOIR[0]
+		g.van=g.player+Vector2(0,2)
+		verify(g._at_van() and g._chapter_action().begins_with("Talk to"))
+		g._interact()
+		verify(not g.driving and f.voices==1)
+		g._interact()
+		verify(g._chapter_action()=="" and g._at_van())
+		g.van_owned=false
+		var balance: int=g.coins
+		f.complete(g,"parcel_end")
+		verify(g.coins==balance)
+	print("PASS rotating winter parcels, glowing globe, annual carry-over and single payout")
 
 
 func morning_ferry() -> void:

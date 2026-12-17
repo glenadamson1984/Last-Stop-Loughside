@@ -254,6 +254,8 @@ static func decorate(g) -> void:
 	if g.works.light:
 		g.draw_rect(Rect2(362,16,1,11),Color("#fcd392"))
 		glass(g,g,Vector2(362,31),g.works.light,1)
+	if g.festival.globe:
+		g.festival.Winter.miniature(g,g,Vector2(349,56),0.22,g.festival.globe,true)
 	if g.petition.framed:
 		g.draw_rect(Rect2(124,61,34,16),Color("#412535"))
 		g.draw_rect(Rect2(125,62,32,14),Color("#ce9350"))

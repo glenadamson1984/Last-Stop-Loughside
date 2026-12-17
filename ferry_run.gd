@@ -614,6 +614,8 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="garden_film" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			festival.backwards=not festival.backwards
 			sound.play("till",0.4)
+		elif chapter.scene=="wind_globe" and chapter.beat<2:
+			festival.steer_globe(self,delta)
 		elif chapter.scene=="farls" and chapter.beat==1:
 			bakery.griddle.flip(self)
 		elif chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:
@@ -689,6 +691,10 @@ func _physics_process(delta: float) -> void:
 		_sail(direction, delta)
 	elif not _dialogue_open():
 		_walk(direction, delta)
+	if Input.is_action_just_pressed("chat") and not _dialogue_open() and festival.Winter.nearby(self):
+		festival.toy_x=0.0
+		_start_scene("wind_globe")
+		return
 	if Input.is_action_just_pressed("chat") and not _dialogue_open() and Family.by_picture(self):
 		chapter.start("seventh_passenger")
 		return
@@ -1677,6 +1683,11 @@ func _chapter_action() -> String:
 		if not errand.is_empty():
 			return errand
 	if _at_van():
+		# A parked van can be on a pupil's spot when the winter choir arrives.
+		if festival.today(self) in [0,1] and festival.step==5 and not festival.played:
+			var singer := festival.singer(self)
+			if singer>=0 and (festival.voices & (1<<singer))==0:
+				return festival.prompt(self)
 		return ""
 	if riding and stage==Stage.EXPLORE and room==Room.OUTSIDE and chapter.step==Chapter.Step.REOPENED:
 		var person := _order_target()
@@ -2436,7 +2447,9 @@ func _draw_interior() -> void:
 				draw_rect(Rect2(shelf-Vector2(10,0),Vector2(20,1)),Color("#cc854b"))
 				festival.token(self,shelf,i==1)
 	if room==Room.HOME and festival.keepsakes & 8:
-		festival.flag(self,Vector2(244,49),GOLD)
+		draw_rect(Rect2(232,54,23,3),Color("#452632"))
+		draw_rect(Rect2(232,54,23,1),Color("#cc854b"))
+		festival.flag(self,Vector2(244,50),GOLD)
 	if room==Room.HOME and festival.keepsakes & 4:
 		festival.ribbon(self,Vector2(146,49))
 	if room==Room.HOME and bell_case==5:
@@ -3757,6 +3770,9 @@ func _draw_hud() -> void:
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
+			if festival.today(self)==1 and festival.step in [1,2,3]:
+				objective=festival.objective(self)
+				detail="Look for the red parcel   •   Exit on red mat"
 		if room==Room.HOME:
 			if petition.renewed and not petition.framed:
 				objective="Find Sophie in the garden" if Family.outside(self) else "Show Sophie the drawing"
@@ -3802,7 +3818,9 @@ func _draw_hud() -> void:
 	if cast_time>=bite_at and cast_time>=0:
 		detail = "Brass reel   •   Three green stops" if catches.awards>0 else "Three green stops land the catch"
 	var neighbour := _chat_target()
-	if Family.by_picture(self):
+	if festival.Winter.nearby(self):
+		detail+=("    Y  " if controller else "    C  ")+"Wind snow globe"
+	elif Family.by_picture(self):
 		detail+=("    Y  " if controller else "    C  ")+"View picture"
 	elif neighbour>=0:
 		var greeting := "Birthday wishes" if Calendar.due(self,_resident_name(neighbour)) else "Chat"
@@ -4004,6 +4022,9 @@ func _draw_cutscene() -> void:
 	if cue=="seed_book":
 		fields.film(self,beat,progress)
 		return
+	if cue=="snowglass":
+		festival.Winter.film(self,festival.globe)
+		return
 	if cue=="festival":
 		festival.film(self,beat,progress)
 		return
@@ -4106,6 +4127,8 @@ func _draw_story(title: String, line: String) -> void:
 		hint="D-pad left / right   Play bells" if controller else "Left / Right   Play bells"
 	if chapter.scene=="mill_burn" and chapter.beat==1:
 		hint="Left / Right   Select bend       "+("A" if controller else "E")+"   Turn clockwise"
+	if chapter.scene=="wind_globe" and chapter.beat<2:
+		hint="Hold right   Sail to Eastshore" if chapter.beat==0 else "Hold left   Sail home"
 	if chapter.scene=="farls" and chapter.beat==1:
 		hint="D-pad   Turn a farl" if controller else "Arrow keys   Turn a farl"
 	if chapter.scene=="fold_dough" and chapter.beat in [1,2,3]:

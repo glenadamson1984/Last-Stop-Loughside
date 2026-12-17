@@ -60,7 +60,19 @@ const GIFTS := [
 	"The wee stray will sleep warm tonight. Last parcel's for the man who plays the spoons at the Copper Hare.",
 	"Shortbread! That's your grandad's tin. Bring it back to the square, will ye? There's something under the lining."
 ]
-const RECIPIENTS := [6,3,0]
+const Winter := preload("res://winter_round.gd")
+const RECIPIENTS := Winter.TEAMS[0]
+var globe := 0
+var toy_x := 0.0
+
+func steer_globe(g,delta: float) -> void:
+	var direction := Input.get_axis("move_left","move_right")
+	toy_x=clampf(toy_x+direction*delta*28,-17,17)
+	if (g.chapter.beat==0 and toy_x>=16) or (g.chapter.beat==1 and toy_x<=-16):
+		g.sound.play("bell",0.5,1.4 if toy_x>0 else 1.0)
+		g._advance_scene()
+
+var last_winter := 0
 # Indexed by venue (pub, vets, surgery). Rotate the first stop every year.
 const ROUTES := [[1,0,2],[2,1,0],[0,2,1]]
 const RHYMES := [
@@ -129,10 +141,12 @@ func watch(g, kind: int, choir := false) -> void:
 
 
 func save() -> Dictionary:
-	return {"cinema":cinema,"guest_week":guest_week,"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"gold_flag":gold_flag,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
+	return {"globe":globe,"last_winter":last_winter,"cinema":cinema,"guest_week":guest_week,"supper":supper,"songs":songs,"start_time":start_time,"result":result,"best":best,"gold_flag":gold_flag,"voices":voices,"played":played,"date":date,"step":step,"keepsakes":keepsakes,"tasting_day":tasting_day}
 
 
 func restore(data: Dictionary) -> void:
+	globe=clampi(data.get("globe",0),0,2)
+	last_winter=clampi(data.get("last_winter",0),0,2)
 	replay=-1
 	start_time=data.get("start_time",-1.0)
 	result=data.get("result",-1.0)
@@ -269,7 +283,7 @@ func objective(g) -> String:
 		return ORDERS[step-1]
 	if today(g)==0:
 		return ["Find the singing hare","Follow the paw prints","Find the doctor's light"][lamp(g)]
-	return LABELS[step-1]
+	return LABELS[step-1] if Winter.year(g)==0 else Winter.TASKS[Winter.year(g)][step-1]
 
 
 func entry(g) -> Array:
@@ -282,6 +296,9 @@ func entry(g) -> Array:
 		hint="Red, yellow, then mint. Beat the Wee Rocket's 9 seconds for a gold pennant. Every finisher earns 20 coins from Erin before midnight." if racing(g) else GUIDE[step-1] if today(g)==SPRING else riddle(g) if today(g)==0 else "Take the parcels inside the surgery, vets and pub, in order. Speak to the person at the counter."
 	elif step==4:
 		hint="Meet Erin by the fountain for the last surprise."
+	if today(g)==1 and step in [1,2,3]:
+		var recipient := Winter.person(g)
+		hint="Enter "+g.Town.TITLES[recipient/3]+" and look for the red parcel over "+g.Town.NAMES[recipient]+". Take the gifts round before midnight."
 	return [TITLES[today(g)],objective(g),step==5,hint]
 
 
@@ -295,7 +312,7 @@ func target(g) -> Vector2:
 	if step==5 and next_bell()>=0:
 		return SQUARE+CHOIR[next_bell()]
 	if step in [1,2,3]:
-		return LAMPS[lamp(g)] if today(g)==0 else g.Town.DOORS[RECIPIENTS[step-1]/3]
+		return LAMPS[lamp(g)] if today(g)==0 else g.Town.DOORS[Winter.person(g)/3]
 	return SQUARE
 
 
@@ -431,13 +448,14 @@ func interact(g) -> void:
 
 
 func delivery(g, visitor: int) -> bool:
-	return today(g)==1 and step in [1,2,3] and visitor==RECIPIENTS[step-1]
+	return today(g)==1 and step in [1,2,3] and visitor==Winter.person(g)
 
 
 func give(g, visitor: int) -> void:
 	var who: String = g.Town.NAMES[visitor]
 	var gift: bool = g.Town.ferry_gift(g,who)
-	g._talk(who.to_upper(),GIFTS[step-1]+(" Here’s five coins for the ferry fund." if gift else ""))
+	var line: String=GIFTS[step-1] if Winter.year(g)==0 else Winter.REPLIES[Winter.year(g)][step-1]
+	g._talk(who.to_upper(),line+(" Here’s five coins for the ferry fund." if gift else ""))
 	step+=1
 	g.sound.play("bell",0.4,1.5)
 
@@ -452,10 +470,13 @@ func complete(g, scene: String) -> void:
 		step=1
 		g.tracked=TITLES[today(g)]
 		g.mournes.tracking=""
-		g._show_notice(objective(g))
+		g._show_notice("Look for the red parcel above each person" if today(g)==1 else objective(g))
 	elif scene in END and step==4:
 		step=5
 		keepsakes |= 1<<today(g)
+		if today(g)==1:
+			last_winter=Winter.year(g)
+			globe=maxi(globe,last_winter)
 		if today(g)==SUMMER:
 			played=true
 			gold_flag=gold_flag or beat_rocket(result)
@@ -697,6 +718,10 @@ func film(g, beat: Array, pan: float) -> void:
 		tasting(g,beat,pan)
 		return
 	var winter := kind==1
+	var edition := last_winter if replay>=0 else Winter.year(g)
+	if winter and edition and g.chapter.scene==END[1]:
+		Winter.film(g,edition)
+		return
 	var offset := roundf(40*pan)
 	o.draw_rect(Rect2(0,0,960,540),Color("#14263b" if winter else "#292038"))
 	for i in 3:
@@ -739,6 +764,8 @@ func film(g, beat: Array, pan: float) -> void:
 	var line: String = beat[1]
 	if g.chapter.scene==OPEN[0] and g.chapter.beat==1 and trail_year(g)>0:
 		line=RHYMES[trail_year(g)]
+	if g.chapter.scene==OPEN[1] and edition:
+		line=Winter.INTRO[edition][g.chapter.beat]
 	g._draw_story(beat[0],line)
 
 

@@ -224,6 +224,11 @@ const SCENES := {
 		["LAURA","One more on Joshua's and we're home.","mugs"],
 		["LAURA","There. All of us round the table, and the roasties are still hot. Same time next year, love?","mugs"]
 	],
+	"wind_globe":[
+		["JOSHUA","Let me have a go after you. Tilt it to the right till she gets to Eastshore. Mind the houses!","snowglass"],
+		["SOPHIE","It's snowing inside! Come back to the left. I'll leave the light on so you know which house is ours.","snowglass"],
+		["LAURA","I was wondering how the two of them were getting on so well. You've got them taking turns on the ferry. Clever boy.","snowglass"]
+	],
 	"parcel_start":[
 		["ERIN","Every Christmas your grandad took a parcel round to the folk who'd be working while we opened ours.","festival"],
 		["ERIN","We've got a hat for Dr Dev, a blanket for Grace and biscuits for Seamus. Will you do his round? I'll wait by the fountain.","festival"]

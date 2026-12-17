@@ -354,6 +354,9 @@ static func contact(g) -> int:
 static func draw_worker(g, i: int) -> void:
 	var pose := indoor(i,g.minutes)
 	g._resident_pose(pose,i+10)
+	if g.festival.delivery(g,i):
+		g.festival.Winter.marker(g,i,pose[0])
+		return
 	if i==1 and g.linen.scrap and not g.linen.duet:
 		var at: Vector2=pose[0].round()-Vector2(0,37+roundi(sin(g.minutes*3)))
 		g.draw_circle(at,8,g.INK)
