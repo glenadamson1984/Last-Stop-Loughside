@@ -23,6 +23,12 @@ const TIPS := ["Find Dessie just south of Maeve's café on Eastshore.","Sail hom
 const FILM := "The Last Frame"
 const VIEWFINDER := "ETTA'S CAMERA"
 const PRINT_TITLE := "ETTA  /  THE LAST FRAME"
+const ALBUM := "COTTAGE ALBUM  /  THE LAST FRAME"
+const SHUTTER := "FRAME 24"
+const VIEW_PRINT := "View the Mourne photograph"
+const BEDSIDE := Vector2(94,112)
+var zoomed := false
+var shutter_at := -1.0
 var frame := 0
 var ready_day := 0
 var giant := 0
@@ -32,12 +38,14 @@ var tracking := ""
 
 
 func save() -> Dictionary:
-	return {"frame":frame,"ready_day":ready_day,"giant":giant,"lunch":lunch,"tracking":tracking,"asked_lace":asked_lace}
+	return {"frame":frame,"ready_day":ready_day,"giant":giant,"lunch":lunch,"tracking":tracking,"asked_lace":asked_lace,"zoomed":zoomed}
 
 
 func restore(state: Dictionary) -> void:
 	giant = clampi(state.get("giant",0),0,4)
 	asked_lace = state.get("asked_lace",false)
+	zoomed = state.get("zoomed",false)
+	shutter_at = -1.0
 	lunch = clampi(state.get("lunch",0),0,3)
 	frame = clampi(state.get("frame",0),0,4)
 	ready_day = maxi(0,state.get("ready_day",0))
@@ -88,7 +96,7 @@ func interact(g, action: String) -> void:
 		"Talk to Etta":
 			etta(g)
 		"Raise the camera":
-			g._talk(VIEWFINDER,"Etta waves from the tent. A hill behind her leans down to get into the picture.")
+			g._talk(VIEWFINDER,"A hill leans down to get into the picture. One frame left. Choose the view you'll keep at home.")
 		"Measure the print":
 			giant = 2
 			g._talk("THE RIDGE","Nine of your trainers, heel to toe. A strand of red rope leads towards the cairn. From above comes a mighty sneeze.")
@@ -130,7 +138,7 @@ func film_hint(day: int) -> String:
 		"Go east from the tent to the summit. Raise the camera and press E or A to take the shot.",
 		"Take the roll back down the ridge to the red tent.",
 		"The film is at the chemist's. Sleep at the cottage and return to the tent tomorrow.",
-		"Earned 15 coins. Visit Etta to see the picture again."][frame]
+		"Earned 15 coins. View your print on the bedside table at home."][frame]
 
 
 func etta(g) -> void:
@@ -167,7 +175,7 @@ func etta(g) -> void:
 					frame = 4
 					g.coins += 15
 					g.sound.play("till",0.6)
-					g._talk(PRINT_TITLE,"The chemist charged me for an enlargement. I told him the big lad came that size! Here's your share from the paper.   +15 coins")
+					g._talk(PRINT_TITLE,"The chemist charged me for an enlargement. I told him the big lad came that size! Fifteen coins and a copy for your bedside table.")
 			4:
 				g._talk(PRINT_TITLE,"There he is. I sent him a copy. He keeps it in his wallet, between two sheets of plywood.")
 
@@ -176,8 +184,23 @@ func snap(g) -> void:
 	if frame!=1:
 		return
 	frame = 2
+	shutter_at=g.time
 	g.sound.play("chop",0.4,1.8)
-	g._talk("FRAME 24","Click. A voice behind the tent says, 'Was I blinking?' The little wheel winds the film back into its case.")
+	g._talk(SHUTTER,"Click. A voice behind the tent says, 'Was I blinking?' The little wheel winds the film back into its case.")
+
+
+func bedside(g) -> void:
+	g.draw_rect(Rect2(88,52,22,18),Color("#42242c"))
+	g.draw_rect(Rect2(89,53,20,16),Color("#b6723a"))
+	g.draw_rect(Rect2(89,53,20,1),Color("#ffd784"))
+	g.draw_rect(Rect2(90,54,18,14),Color("#ffe6b1"))
+	g.draw_rect(Rect2(91,55,16,11),Color("#89c4d2"))
+	g.draw_texture_rect_region(ART,Rect2(91,55,16,9),Rect2(0,0,1536,479))
+	var width := 12 if zoomed else 9
+	g.draw_texture_rect_region(g.book.PORTRAITS,Rect2(107-width,55,width,9),Rect2(Vector2.ZERO,g.book.PORTRAITS.get_size()*Vector2(0.5,4.5/width)))
+	g.draw_rect(Rect2(91,63,16,3),Color("#547045"))
+	g.draw_rect(Rect2(93,61,3,4),Color("#e9ad43"))
+	g.draw_rect(Rect2(93,60,3,2),Color("#63332a"))
 
 
 func photo(g, developed: bool) -> void:
@@ -188,7 +211,12 @@ func photo(g, developed: bool) -> void:
 	o.draw_rect(Rect2(164,23,632,301),Color("#90c7dc"))
 	o.draw_rect(Rect2(164,190,632,134),Color("#768548"))
 	o.draw_texture_rect_region(ART,Rect2(164,23,632,194),Rect2(0,0,1536,479))
-	g.book.portrait(g,6,Rect2(456,32,254,254))
+	if zoomed:
+		# Only the top of Finn's portrait is in the viewfinder at 50 mm.
+		var source: Vector2=g.book.PORTRAITS.get_size()*Vector2(0.5,0.35)
+		o.draw_texture_rect_region(g.book.PORTRAITS,Rect2(367,21,370,259),Rect2(Vector2.ZERO,source))
+	else:
+		g.book.portrait(g,6,Rect2(456,32,254,254))
 	# Layer the near ridge over Finn and let the tent stand in the foreground.
 	for i in 158:
 		var x := 164+i*4
@@ -204,18 +232,28 @@ func photo(g, developed: bool) -> void:
 		var p := Vector2(167+(i*83)%622,275+(i*31)%45)
 		o.draw_rect(Rect2(p,Vector2(7,3)),Color("#728947"))
 		o.draw_rect(Rect2(p-Vector2(0,3),Vector2(3,3)),Color("#adc464"))
-	o.draw_texture_rect_region(ART,Rect2(216,135,237,158),Rect2(5,632,518,348))
-	o.draw_set_transform(Vector2(478,302),0,Vector2(3,3))
+	o.draw_texture_rect_region(ART,Rect2(170,135,237,158) if zoomed else Rect2(216,135,237,158),Rect2(5,632,518,348))
+	o.draw_set_transform(Vector2(387,294) if zoomed else Vector2(478,302),0,Vector2.ONE*(5 if zoomed else 3))
 	g._draw_avatar(Vector2.ZERO,Vector2.DOWN,0,o,6)
 	o.draw_set_transform(Vector2.ZERO)
 	if developed:
-		g._label(Vector2(184,346),"THE MOURNES      /      Etta and a passing hillwalker",16,g.INK)
+		g._label(Vector2(184,346),"THE MOURNES      /      "+("The man behind the hill" if zoomed else "Etta and a passing hillwalker"),16,g.INK)
 		g._label(Vector2(694,346),"No. 24",15,g.INK)
+	elif g.speaker==SHUTTER:
+		var elapsed: float=g.time-shutter_at
+		var height := 151*smoothstep(0,0.16,elapsed)
+		for y in [23,324-height]:
+			o.draw_rect(Rect2(164,y,632,height),Color("#151e28"))
+		if elapsed>=0.16:
+			o.draw_rect(Rect2(395,138,170,70),Color("#394349"))
+			o.draw_rect(Rect2(400,144,160,58),Color("#18272c"))
+			o.draw_string(ThemeDB.fallback_font,Vector2(400,184),"00 / 24",HORIZONTAL_ALIGNMENT_CENTER,160,30,g.GOLD)
+		g._label(Vector2(186,346),"Film rewound    •    Take the roll to Etta",16,g.IVORY)
 	else:
 		for corner in [Vector2(186,42),Vector2(774,42),Vector2(186,302),Vector2(774,302)]:
 			o.draw_line(corner,corner+Vector2(34*signf(480-corner.x),0),g.IVORY,3)
 			o.draw_line(corner,corner+Vector2(0,34*signf(172-corner.y)),g.IVORY,3)
-		g._label(Vector2(186,346),"35 mm      •      24 / 24",16,g.IVORY)
+		g._label(Vector2(186,346),("50 mm   •   Close" if zoomed else "35 mm   •   Wide")+"      /      24",16,g.IVORY)
 		g._label(Vector2(632,346),"1 FRAME LEFT",16,g.IVORY)
 
 

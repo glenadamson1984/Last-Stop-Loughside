@@ -666,7 +666,10 @@ func _physics_process(delta: float) -> void:
 		_show_notice("Harbour fund   •   Light three buoys for 15 coins")
 		return
 	var target := _chat_target() if Input.is_action_just_pressed("chat") else -1
-	if book.chatting!="" and conversation!="" and Input.is_action_just_pressed("journal"):
+	if speaker==mournes.VIEWFINDER and conversation!="" and mournes.frame==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+		mournes.zoomed=not mournes.zoomed
+		sound.play("chop",0.15,1.8)
+	elif book.chatting!="" and conversation!="" and Input.is_action_just_pressed("journal"):
 		book.give(self)
 	elif target>=0:
 		_chat(target)
@@ -1245,6 +1248,8 @@ func _room_action() -> String:
 			return "Read Grandad's note"
 		if inside.x < 96 and inside.y >= 138:
 			return SLEEP_ACTION
+		if mournes.frame==4 and inside.distance_to(mournes.BEDSIDE)<16:
+			return mournes.VIEW_PRINT
 		if inside.distance_to(kitchen.BIN)<24:
 			return "Open storage bin"
 		if inside.distance_to(kitchen.POT)<21:
@@ -1293,6 +1298,8 @@ func _inside_interaction() -> void:
 			Town.speak(self,visitor)
 		return
 	match _room_action():
+		mournes.VIEW_PRINT:
+			_talk(mournes.ALBUM,"Joshua's measured the mountain with a ruler. Sophie's drawn a little door on the back in case Finn wants to come in.")
 		"Play Leah's cassette":
 			_start_scene("tape_play")
 			sound.play("bell",0.5,1.35)
@@ -2207,6 +2214,8 @@ func _draw_interior() -> void:
 	if room==Room.HOME:
 		kitchen.draw(self)
 		Family.decorate(self)
+		if mournes.frame==4:
+			mournes.bedside(self)
 	if room==Room.HOME and tape.step>=4:
 		tape.desk(self)
 	if room==Room.HOME and legacy.step==legacy.Step.NOTE:
@@ -2372,8 +2381,8 @@ func _draw_contents() -> void:
 		_draw_game_menu()
 		return
 	if not conversation.is_empty():
-		if speaker in [mournes.VIEWFINDER,mournes.PRINT_TITLE]:
-			mournes.photo(self,speaker==mournes.PRINT_TITLE)
+		if speaker in [mournes.VIEWFINDER,mournes.PRINT_TITLE,mournes.ALBUM,mournes.SHUTTER]:
+			mournes.photo(self,speaker in [mournes.PRINT_TITLE,mournes.ALBUM])
 		_draw_story(speaker, conversation)
 		return
 	match stage:
@@ -3644,7 +3653,7 @@ func _draw_story(title: String, line: String) -> void:
 	if chapter.scene=="roll_call" and chapter.beat<3:
 		hint="A   Pull rope" if controller else "E / Space   Pull rope"
 	if title==mournes.VIEWFINDER:
-		hint = "A   Take photo" if controller else "E / Space   Take photo"
+		hint = "D-pad left / right   Change lens      A   Take photo" if controller else "Left / Right   Change lens      E / Space   Take photo"
 	if chapter.playing() or stage == Stage.INTRO:
 		hint += "       Y  Skip scene" if controller else "       X  Skip scene"
 	if book.chatting!="" and not conversation.is_empty():

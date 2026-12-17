@@ -511,6 +511,13 @@ static func chat(g,i: int) -> void:
 		line=LIGHTS[i]
 	elif g.orders.picnic and not g.orders.visits.has(3):
 		line=GIANT[i]
+	elif g.room==g.Room.HOME and g.mournes.frame==4 and (g._day()==g.mournes.ready_day or g._day()%7==2):
+		line=[
+			"There's a copy of Etta's photograph beside the bed. The paper rang to ask if we'd give them his address. I said try the top half of the county.",
+			"I took my ruler to Finn's picture. If that's his head, the rest of him's somewhere past the wardrobe." if g.mournes.zoomed else "I measured the tent, then I measured Finn. We'd need a circus tent just for his sleeping bag.",
+			"Did you see the wee door I drew on the back of the picture? He can come in if it's raining. He'll have to turn sideways.",
+			"Cookie sniffs the photograph. His nose stops at the tent. Perhaps Etta really did leave him a biscuit."
+		][i]
 	g._talk(NAMES[i].to_upper(),line)
 
 

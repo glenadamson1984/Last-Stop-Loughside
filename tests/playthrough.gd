@@ -46,6 +46,7 @@ func test() -> void:
 	sunday_table()
 	leahs_tape()
 	side_stories()
+	home_album()
 	bakery_progression()
 	routines()
 	outings()
@@ -963,6 +964,32 @@ func bakery_progression() -> void:
 	g._apply_game_state(g.new_game_state)
 	verify(b.level==1 and b.staff==0 and b.profit==0 and b.history.is_empty())
 	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
+
+
+func home_album() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.legacy.step=g.legacy.Step.HOME
+	var m=g.mournes
+	g._enter(g.Room.HOME)
+	g.inside=m.BEDSIDE
+	verify(g._room_action()!=m.VIEW_PRINT)
+	var coins: int=g.coins
+	m.restore({"giant":4,"frame":4})
+	verify(not m.zoomed and g._room_action()==m.VIEW_PRINT)
+	m.zoomed=true
+	reload_game()
+	g._interact()
+	verify(g.speaker==m.ALBUM and m.zoomed and g.coins==coins)
+	g._interact()
+	g.inside=Vector2(74,170)
+	verify(g._room_action()==g.SLEEP_ACTION)
+	g.inside=g.kitchen.BIN
+	verify(g._room_action()=="Open storage bin")
+	g._apply_game_state(g.new_game_state)
+	verify(not m.zoomed and m.frame==0)
+	print("PASS cottage album, old photo saves, lens persistence, sleep and storage")
 
 
 func side_stories() -> void:
