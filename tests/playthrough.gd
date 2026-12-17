@@ -2959,6 +2959,21 @@ func doorpost() -> void:
 	g.minutes+=28*1440
 	verify(not g.Family.measure_ready(g))
 	print("PASS family height marks across the year boundary and all four seasons")
+	verify(not g.Family.paper_ready(g))
+	g.works.restore({"house":2,"seasons":15})
+	verify(g.Family.paper_ready(g))
+	g.Family.chat(g,2)
+	g._advance_scene(true)
+	verify(g.chapter.scene=="two_lights" and g.chapter.beat==1 and g.works.light==0)
+	g.works.paper=2
+	reload_game()
+	verify(g.chapter.beat==1 and g.works.paper==2 and g.works.light==0)
+	g.works.paper=1
+	g._advance_scene()
+	g._advance_scene(true)
+	reload_game()
+	verify(g.works.light==1 and not g.Family.paper_ready(g))
+	print("PASS Sophie keeps both lights after skipping dialogue and reloading")
 
 
 func family_stamp() -> void:

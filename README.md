@@ -111,6 +111,8 @@ Use the pot just left of the kitchen oven to simmer three loads of blackberries 
 
 At level 3, visit the new shop on the road east of your cottage. Joshua and Sophie have painted two signs. Use **Left / Right** to choose a permanent name and **E / A** to hang the sign. You can manage the business at the door or on the Bakery tab.
 
+After Kelly fits double glazing, speak to Sophie inside on an ordinary morning. Choose a pair of lights with Left or Right and confirm with E or A. Look for the matching designs in the kitchen window and the ferry cabin. They flash twice after dark.
+
 Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
 
 Choose **Shift with your flour** to use flour from your backpack first, then the cottage cupboard. Each bag replaces three coins of supplies. Niall provides any shortfall and the yeast. Four bags bring the bill down to seven coins, including wages. Accounts shows the cash margin, so remember to allow for any flour you bought earlier.

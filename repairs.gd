@@ -18,6 +18,8 @@ const DETAILS := [
 	["Reopen the track to Grandad's timber cache. Kate will plough four wheat beds on the west bank."],
 	["Make two loaves at a time.","Build west of the pier. Hire two bakers.","Add a delivery depot and a van.","Make room for five staff and a second van."]]
 var house := 0
+var light := 0
+var paper := 1
 var seasons := 0
 var ferry := 0
 var bridge := 0
@@ -30,11 +32,13 @@ var message := ""
 
 
 func save() -> Dictionary:
-	return {"house":house,"seasons":seasons,"ferry":ferry,"bridge":bridge,"pending":pending,"collected":collected}
+	return {"house":house,"light":light,"paper":paper,"seasons":seasons,"ferry":ferry,"bridge":bridge,"pending":pending,"collected":collected}
 
 
 func restore(state: Dictionary) -> void:
 	house=clampi(state.get("house",0),0,3)
+	light=clampi(state.get("light",0),0,2) if house>=2 else 0
+	paper=clampi(state.get("paper",1),1,2)
 	seasons=clampi(state.get("seasons",0),0,15) if house else 0
 	ferry=clampi(state.get("ferry",0),0,2)
 	bridge=clampi(state.get("bridge",0),0,1)
@@ -364,10 +368,12 @@ func cottage(g) -> void:
 			g.draw_rect(Rect2(d+Vector2(-32+i*3,-86+i*3),Vector2(11,5)),Color("#40353b"))
 			g.draw_rect(Rect2(d+Vector2(-32+i*3,-82+i*3),Vector2(10,1)),Color("#937965"))
 	if house<2:
-		for y in [-31,-25]:
+		for y in [-39,-33]:
 			var p := d+Vector2(-36,y)
 			g.draw_line(p,p+Vector2(18,4),Color("#543326"),5)
 			g.draw_line(p,p+Vector2(18,4),Color("#ba8050"),3)
+	if light:
+		g.Family.glass(g,g,d+Vector2(-27,-37),light,1)
 	if house==3:
 		for x in [-55,52]:
 			g._draw_hedge(d+Vector2(x,2))

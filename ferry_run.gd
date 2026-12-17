@@ -616,6 +616,9 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="shop_sign" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.choice=3-bakery.choice
 			sound.play("bell",0.35,1.2)
+		elif chapter.scene=="two_lights" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			works.paper=3-works.paper
+			sound.play("bell",0.35,1.2)
 		elif chapter.scene=="bread_stamp" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.design=3-bakery.design
 			sound.play("bell",0.35,1.2)
@@ -1412,8 +1415,8 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.beat=2
 		chapter.elapsed=0.0
 		return
-	# A skip can shorten the conversation, but the bag design belongs to the player.
-	if skip and chapter.scene in ["bread_stamp","shop_sign"] and chapter.beat<2:
+	# Skipping dialogue still leaves the design choice to the player.
+	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights"] and chapter.beat<2:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
@@ -1458,6 +1461,11 @@ func _advance_scene(skip: bool = false) -> void:
 			coins+=15
 			sound.play("till",0.5)
 			_show_notice("15 coins   •   Manage the bakery at the door")
+		return
+	if completed=="two_lights":
+		works.light=works.paper
+		sound.play("bell",0.5)
+		_show_notice("Matching lights   •   Cottage and ferry")
 		return
 	if completed=="bread_stamp":
 		bakery.stamp=bakery.design
@@ -2851,6 +2859,8 @@ func _draw_ferry() -> void:
 	draw_circle(Vector2(0,7),12,Color("#0e344764"))
 	draw_texture_rect_region(FERRY_ART,box,Rect2(frame*512,Vector2(512,512)),Color("#d5b798") if works.ferry==0 else Color.WHITE)
 	fog.pennant(self)
+	if works.light:
+		Family.glass(self,self,Vector2(5,-2),works.light,1)
 	if festival.gold_flag:
 		draw_rect(Rect2(-5,-35,1,23),Color("#302234"))
 		for stripe in 11:
@@ -3679,6 +3689,9 @@ func _draw_cutscene() -> void:
 	if cue=="boot":
 		mournes.boot_film(self,beat)
 		return
+	if cue=="paper":
+		Family.paper_film(self,beat)
+		return
 	if cue=="measure":
 		Family.measure(self,beat)
 		return
@@ -3800,11 +3813,16 @@ func _draw_story(title: String, line: String) -> void:
 	overlay.draw_rect(Rect2(24,367,912,156), Color("#142832fa"))
 	overlay.draw_rect(Rect2(24,367,912,156), GOLD, false, 2)
 	var left := 48
+	var relative := Family.NAMES.find(title.get_slice("  /",0).capitalize())
+	if relative>=0:
+		Family.portrait(self,relative)
+		overlay.draw_set_transform(Vector2(0,top))
+		left=185
 	if face >= 0 and chapter.scene!="pub_reel":
 		book.portrait(self,face,Rect2(30,374,144,144))
 		left = 185
 	_label(Vector2(left,397), title, 17, GOLD)
-	_paragraph(Vector2(left,428), line, 909 - left)
+	_paragraph(Vector2(left,428), line, 909 - left,18 if relative>=0 and line.length()>177 else 20)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
 	if chapter.scene=="mill_burn" and chapter.beat==1:

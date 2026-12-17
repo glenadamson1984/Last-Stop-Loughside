@@ -139,6 +139,12 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"two_lights":[
+		["SOPHIE","When they took the boards away I found a wee blue sweet wrapper stuck in the corner. Look what happens when I hold it up.","paper"],
+		["SOPHIE","I've enough wrappers for two the same. One for here and one for the boat. Which will we make?","paper"],
+		["LAURA","Your granny kept a light on till the ferry got in. I used to wonder how she knew which boat was his.","paper"],
+		["SOPHIE","Now when I see yours coming round the point I can flash mine back. Twice means hurry up, your tea's out.","paper"]
+	],
 	"doorpost":[
 		["LAURA","Kelly took the rotten trim off while he was fixing the leak. Look, under the paint. That's your name, love.","measure"],
 		["JOSHUA","That's you? I'm taller than you! Well, taller than you were. Could we put our names beside yours?","measure"],

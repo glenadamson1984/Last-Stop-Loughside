@@ -237,6 +237,23 @@ static func drawing(g,beat: Array,progress: float) -> void:
 
 
 static func decorate(g) -> void:
+	var hour := fposmod(g.minutes,1440)/60
+	var night := hour>=18 or hour<7
+	# Keep the original timber frame and curtains visible around the panes.
+	if night or g._cold():
+		if night:
+			g.draw_rect(Rect2(349,20,27,31),Color("#5f382d"))
+		for row in 3:
+			for col in 2:
+				var pane := Vector2(350+col*14,[20,33,44][row])
+				g.draw_rect(Rect2(pane,Vector2(12,[11,10,7][row])),Color("#222552dc") if night else Color("#adcbdd80"))
+				if night and row==0:
+					for dot in 4:
+						var star := pane+Vector2(1+(dot*5)%10,1+(dot*3+col*4)%9)
+						g.draw_rect(Rect2(star,Vector2.ONE),Color("#ffe9a4") if sin(dot+g.time)>0 else Color("#899fc6"))
+	if g.works.light:
+		g.draw_rect(Rect2(362,16,1,11),Color("#fcd392"))
+		glass(g,g,Vector2(362,31),g.works.light,1)
 	if g.petition.framed:
 		g.draw_rect(Rect2(124,61,34,16),Color("#412535"))
 		g.draw_rect(Rect2(125,62,32,14),Color("#ce9350"))
@@ -461,6 +478,211 @@ static func measure(g,beat: Array) -> void:
 	g._draw_story(beat[0],line)
 
 
+static func portrait(g,i: int) -> void:
+	var o=g.overlay
+	o.draw_set_transform(Vector2(30,374),0,Vector2.ONE*4)
+	var backdrop := Color(["73384d","185473","754163","20565c"][i])
+	for y in 36:
+		o.draw_rect(Rect2(0,y,36,1),backdrop.lightened(y*0.008))
+	var hair := Color(HAIR[mini(i,2)])
+	var top := Color(COATS[mini(i,2)])
+	var ink := {"#":Color("#2b1b31"),"d":hair.darkened(0.36),"h":hair,"H":hair.lightened(0.3),"S":Color("#ffdb9f"),
+		"s":Color("#ffbe84"),"r":Color("#da795c"),"a":Color("#9c4844"),"p":Color("#ff9385"),"w":Color("#fff7d6"),
+		"t":top,"T":top.lightened(0.33),"b":top.darkened(0.34),"B":Color("#3f868c"),"v":Color("#c8b5b7")}
+	if i==3:
+		g._sprite_pixels(o,Vector2(2,4),[
+			"..........###########...........",
+			"........##HHhhhwwhhhh##.........",
+			"......##HHhhhhhwwwhhhhh##.......",
+			".....#HHhhhhhhhwwwwhhHhhh#......",
+			"...##hhhHHhhhhwwwwwhhhhHHh##....",
+			"..#HHhhhhhddhhwwwwwhhddhhhHh#...",
+			".#HHhhhhhdhddhwwwwwdhhddhhHHh#..",
+			".#HhhhhhddhhhhwwwwwdhhhhddhHh#..",
+			"#HHhhhhddh###hwwwwwh###hddhhHh#.",
+			"#Hhhhhhdd#w##dwwwwwdw###ddhhhh#.",
+			"#Hhhhhhdd####dwwwwwd####ddhhhh#.",
+			"#Hhhhhhdhhddhwwwwwwwdhhhhddhhh#.",
+			"#hhhhhdhhdhhwwwvvvwwwhhhdhdhhh#.",
+			"#hhHhhdhdhwww#######wwwhdhdhhh#.",
+			"#hHhhhddhwww#vv#####wwwwhddhhH#.",
+			".#hhhhddwwwww######wwwwwwddhhh#.",
+			".#hhhhh#wwdwww####wwwdwww#dhh#..",
+			".#dhhhh#wwwwwww##wwwwwwww#hhh#..",
+			"..#hhdh#vwwww##ww##wwwwvv#hhd#..",
+			"..#dhdd#vv###pppppp###vvv#dd#...",
+			"...#ddhd##vv#pprrpp#vvv##dh#....",
+			"....####ww#v#ppprpp#vv#d###.....",
+			"......#wwww##pppppp###wwh#......",
+			".....#hhwwwww#pppp#wwwwhhh#.....",
+			"....#hhhhhwwww####wwwwhhhh#.....",
+			"....#ddhhhhhwwwwwwwwhhhhdh#.....",
+			"...#hhdaaaaaaaaaaaaaaaaddhh#....",
+			"...#hhhddrrraaaSSaaarrrddhh#....",
+			"..#hhhhhddddd#SSSS#ddddhhhhd#...",
+			"..#hhhhdwwwww#SwwS#wwwwdhhhd#...",
+			".#hhhhhdwwwwww#SS#wwwwwdhhhhd#..",
+			".#hhhhhdwwwwwww##wwwwwwdhhhhd#.."
+		],ink,false)
+		return
+	# Each portrait has its own silhouette, with the children's eyes a little lower.
+	if i==0:
+		g._sprite_pixels(o,Vector2(4,1),[
+			".........##########.........",
+			".......##hHHHHHhhhh##.......",
+			"......#hHHhhHHhhhhhhd#......",
+			"....##HHhhhhhhhhhhhhh##.....",
+			"...#hHhhhhhddhhdddhhhhd#....",
+			"..#hHhhhhdhhdsssrrddhhhd#...",
+			"..#HHhhhdhhdsSSSSsrrdhhd#...",
+			".#hHhhhdhhdsSSSSSSssrdhhd#..",
+			".#hHhhdhhdsSSSSSSSSssrddd#..",
+			".#hhhhdhdssSSSSSSSSsssrdh#..",
+			".#hhhdhdsaaaaassssaaaashh#..",
+			".#hhdddssrssssSSsssssrsdh#..",
+			".#hhddssssSSSSSSSSSSsssdh#..",
+			".#hhdss#####ssSSss####sdh#..",
+			".#hhdsrsw#w#ssSSssw#w#sdh#..",
+			".#hhdssswBB#ssSSsswBB#sdh#..",
+			".#hhdssswwwsssSsrsswwwsdh#..",
+			".#hhdrspppssssSSrsssppsdd#..",
+			".#hhdrssssssssrrssssssrdh#..",
+			".#hhdhrssssssssssssssrdhh#..",
+			".#hHdhhrsssaasssssassrdhh#..",
+			".#hHhhhdrrsspaaaaassrdhhd#..",
+			".#hHhhhhddrssppppssrdhhhd#..",
+			"#hhHhhhddharrssssrrdhhhdh#..",
+			"#dhhhhhhd#sraaaaaa#hhhdhd#..",
+			".#dhhhhd#rsssrrrrs#dhhhhd#.."
+		],ink,false)
+	else:
+		g._sprite_pixels(o,Vector2(6,3),[
+			"........########........",
+			"......##HHHhhhhh##......",
+			"....##HHhhHHhhhhhh##....",
+			"...#HHhhhhhHHhhhhhhh#...",
+			"..#HHhhhhhhhhhhhdhhhh#..",
+			".#HHhhhhdhhhhhhhddhhhh#.",
+			".#Hhhhhdhhhhddhhhdhhhh#.",
+			"#HHhhhddhhhdssdhhddhhhd#",
+			"#HhhhdhhhdssSSsdhhddhhd#",
+			"#hhhdhhddssSSSssdhhddhd#",
+			"#hhdhddssssSSSsssdhddhd#",
+			"#hdddsaaaassSSsaaaassdd#",
+			"#hddsssssSSSSSSSSssssdd#",
+			".#ds#####sSSSSSSs####sd#",
+			"#rdsw#w##sSSSSSSsw#w#sr#",
+			"#rssw#BB#sSSSSSSsw#BBsr#",
+			"#rsssw##wsSSSSSssw##wss#",
+			".#rssssssssSsrssssssssr#",
+			"..#sppppsssssrrsssppps#.",
+			"..#rsssssssssssssssss#..",
+			"...#rssssaassssassssr#..",
+			"....#rrssssaaaasssrr#...",
+			".....##rrsssssssrr##....",
+			".......##rrrrrrr##......"
+		],ink,false)
+	g._sprite_pixels(o,Vector2(2,26),[
+		"...........#rsssssr#............",
+		"........##tt#rrssr#tt##.........",
+		"......##Ttttt#rss#tttTt##.......",
+		"....##TTtttttb####btttTTt##.....",
+		"...#TTttttttttbbbbttttttTTt#....",
+		"..#TTttttttttttttttttttttTtt#...",
+		".#TTtttbtttttttttttttttbttttb#..",
+		".#Tttttbtttttttttttttttbttttb#..",
+		"#Tttttbbtttttttttttttttbbttttb#.",
+		"#tttttbbtttttttttttttttbbttttb#."
+	],ink,false)
+	if i==2:
+		for side in [0,1]:
+			g._sprite_pixels(o,Vector2(0 if not side else 28,11),[
+				"....###.","..##hHh#",".#hHhhh#",".#Hhhh#.","#Hhhhd#.","#Hhhhd#.","#hhhhhd#",
+				"#hhhhd#.","#hhhd#..",".#hhhd#.",".#hhhd#.","..#hhd#.","...#hd#.","....##.."
+			],ink,side==1)
+			g._sprite_pixels(o,Vector2(1 if not side else 27,9),["#TT#..#T","#TttTTtt",".#ttwwtt",".#TtTTtT",".#Tb##bT"],ink,side==1)
+	elif i==1:
+		g._sprite_pixels(o,Vector2(7,1),[".....#.....##","...##hh###hh#","##hhhhHHhhh#.","..#HHhhhHHh#."],ink,false)
+		g._sprite_pixels(o,Vector2(15,31),["w....w","w....w","w....w","v....v","v....v"],ink,false)
+	else:
+		g._sprite_pixels(o,Vector2(3,22),["..#hHhhhhdd","..#hHhhhhd#",".#hHhhhhdd#",".#hHhhhdh#.","#hhhhhhdh#.","#hhhdhhd#..",".#hhdhhd#..",".#hddhd#...","..#d#dd#...","...#.#d#...","......#...."],ink,false)
+		g._sprite_pixels(o,Vector2(15,31),["wwwwww","..SS..","..Sw..","..SS.."],ink,false)
+
+
+static func paper_ready(g) -> bool:
+	return g.works.house>=2 and not g.works.light and g.room==g.Room.HOME and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed) and not (g.festival.keepsakes==15 and g.festival.cinema==2)
+
+
+const SUN := ["....#....",".#..y..#.","..#yyy#..","..yooyo..","#yooWoyy#","..yooyo..","..#yyy#..",".#..y..#.","....#...."]
+const MOON := ["...###...","..#WW#...","..#Wb#..W",".#WWb#...",".#WWbb#..",".#WWWbb##","..#WWWWb#","...#####.","........."]
+
+
+static func glass(g,o,centre: Vector2,kind: int,s: int) -> void:
+	var gold := kind==1
+	var glow := Color("#ffc253") if gold else Color("#89eeff")
+	var pulse := fposmod(g.time,4.0)
+	if s>1 or fposmod(g.minutes,1440)>=1080 or fposmod(g.minutes,1440)<420:
+		for i in 3:
+			o.draw_circle(centre,(6+i*2)*s,Color(glow,0.16 if pulse<0.22 or (pulse>0.5 and pulse<0.72) else 0.06))
+	var colors := {"#":Color("#412645"),"W":Color("#fffad2"),"b":Color("#59ceec"),"y":Color("#ffdc46"),"o":Color("#fe8a25")}
+	var rows := SUN if gold else MOON
+	for y in rows.size():
+		for x in rows[y].length():
+			var key: String=rows[y][x]
+			if key!=".":
+				o.draw_rect(Rect2(centre+Vector2(x-4,y-4)*s,Vector2.ONE*s),colors[key])
+
+
+static func paper_film(g,beat: Array) -> void:
+	var o=g.overlay
+	var n: int=g.chapter.beat
+	var seconds: float=g.chapter.elapsed
+	o.draw_rect(Rect2(0,0,960,540),Color("#352338"))
+	for j in 20:
+		o.draw_rect(Rect2(54,12+j*10,852,10),Color("#243464").lerp(Color("#fc9b81"),j/19.0))
+	for i in 48:
+		var star := Vector2(62+(i*233)%832,24+(i*113)%135)
+		o.draw_rect(Rect2(star,Vector2(3,3)),Color("#fff7db") if sin(g.time+i)>0 else Color("#a6b4d1"))
+	for i in 107:
+		var h := roundi(42+19*sin(i*0.13)+5*sin(i*0.3))
+		o.draw_rect(Rect2(54+i*8,214-h,8,h),Color("#5c4167"))
+		if i%4==0:
+			o.draw_rect(Rect2(54+i*8,198,4,6),g.GOLD)
+	o.draw_rect(Rect2(54,211,852,131),Color("#244464"))
+	for i in 64:
+		var x := 60+(i*47)%812+roundi(5*sin(g.time+i))
+		o.draw_rect(Rect2(x,215+(i*29)%119,11+i%14,3),Color("#5286a0"))
+	if n>=2:
+		var boat := Vector2(566+roundi(131*smoothstep(0,2,seconds)) if n==2 else 697,253+roundi(sin(g.time*3)*3))
+		o.draw_texture_rect_region(g.FERRY_ART,Rect2(boat-Vector2(90,81),Vector2(180,162)),Rect2(0,0,512,512))
+		glass(g,o,boat+Vector2(14,2),g.works.paper,2)
+	for x in [36,464,894]:
+		o.draw_rect(Rect2(x,0,32,352),Color("#593642"))
+		o.draw_rect(Rect2(x+6,0,5,352),Color("#b76749"))
+		o.draw_rect(Rect2(x+26,0,4,352),Color("#e69b61"))
+	o.draw_rect(Rect2(0,340,960,19),Color("#a05239"))
+	o.draw_rect(Rect2(0,340,960,4),Color("#e19455"))
+	if n==0:
+		var y := 175+roundi(210*(1-smoothstep(0,0.9,seconds)))
+		o.draw_rect(Rect2(192,y-56,146,114),Color("#57dafa99"))
+		for i in 7:
+			o.draw_rect(Rect2(192+i*20,y-56+i%3*12,4,80),Color("#a7faff55"))
+	else:
+		for i in (2 if n==1 else 1):
+			var p := Vector2(265+i*428,144)
+			o.draw_rect(Rect2(p.x-2,0,4,101),Color("#ffcf91"))
+			var kind: int=i+1 if n==1 else g.works.paper
+			glass(g,o,p,kind,14)
+			if n==1:
+				var chosen: bool=kind==g.works.paper
+				o.draw_rect(Rect2(p.x-111,245,222,43),g.GOLD if chosen else g.INK)
+				g._label(p+Vector2(-74,130),"Summer sun" if i==0 else "Winter moon",22,g.INK if chosen else g.IVORY)
+		if n==1:
+			o.draw_rect(Rect2(248,302,469,40),g.INK)
+			g._label(Vector2(285,330),"Left / Right    Choose       E / A    Make a pair",18,g.IVORY)
+	g._draw_story(beat[0],beat[1])
+
+
 static func stamp_ready(g) -> bool:
 	return g.room==g.Room.HOME and g.bakery.level>=2 and not g.bakery.stamp and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed)
 
@@ -485,6 +707,9 @@ static func chat(g,i: int) -> void:
 		if i==0 or i==1:
 			g._talk(NAMES[i].to_upper(),"Has Sophie seen the picture the council sent back? She's been rooting through the drawer for her pencils.")
 			return
+	if i==2 and paper_ready(g):
+		g._start_scene("two_lights")
+		return
 	if i==0 and measure_ready(g):
 		g._start_scene("doorpost" if g.works.seasons==0 else "another_mark")
 		return
@@ -517,6 +742,8 @@ static func chat(g,i: int) -> void:
 			"Someone's coming to the pictures this week. Take a wee look at the projector by the gate.",
 			"I made tickets out of old ferry stubs. Cookie's on the door. He'll let you in for a scratch.",
 			"Cookie's sitting in the laundry basket. He's guarding the screen."][i]
+	elif g.works.light and i==2 and g.room==g.Room.HOME and fposmod(g.minutes,1440)>=1080:
+		line="I flashed twice and somebody flashed back three times. Do you think that means they've had their tea?"
 	elif stamp_ready(g):
 		if i==1:
 			g._start_scene("bread_stamp")
@@ -595,7 +822,7 @@ static func draw(g) -> void:
 	var at: Vector2=g.player if g.room==g.Room.OUTSIDE else g.inside
 	for i in 4:
 		var p := position(g,i)
-		if (i==0 and measure_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
+		if (i==0 and measure_ready(g)) or (i==2 and paper_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
 			var hint := p-Vector2(5,44+roundi(sin(g.time*3)))
 			g.draw_rect(Rect2(hint,Vector2(10,12)),g.INK)
 			g.draw_rect(Rect2(hint+Vector2(4,2),Vector2(2,5)),g.GOLD)
@@ -770,6 +997,18 @@ static func fence(g) -> void:
 static func arrival(g, beat: int) -> void:
 	var o=g.overlay
 	o.draw_texture_rect(g.memory.DAWN,Rect2(0,-84,960,540),false)
+	# Catch the sunlight in the wake, and let a flock cross the hills.
+	for i in 22:
+		var glint := Vector2(458+(i*37)%64+roundi(8*sin(g.time*1.6+i)),166+(i*23)%91)
+		o.draw_rect(Rect2(glint,Vector2(3+i%14,2)),Color(1,0.96,0.72,0.35+0.32*sin(g.time*3+i)))
+	for i in 3:
+		var bird := Vector2(roundi(fposmod(g.time*37+77*i+150,1250))-45,63-i*14+roundi(6*sin(g.time+i)))
+		var lift := roundi(2*sin(5*g.time+i*2))
+		for side in [-1,1]:
+			for feather in 4:
+				var wing := bird+Vector2(side*feather*3,lift*feather)
+				o.draw_rect(Rect2(wing,Vector2(4,3)),Color("#51354a"))
+				o.draw_rect(Rect2(wing-Vector2(0,1),Vector2(4,2)),Color("#ffebcf"))
 	for y in range(260,540,20):
 		o.draw_rect(Rect2(0,y,960,20),Color("#663f36"))
 		o.draw_rect(Rect2(0,y,960,17),Color("#b3734c"))
@@ -778,9 +1017,28 @@ static func arrival(g, beat: int) -> void:
 			var x := (i*251+y*31)%960
 			o.draw_rect(Rect2(x,y+7,62,2),Color("#965b40"))
 			o.draw_rect(Rect2(x-8,y+9,4,4),Color("#633937"))
+	for x in [42,894]:
+		o.draw_rect(Rect2(x,195,30,82),Color("#432532"))
+		o.draw_rect(Rect2(x+4,201,20,72),Color("#794236"))
+		o.draw_rect(Rect2(x+6,201,5,68),Color("#ac6543"))
+		o.draw_rect(Rect2(x-2,194,34,7),Color("#f2ad65"))
+		for rope in 3:
+			o.draw_rect(Rect2(x-3,214+rope*6,36,5),Color("#df9559"))
+	for i in 2:
+		var base := Vector2(68+i*62,287+i*14)
+		o.draw_rect(Rect2(base+Vector2(-8,45),Vector2(90,9)),Color("#40223677"))
+		o.draw_set_transform(base,0,Vector2.ONE*4)
+		g._sprite_pixels(o,Vector2.ZERO,[
+			".......#####.......","......#d...d#......",".#################.",
+			"#HHHdHHHHHHHHHdHHH#","#HhhdhhhhhhhhhdhhH#","#hhhdhhhhhhhhhdhhh#",
+			"#dddWdddddddddWddd#","#hhhdhhhhWWWhhdhhh#","#hhhdhhhhwwWhhdhhh#",
+			"#hhhdhhhhwwWhhdhhh#","#dhhdhhhhhhhhhdhhd#","#ddhdddddddddddhdd#",".#################."
+		],{"#":Color("#342333"),"d":Color("#54283a"),"H":Color("#faa769") if not i else Color("#8ebdb0"),
+			"h":Color("#b65434") if not i else Color("#38727a"),"W":Color("#ffdc65"),"w":g.IVORY},false)
 	o.draw_set_transform(Vector2(230,323),0,Vector2.ONE*5)
 	g._draw_avatar(Vector2.ZERO,Vector2.RIGHT,0,o)
 	o.draw_set_transform(Vector2.ZERO)
 	for i in 4:
-		actor(g,o,i,[Vector2(403,315),Vector2(521,326),Vector2(625,319),Vector2(759,338)][i],5,Vector2.LEFT)
+		var facing := Vector2.RIGHT if i<beat else Vector2.LEFT
+		actor(g,o,i,[Vector2(403,315),Vector2(521,326),Vector2(625,319),Vector2(759,338)][i],5,facing)
 	g._draw_story(["LAURA  /  YOUR WIFE","JOSHUA","SOPHIE"][beat],g.INTRO_LINES[beat+3].replace("%s",g.player_name))
