@@ -147,6 +147,12 @@ const SCENES := {
 		["BRÍD","It's still in here. See the wee L? I've been meaning to call round to her for months. It's only up the road, for goodness' sake.","tin"],
 		["BRÍD","Tell her lunch is here tomorrow. Twelve coins a loaf from now on, if you'll keep bringing the bread. I'll sort the tea.","tin"]
 	],
+	"stowaway":[
+		["HUGH","You'd swear that basket was purring. Here, lift the corner of that towel.","laundry"],
+		["HUGH","A wee ginger girl! Janet said the surgery cat had kittens. If she's staying she'll need a name. What do you reckon?","laundry"],
+		["JANET  /  ON THE PHONE","{cat}? Aye, she's weaned. Your grandad brought her mother over on the ferry. Looks like you've a family business there.","laundry"],
+		["HUGH","Right then, {cat}. I'll give you a bed by the range. In return, there's a gentleman under the skirting board I'd like you to meet.","laundry"]
+	],
 	"two_rings":[
 		["BRÍD","Una heard the rattle before she saw the bike. Your grandad used to give two rings for bread. One for the post. Three if he'd spotted the school inspector.","handlebars"],
 		["BRÍD","Look under the rust. That's his first winter on the ferry. I've time for a lick of paint while the bell's off. What colour?","handlebars"],

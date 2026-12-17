@@ -17,6 +17,7 @@ const PORTRAITS := preload("res://art/portraits.png")
 const RoundBook = preload("res://bread_round.gd")
 const PICNIC := preload("res://art/tea.png")
 var orders := RoundBook.new()
+var linen := preload("res://linen_round.gd").new()
 const WHEELHOUSE := preload("res://art/wheelhouse.png")
 const MEMORY := preload("res://art/crossword.png")
 const REPAIR := preload("res://art/chimney.png")
@@ -621,6 +622,9 @@ func _physics_process(delta: float) -> void:
 		elif chapter.scene=="shop_sign" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			bakery.choice=3-bakery.choice
 			sound.play("bell",0.35,1.2)
+		elif chapter.scene=="stowaway" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+			linen.choice=1-linen.choice
+			sound.play("bell",0.4,1.4)
 		elif chapter.scene=="two_rings" and chapter.beat==1 and (Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
 			orders.swatch=3-orders.swatch
 			sound.play("bell",0.45,1.25)
@@ -758,6 +762,7 @@ func _game_state() -> Dictionary:
 		"northern_shore":coast_trip.save(), "inheritance_step":int(legacy.step), "bakery_state":bakery.save(), "pin_site":_destinations()[pin][0] if pin>0 else "", "friendships":book.save(), "ridge":mournes.save(), "tracked":tracked, "pin": pin, "room": room, "inside": inside, "minutes": minutes, "tired": tired, "picked": picked,
 		"bike_owned": bike_owned, "riding": riding,
 		"berries": berries, "van_owned": van_owned, "driving": driving,
+		"linen":linen.save(),
 		"van": van, "van_facing":van_facing, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
 		"sunday":sunday.save(), "kitchen":kitchen.save(), "jam":jam, "storage_seen":storage_seen, "catches":catches.save(), "fish": fish, "equipped": equipped, "cast_time": cast_time, "bite_at": bite_at, "reel_hits": reel_hits,
@@ -775,7 +780,9 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	for key in new_game_state:
-		if key=="cupboard":
+		if key=="linen":
+			linen.restore(state[key])
+		elif key=="cupboard":
 			cupboard.restore(state[key])
 		elif key=="fields":
 			fields.restore(state[key])
@@ -1435,7 +1442,7 @@ func _advance_scene(skip: bool = false) -> void:
 		chapter.elapsed=0.0
 		return
 	# Skipping dialogue still leaves the design choice to the player.
-	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights","two_rings"] and chapter.beat<2:
+	if skip and chapter.scene in ["bread_stamp","shop_sign","two_lights","two_rings","stowaway"] and chapter.beat<2:
 		chapter.beat=1
 		chapter.elapsed=0.0
 		return
@@ -1485,6 +1492,9 @@ func _advance_scene(skip: bool = false) -> void:
 			coins+=15
 			sound.play("till",0.5)
 			_show_notice("15 coins   •   Manage the bakery at the door")
+		return
+	if completed=="stowaway":
+		linen.finish(self)
 		return
 	if completed=="two_rings":
 		orders.paint=orders.swatch
@@ -1633,6 +1643,10 @@ func _advance_scene(skip: bool = false) -> void:
 
 
 func _chapter_action() -> String:
+	if stage==Stage.EXPLORE and room==Room.OUTSIDE and not _at_van():
+		var errand := linen.prompt(self)
+		if not errand.is_empty():
+			return errand
 	if _at_van():
 		return ""
 	if riding and stage==Stage.EXPLORE and room==Room.OUTSIDE and chapter.step==Chapter.Step.REOPENED:
@@ -1746,6 +1760,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action!="" and action==linen.prompt(self):
+		linen.visit(self)
+		return
 	if action==orders.FIT:
 		_start_scene("two_rings")
 		return
@@ -1926,6 +1943,8 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
+	if tracked==linen.TITLE:
+		return EAST_BERTH
 	if tracked==orders.BELLS:
 		return WEST_BERTH if orders.destination(self)==COTTAGE_DOOR else EAST_BERTH
 	if tracked==fields.FRIEND:
@@ -1998,6 +2017,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==bakery.DOZEN:
 		return bakery.dozen_goal(self)
+	if tracked==linen.TITLE:
+		return linen.STOPS[linen.stop] if driving else van
 	if tracked==orders.BELLS:
 		return orders.destination(self)
 	if tracked==fields.FRIEND:
@@ -2145,6 +2166,8 @@ func _interact() -> void:
 			"Buy delivery van · 45 coins":
 				if _pay(45):
 					van_owned = true
+					if tracked=="":
+						tracked=linen.TITLE
 					_talk("FINN  /  EASTSHORE MOTORS", "There's your keys. She's parked at the right of the showroom. Bríd's next door if she gives you bother.")
 				else:
 					_talk("FINN  /  EASTSHORE MOTORS", "Forty-five coins for the wee bread van. Call back any time.")
@@ -2463,6 +2486,7 @@ func _draw() -> void:
 			stop.y += sin((j+1) / 17.0 * PI) * dip
 			draw_line(start,stop,Color("#edc383"),1.8)
 	_draw_motor_row()
+	linen.draw(self)
 	if stage == Stage.WALK_TO_PIER:
 		_draw_crate(FLOUR)
 	if driving or stage==Stage.SAILING or player.y>=van.y:
@@ -3626,6 +3650,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==bakery.DOZEN:
 				objective=bakery.dozen_entry()[1]
+			elif tracked==linen.TITLE:
+				objective="Pick up the van • Linen round"
 			elif tracked==orders.BELLS:
 				objective=orders.route_label(self)
 			elif tracked==fields.FRIEND:
@@ -3670,6 +3696,8 @@ func _draw_hud() -> void:
 	if driving:
 		var condition := maxi(0,ceili(100*(1.0-mileage/_service_limit())))
 		objective = "Van needs repairs   •   Bríd's garage" if not condition else "Delivery van   •   %d%% condition"%condition
+		if condition and tracked==linen.TITLE:
+			objective=linen.LABELS[linen.stop]+"   %d%%"%condition
 	if room != Room.OUTSIDE:
 		objective = "Home  /  Cottage" if room == Room.HOME else "Maeve's café"
 		home_action = _room_action()
@@ -3874,6 +3902,9 @@ func _draw_cutscene() -> void:
 	if cue=="boot":
 		mournes.boot_film(self,beat)
 		return
+	if cue=="laundry":
+		linen.film(self,beat)
+		return
 	if cue=="handlebars":
 		orders.bell_film(self,beat)
 		return
@@ -4016,7 +4047,7 @@ func _draw_story(title: String, line: String) -> void:
 	_paragraph(Vector2(left,428), line, 909 - left,18 if relative>=0 and line.length()>177 else 20)
 	var controller := input_hint.begins_with("Stick")
 	var hint := "A  Continue" if controller else "E / Space  Continue"
-	if chapter.scene in ["two_rings","two_lights"] and chapter.beat==1:
+	if chapter.scene in ["two_rings","two_lights","stowaway"] and chapter.beat==1:
 		hint="Left / Right   Choose       "+("A" if controller else "E")+"   Confirm"
 	if chapter.scene=="seed_club" and chapter.beat==1:
 		hint="Left / Right   Choose a shoot       "+("A" if controller else "E")+"   Pick"

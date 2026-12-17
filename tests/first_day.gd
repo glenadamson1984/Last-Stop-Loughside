@@ -2301,6 +2301,36 @@ func run() -> void:
 	await travel(Vector2(2090,270))
 	await tap()
 	check(not g.driving and g.mileage>=700,"Park the van on Market Street")
+	await travel(g.van)
+	await tap()
+	check(g.driving,"Collect van for Hugh")
+	var linen_balance: int=g.coins
+	await travel(Vector2(1950,270))
+	await travel(Vector2(1950,821))
+	for i in 4:
+		await travel(g.linen.STOPS[i])
+		if i==0:
+			await shot("blankets")
+		await tap()
+		if i<3:
+			check(g.linen.stop==i+1,"Serve High Street stop %d"%i)
+			await tap()
+	check(g.chapter.scene=="stowaway","Find a passenger")
+	await tap()
+	await tap(KEY_RIGHT)
+	for tick in 24:
+		await frame()
+	await shot("buttons")
+	await tap()
+	await tap()
+	await tap()
+	check(g.linen.rounds==1 and g.linen.choice==1 and g.coins==linen_balance+18,"Name Buttons and collect the linen money")
+	await travel(Vector2(1840,821))
+	await tap()
+	await travel(Vector2(1800,800))
+	await tap()
+	check(g.speaker=="BUTTONS","Visit Buttons by the pub")
+	await tap()
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

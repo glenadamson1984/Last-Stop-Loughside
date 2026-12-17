@@ -3267,6 +3267,30 @@ func round_trip() -> void:
 	g._interact()
 	verify(g.driving)
 	print("PASS van start, breakdown, reload, safe parking, repair cost and restart")
+	for run in 2:
+		for i in 4:
+			g.player=g.linen.STOPS[i]
+			g.van=g.player
+			verify(g._chapter_action()==g.linen.ACTIONS[i])
+			g._interact()
+			if i<3:
+				g._interact()
+				reload_game()
+				verify(g.linen.stop==i+1 and g.tracked==g.linen.TITLE)
+		if run==0:
+			g._advance_scene(true)
+			verify(g.chapter.beat==1 and g.coins==0)
+			finish_scene("stowaway")
+		else:
+			verify(not g.chapter.playing())
+			g._interact()
+		reload_game()
+		verify(g.linen.rounds==run+1 and g.coins==18*(run+1))
+		g.minutes+=2880
+		verify(g.linen.prompt(g)=="")
+		g.minutes+=1440
+		verify(g.linen.due(g))
+	print("PASS linen checkpoints, name choice, three-day cooldown and repeat payment")
 
 
 func walk(point: Vector2) -> void:
