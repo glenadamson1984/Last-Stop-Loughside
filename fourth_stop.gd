@@ -92,6 +92,12 @@ const SCENES := {
 		["ERIN","We'll need a timetable. First sailing after sums. Last one before the school bus.","penny"],
 		["RONAN","Will you tell Owen we've a spare boat now? He can have a lift any time he likes.","penny"]
 	],
+	"bakers_dozen":[
+		["MOIRA","Twelve marks, four in each bunch. That's the order for the pier. Then there's that one in red.","dozen"],
+		["BERT","My first week on the night boat I hadn't the price of a sandwich. Your granny left a loaf in here. Told me she'd done her sums wrong.","dozen"],
+		["BERT","Forty years keeping books for the mill and that was her only mistake. Made it every Friday, mind.","dozen"],
+		["MOIRA","I'll put the first one in. For every twelve bags of flour you put through the bakery on paid orders, I'll leave another here.","dozen"]
+	],
 	"mill_burn":[
 		["KATE","Your granny had a wheel that watered four beds at once. I took the pipes off to clean them before the flood. Knew I should've drawn a picture.","sluice"],
 		["MILL BURN","Turn the bends to carry water from the wheel on the right, through all four numbers in order, to the fields on the left.","sluice"],

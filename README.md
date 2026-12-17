@@ -113,6 +113,10 @@ At level 3, visit the new shop on the road east of your cottage. Joshua and Soph
 
 Hire Moira for 12 coins. You can start one wholesale order a day. The shift buys ingredients separately at four coins per loaf and pays each employee three coins. Moira’s first four loaves cost 19 coins and sell for 32, leaving 13 coins after wages and ingredients.
 
+Choose **Shift with your flour** to use flour from your backpack first, then the cottage cupboard. Each bag replaces three coins of supplies. Niall provides any shortfall and the yeast. Four bags bring the bill down to seven coins, including wages. Accounts shows the cash margin, so remember to allow for any flour you bought earlier.
+
+After four bags of your flour go into paid orders, look for **Thirteen for the Pier** in Quests. Find Bert near West Pier and follow his story back to the mill. The basket holds a spare loaf for you, then another for every twelve bags contributed in total. If your bag is full, come back later.
+
 Resume play for the ovens to run. While the batch is baking, walk over to Moira by the shop window. Fold left, fold right and press **E / A** to seal the dough. Helping once per shift saves up to ten seconds. Take the finished crate to Niall’s door for payment. Drivers handle wholesale deliveries automatically once hired. Your regular customers still need personal deliveries.
 
 Press **Left / Right** on the Bakery tab to open Accounts. Check the cost and expected profit of a shift before you spend. The book keeps the five most recent paid shifts, with the day each started. Lifetime totals include older shifts. When a hand delivery is ready, press **E / A** in Accounts to pin Niall's shop and resume play.

@@ -1489,6 +1489,12 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed in ["spare_chair","kitchen_secret"]:
 		_show_notice("20 coins   •   "+("Sunday café orders" if completed=="spare_chair" else "Jam now uses two berries"))
 		return
+	if completed=="bakers_dozen":
+		bakery.tale=2
+		if tracked==bakery.DOZEN:
+			tracked=""
+		_show_notice("Spare bread   •   Lift a loaf from the mill basket")
+		return
 	if completed=="mill_burn":
 		if fields.connected()==4 and not fields.working:
 			fields.working=true
@@ -1593,6 +1599,9 @@ func _chapter_action() -> String:
 		return "Manage bakery" if bakery.sign_id else bakery.OPENING
 	if bakery.awaiting_drop(minutes) and player.distance_to(SHOP_DOOR)<23:
 		return "Deliver wholesale crate"
+	var bread_story := bakery.dozen_action(self)
+	if bread_story!="":
+		return bread_story
 	if legacy.pending():
 		return ""
 	if cafe_open:
@@ -1679,6 +1688,9 @@ func _chapter_action() -> String:
 
 
 func _chapter_interact(action: String) -> void:
+	if action in [bakery.ASK,bakery.LIFT,bakery.TAKE]:
+		bakery.dozen_meet(self)
+		return
 	if action!="" and action==festival.cinema_prompt(self):
 		festival.picture_house(self)
 		return
@@ -1850,7 +1862,7 @@ func _objective_berth() -> Vector2:
 		return petition.route(self)[0]
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
-	if tracked==fields.TITLE:
+	if tracked in [fields.TITLE,bakery.DOZEN]:
 		return WEST_BERTH
 	if tracked==works.TITLE:
 		return EAST_BERTH if works.target(self)==Civic.MERCHANT else WEST_BERTH
@@ -1916,6 +1928,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return petition.route(self)[1]
 	if tracked==Town.SESSION:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
+	if tracked==bakery.DOZEN:
+		return bakery.dozen_goal(self)
 	if tracked==fields.TITLE:
 		return fields.PUMP if fields.claimed else fields.SIGN
 	if tracked==works.TITLE:
@@ -2751,6 +2765,7 @@ func _draw_bakery_landmarks() -> void:
 	fields.bed(self,WHEAT_PLOT,0)
 	fields.draw(self)
 	draw_texture_rect_region(FARM, Rect2(123, 336, 65, 79), Rect2(45, 25, 436, 541))
+	bakery.draw_basket(self)
 
 
 func _draw_motor_row() -> void:
@@ -3419,6 +3434,8 @@ func _draw_hud() -> void:
 				objective=petition.objective(self)
 			elif tracked==Town.SESSION:
 				objective=Town.order_goal(self)
+			elif tracked==bakery.DOZEN:
+				objective=bakery.dozen_entry()[1]
 			elif tracked==fields.TITLE:
 				objective=fields.objective()
 			elif tracked==works.TITLE:
@@ -3697,6 +3714,9 @@ func _draw_cutscene() -> void:
 		return
 	if cue=="tape":
 		tape.film(self,beat)
+		return
+	if cue=="dozen":
+		bakery.dozen_film(self,beat)
 		return
 	if cue=="sluice":
 		fields.wheel_film(self,beat)

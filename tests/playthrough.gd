@@ -1022,6 +1022,51 @@ func bakery_progression() -> void:
 	verify(b.delivered==10 and b.quantity==0)
 	g._apply_game_state(g.new_game_state)
 	print("PASS five bakery levels, hiring, manual crates, both vans and settlement")
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.cafe_open=true
+	b.level=3
+	b.staff=1
+	b.row=3
+	g.coins=6
+	g.flour_bags=2
+	g.cupboard.stock.flour_bags=3
+	b.purchase(g)
+	verify(not b.confirm and g.flour_bags==2 and g.cupboard.stock.flour_bags==3)
+	g.coins=7
+	b.purchase(g)
+	b.purchase(g)
+	verify(g.coins==0 and b.current.own==4 and g.flour_bags==0 and g.cupboard.stock.flour_bags==1)
+	reload_game()
+	g.minutes=b.finish
+	b.settle(g)
+	b.settle(g)
+	verify(g.coins==32 and b.contributed==4 and b.dozen_entry() in g.book.quests(g))
+	b.dozen_meet(g)
+	g._interact()
+	reload_game()
+	g.player=b.BASKET
+	verify(b.tale==1 and g._chapter_action()==b.LIFT)
+	g._interact()
+	finish_scene("bakers_dozen")
+	g.wood=g.Kit.CAPACITY
+	g._interact()
+	verify(b.spare()==1 and g.loaves==0)
+	g.wood=0
+	g._interact()
+	reload_game()
+	verify(b.spare()==0 and g.loaves==1)
+	b.contributed=11
+	b.quantity=4
+	b.current=b.receipt(g._day(),4,0,1)
+	b.finish=g.minutes
+	b.settle(g)
+	reload_game()
+	verify(b.spare()==1 and b.contributed==12)
+	g._apply_game_state(g.new_game_state)
+	print("PASS mixed flour, order reload, Bert's basket, full backpack and repeat share")
 
 
 func home_album() -> void:
