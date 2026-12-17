@@ -8,6 +8,7 @@ var frames := 0
 # Add -- --deck to drive the whole journey with joypad events.
 var deck := "--deck" in OS.get_cmdline_user_args()
 const BUTTONS := {
+	KEY_T:JOY_BUTTON_Y, KEY_LEFT:JOY_BUTTON_DPAD_LEFT,
 	KEY_E:JOY_BUTTON_A, KEY_B:JOY_BUTTON_B, KEY_J:JOY_BUTTON_X,
 	KEY_DELETE:JOY_BUTTON_X, KEY_ESCAPE:JOY_BUTTON_START,
 	KEY_UP:JOY_BUTTON_DPAD_UP, KEY_DOWN:JOY_BUTTON_DPAD_DOWN,
@@ -615,6 +616,51 @@ func run() -> void:
 	await tap(KEY_J)
 	await shot("mystery")
 	await tap(KEY_J)
+	await travel(Vector2(829,994))
+	await sail_to(g.WEST_BERTH)
+	await travel(g.Lost.LOG)
+	await tap()
+	await follow_scene("rowan_log")
+	check(g._waiting() and g._festival_stop()==8,"Discover the spring festival before the summer clue")
+	await travel(Vector2(190,284))
+	await travel(Vector2(-510,284))
+	await travel(g.COTTAGE_DOOR)
+	await tap()
+	await travel(Vector2(74,170))
+	await tap(KEY_T)
+	check(g.season_prompt,"Preview the season jump")
+	await shot("season")
+	await tap(KEY_B)
+	check(not g.season_prompt and g._day()==1,"Cancel without losing the spring festival")
+	await tap(KEY_T)
+	await tap(KEY_J)
+	for tick in 65:
+		await frame()
+	check(g._day()==8 and g.festival.today(g)==2 and not g.journal_open,"Wake on Spring Tasting day without opening the log")
+	await tap(KEY_T)
+	await shot("lastchance")
+	await tap()
+	for tick in 65:
+		await frame()
+	check(g._day()==28 and not g._waiting(),"Reach summer after the festival reminder")
+	await travel(Vector2(240,174))
+	await tap()
+	await travel(Vector2(-510,284))
+	await travel(Vector2(190,284))
+	await sail_to(g.BEACON_BERTH)
+	await tap(KEY_LEFT)
+	await tap()
+	check(g.cast_time>=0 and g._rowan_catch(),"Cast for the schoolbag at Beacon pier")
+	for hit in 3:
+		for tick in 360:
+			if g.reel_pause<=0 and g.cast_time>=g.bite_at and g._reel_position()>=0.47:
+				break
+			await frame()
+		if hit==2:
+			await shot("schoolbag")
+		await tap()
+	await follow_scene("rowan_catch")
+	check(g.lost.step==g.Lost.Step.ROSIE and g.fish==0,"Recover the brass tag instead of a trout")
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

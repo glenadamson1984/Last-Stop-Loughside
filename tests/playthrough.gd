@@ -59,6 +59,7 @@ func test() -> void:
 	birthdays()
 	climate()
 	bedtime()
+	await festival_rest()
 	if failures > 0:
 		quit(1)
 		return
@@ -1647,6 +1648,42 @@ func friday_post() -> void:
 	verify(g.Calendar.mail(g,7)=="Post delivered" and g.Calendar.mail(g,8)=="")
 	verify(first_receipt!=g.post.receipt(8))
 	print("PASS moving customers, postal route and weekly pay")
+
+
+func festival_rest() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.REOPENED
+	g.post.step=g.Post.Step.REGULAR
+	g.lost.step=g.Lost.Step.BELL
+	g._enter(g.Room.HOME)
+	g.inside=Vector2(74,170)
+	g.minutes=57*1440+500
+	g.wake_fade=0
+	g.set_physics_process(true)
+	await pad(JOY_BUTTON_Y)
+	verify(g.season_prompt and g._festival_stop()==82)
+	await pad(JOY_BUTTON_X)
+	verify(g._day()==82 and g.festival.today(g)==0 and not g.journal_open and g._festival_stop()==-1)
+	g.lost.step=g.Lost.Step.HOME
+	g.orders.school=true
+	g.minutes=84*1440+500
+	g.wake_fade=0
+	await key(KEY_T)
+	verify(g.season_prompt and g._festival_stop()==108)
+	await key(KEY_E)
+	verify(g.season_prompt and g._day()==84)
+	await key(KEY_J)
+	verify(g._day()==108 and g.festival.today(g)==1 and g._festival_stop()==120)
+	g.wake_fade=0
+	await pad(JOY_BUTTON_Y)
+	await pad(JOY_BUTTON_X)
+	verify(g._day()==120 and g.festival.today(g)==2 and g._festival_stop()==148)
+	g.set_physics_process(false)
+	print("PASS Turnip Night stop, Christmas and next year's spring festival")
 
 
 func bedtime() -> void:

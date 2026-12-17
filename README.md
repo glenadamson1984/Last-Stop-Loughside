@@ -115,7 +115,7 @@ Mint dots on the ferry chart show villagers outdoors. Una, Bríd and Rosie accep
 
 After restoring the Friday Post, lift the loose board halfway along West Pier. Follow Grandad's log with **J**. Fish off Beacon Island in summer and visit Rosie in autumn. Once Rowan Bank appears on the chart, sail north between Home Island and Beacon Island, then west to its pier. On the way home, steer east around the tip of West Pier before docking. Finish the winter story to unlock a daily schoolhouse order worth 14 coins.
 
-Clues stay available after their season starts. When waiting for a clue, press **T** or controller **Y** at the cottage bed to skip to its season. Confirm with **E** or **A**, or cancel with **Esc** or controller **B**. This skips intervening delivery days. Interact normally for one night's sleep.
+Clues stay available after their season starts. When waiting for a clue, press **T / Y** at the cottage bed. Confirm with **E / A** to rest until its season, choose **J / X** to wake on an intervening festival morning, or cancel with **Esc / B**. After restoring school deliveries, **T / Y** followed by **J / X** takes you to the next festival, even across New Year. Long rests skip intervening delivery days. Interact normally for one night's sleep.
 
 ## Island life
 

@@ -3218,6 +3218,8 @@ func _draw_hud() -> void:
 	if not home_action.is_empty():
 		if home_action == SLEEP_ACTION and _waiting():
 			detail = "%s   Sleep    •    %s   Rest until %s" % [interact,"Y" if controller else "T",SEASONS[Lost.SEASON[lost.step]]]
+		elif home_action == SLEEP_ACTION and orders.school:
+			detail = "%s   Sleep    •    %s   Next festival" % [interact,"Y" if controller else "T"]
 		elif home_action == "Pick blackberries" and equipped != Kit.Tool.BARROW:
 			detail = "→   Equip wheelbarrow to gather berries"
 		elif home_action in ["Chop tree","Split a log"] and equipped != Kit.Tool.AXE:
@@ -4276,12 +4278,15 @@ func _season_input() -> bool:
 	if season_prompt:
 		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
 			season_prompt = false
-		elif Input.is_action_just_pressed("interact"):
+		elif Input.is_action_just_pressed("journal") and _festival_stop()>=0:
+			season_prompt=false
+			_rest_until(_festival_stop()*1440.0+WAKE_TIME)
+		elif _waiting() and Input.is_action_just_pressed("interact"):
 			season_prompt = false
 			_rest_until(lost.ready_day()*1440.0 + WAKE_TIME)
 		_redraw()
 		return true
-	if room == Room.HOME and _waiting() and _room_action() == SLEEP_ACTION and Input.is_action_just_pressed("wait_season"):
+	if room == Room.HOME and wake_fade<=0 and (_waiting() or orders.school) and _room_action() == SLEEP_ACTION and Input.is_action_just_pressed("wait_season"):
 		season_prompt = true
 		_redraw()
 		return true
@@ -4322,14 +4327,40 @@ func _draw_sleep_prompt() -> void:
 	_label(Vector2(148,369),"E / A   Sleep        Esc / B   Stay up",18,GOLD)
 
 
+func _festival_stop() -> int:
+	if not (_waiting() or orders.school) or legacy.pending() or not cafe_open:
+		return -1
+	var limit := _day()+113 if orders.school else lost.ready_day()
+	for day in range(_day()+1,limit):
+		if day%112 in festival.DATES:
+			return day
+	return -1
+
+
 func _draw_season_prompt() -> void:
-	overlay.draw_rect(Rect2(110,145,740,240),INK)
-	overlay.draw_rect(Rect2(110,145,740,240),GOLD,false,2)
-	_label(Vector2(148,198),"Rest until " + SEASONS[Lost.SEASON[lost.step]] + "?",27,GOLD)
-	_paragraph(Vector2(148,245),"Wake at 07:00 on day %d. This advances %d calendar days. Daily orders and Friday collections in between will pass." % [lost.ready_day()+1,lost.ready_day()-_day()],660,19)
-	for i in festival.DATES.size():
-		var until := posmod(festival.DATES[i]-_day(),112)
-		if until<lost.ready_day()-_day() and (until>0 or festival.step<5):
-			_label(Vector2(148,310),"You will miss "+festival.TITLES[i]+" this year.",18,GOLD)
-			break
-	_label(Vector2(148,350),"E / A   Confirm        Esc / B   Cancel",18,GOLD)
+	var stop := _festival_stop()
+	var pad := input_hint.begins_with("Stick")
+	var target: String=SEASONS[Lost.SEASON[lost.step]] if _waiting() else "the next festival"
+	var wake := lost.ready_day() if _waiting() else stop
+	var days := wake-_day()
+	overlay.draw_rect(Rect2(0,0,960,540),Color("#08182690"))
+	overlay.draw_rect(Rect2(110,101,740,338),INK)
+	overlay.draw_rect(Rect2(110,101,740,338),GOLD,false,2)
+	_label(Vector2(148,151),"Rest until "+target+"?",27,GOLD)
+	_paragraph(Vector2(148,194),"Wake at 07:00 on day %d of year %d, %d day%s from now. Daily orders and Friday collections in between will pass." % [wake%112+1,1+floori(wake/112.0),days,"" if days==1 else "s"],660,19)
+	var today := festival.today(self)
+	if today>=0 and (festival.step<5 or not festival.played and today in [0,1]):
+		_label(Vector2(148,264),_sleep_note(_day()+1),18,GOLD)
+	elif orders.school:
+		_label(Vector2(148,264),"Find Erin in Eastshore Market Square.",18,GOLD)
+	elif stop>=0:
+		_label(Vector2(148,264),"Resting until "+target+" skips this year's festival.",18,GOLD)
+	else:
+		_label(Vector2(148,264),"No festival dates in between.",18,PauseBoard.MINT)
+	if stop>=0:
+		var event: String=festival.TITLES[festival.DATES.find(stop%112)]
+		_label(Vector2(148,314),("X" if pad else "J")+"   Wake for "+event+"   •   Day %d at 07:00"%(stop%112+1),20,PauseBoard.MINT)
+	overlay.draw_line(Vector2(148,346),Vector2(812,346),GOLD,1)
+	if _waiting():
+		_label(Vector2(148,393),("A" if pad else "E")+"   Rest until "+target,19,IVORY)
+	_label(Vector2(616,393),"B   Stay up" if pad else "Esc / B   Stay up",19,IVORY)
