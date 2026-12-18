@@ -117,6 +117,12 @@ func update(delta: float, shore: float, storm: bool, inside: bool, quiet: bool, 
 	_fade(rain, fx_gain * (0.36 if storm else (drizzle if showers else 0.0)), delta)
 
 
+func hold(paused: bool) -> void:
+	for player: AudioStreamPlayer in [theme, reel, night, waves, rain, hearth, sounds]:
+		if is_instance_valid(player):
+			player.stream_paused=paused
+
+
 func stop_all() -> void:
 	for player: AudioStreamPlayer in [theme, reel, night, waves, rain, hearth, sounds]:
 		if is_instance_valid(player):

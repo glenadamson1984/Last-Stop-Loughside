@@ -85,6 +85,8 @@ Follow the road west from Niall's shop to your cottage. The northern trail leads
 
 If a family birthday falls before the next festival or story stop, the long-rest preview offers **M / View** to wake on that birthday at 07:00. Talk to your family with **C / Y** to make a card. Sleeping past a birthday leaves it for next year.
 
+Switching away during play or disconnecting the active controller pauses the game and audio, even mid-cast. Return to the game and press **E**, **Esc**, **A** or **Start** to continue. Reconnecting alone leaves it paused.
+
 In **Quests**, press **F / Y** to jump to the current main story chapter without changing your route. After the credits this finds **The Empty Crossing**, where you can replay the ending or read the hint for Sophie's drawing.
 
 Ask Rory on the left at Eastshore Vets about **First in Her Class**. Find the blue ribbon on Market Street, call the champion with E / A and take the news back to Agnes. Tracking the quest follows the sheep as she moves.

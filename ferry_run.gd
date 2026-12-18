@@ -274,10 +274,16 @@ var speaker := ""
 var smooth_target := Vector2.ZERO
 var ground: Texture2D
 var input_hint := "WASD  •  E / Space to interact"
+var active_pad := -1
+var interruption := ""
+var away := false
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	Input.joy_connection_changed.connect(_controller_changed)
+	get_window().focus_exited.connect(_focus_lost)
+	get_window().focus_entered.connect(_focus_returned)
 	season_material.shader = SCENERY
 	add_child(sound)
 	# Filter the terrain once to match the number of pixels drawn per tile.
@@ -417,7 +423,38 @@ func _pause_tab(index: int) -> void:
 	_redraw()
 
 
+func _interrupt_play(reason: String) -> void:
+	if screen!=Screen.PLAY or not interruption.is_empty():
+		return
+	interruption=reason
+	sound.hold(true)
+	overlay.queue_redraw()
+
+
+func _controller_changed(device: int, connected: bool) -> void:
+	if not connected and device==active_pad:
+		active_pad=-1
+		_interrupt_play("Controller disconnected")
+
+
+func _focus_lost() -> void:
+	away=true
+	_interrupt_play("You switched away from the game.")
+
+
+func _focus_returned() -> void:
+	away=false
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>0.24):
+		active_pad=event.device
+		input_hint = "Stick  •  A to interact"
+	elif event is InputEventKey and event.pressed:
+		active_pad=-1
+		input_hint = "WASD  •  E / Space to interact"
+	if not interruption.is_empty():
+		return
 	if screen==Screen.SLOTS and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		deletion.click(self,event.position)
 		_redraw()
@@ -441,13 +478,17 @@ func _input(event: InputEvent) -> void:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			chart.zoom(self,1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 			_redraw()
-	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>0.24):
-		input_hint = "Stick  •  A to interact"
-	elif event is InputEventKey:
-		input_hint = "WASD  •  E / Space to interact"
 
 
 func _physics_process(delta: float) -> void:
+	# Preserve whatever was open, including timed fishing and the shop.
+	# Consume the resume press here so it cannot confirm a purchase or reel.
+	if not interruption.is_empty():
+		if not away and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause_game")):
+			interruption=""
+			sound.hold(false)
+			_redraw()
+		return
 	sound.sample_wait -= delta
 	if sound.sample_wait <= 0.0:
 		sound.sample_wait = 0.12
@@ -2691,6 +2732,14 @@ func _draw() -> void:
 
 func _draw_overlay() -> void:
 	_draw_contents()
+	if not interruption.is_empty():
+		overlay.draw_rect(Rect2(0,0,960,540),Color("#08151dbb"))
+		overlay.draw_rect(Rect2(222,192,516,156),INK)
+		overlay.draw_rect(Rect2(222,192,516,156),GOLD,false,2)
+		_label(Vector2(259,239),"PAUSED",24,GOLD)
+		_label(Vector2(259,277),interruption,19,IVORY)
+		_label(Vector2(259,316),"E or Esc    /    A or Start     •     Resume",17,PauseBoard.MINT)
+		return
 	if festival.replay>=0 or petition.replay or book.party.replay:
 		_draw_cutscene()
 		return

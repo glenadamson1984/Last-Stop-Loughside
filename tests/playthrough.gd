@@ -2953,6 +2953,25 @@ func menus() -> void:
 	await pad(JOY_BUTTON_DPAD_LEFT)
 	await pad(JOY_BUTTON_A)
 	verify(g.cast_time>=0)
+	var hook: float=g.cast_time
+	var before_pause: float=g.minutes
+	g._controller_changed(1,false)
+	verify(g.interruption=="")
+	g._controller_changed(0,false)
+	verify(g.interruption!="" and g.sound.theme.stream_paused)
+	g._physics_process(60.0)
+	verify(g.cast_time==hook and g.minutes==before_pause)
+	g._controller_changed(0,true)
+	verify(g.interruption!="")
+	await pad(JOY_BUTTON_A)
+	verify(g.interruption=="" and g.cast_time>=hook and not g.sound.theme.stream_paused)
+	g._focus_lost()
+	await key(KEY_E)
+	verify(g.interruption!="")
+	g._focus_returned()
+	await key(KEY_ESCAPE)
+	verify(g.screen==g.Screen.PLAY and g.interruption=="" and g.cast_time>=hook)
+	print("PASS controller disconnect, focus loss and explicit resume during a cast")
 	for i in 3:
 		g.reel_pause = 0
 		g.cast_time = g.bite_at+0.74
