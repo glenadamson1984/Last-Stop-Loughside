@@ -694,7 +694,15 @@ static func stamp_ready(g) -> bool:
 	return g.room==g.Room.HOME and g.bakery.level>=2 and not g.bakery.stamp and present(g) and g.festival.today(g) not in [0,1] and (not g.petition.renewed or g.petition.framed)
 
 
+static func drawing_due(g) -> bool:
+	return g.petition.renewed and not g.petition.framed
+
+
 static func chat(g,i: int) -> void:
+	if i==2 and drawing_due(g):
+		g.chapter.start("seventh_passenger")
+		g.notice_time=0
+		return
 	if g.festival.keepsakes==15:
 		if i==3 and g.festival.cinema==0:
 			g.festival.follow_cookie(g)
@@ -706,14 +714,9 @@ static func chat(g,i: int) -> void:
 		g.chapter.start("mug_song")
 		g.notice_time=0
 		return
-	if g.petition.renewed and not g.petition.framed:
-		if i==2:
-			g.chapter.start("seventh_passenger")
-			g.notice_time=0
-			return
-		if i==0 or i==1:
-			g._talk(NAMES[i].to_upper(),"Has Sophie seen the picture the council sent back? She's been rooting through the drawer for her pencils.")
-			return
+	if drawing_due(g) and i in [0,1]:
+		g._talk(NAMES[i].to_upper(),"Has Sophie seen the picture the council sent back? She's been rooting through the drawer for her pencils.")
+		return
 	if i==2 and paper_ready(g):
 		g._start_scene("two_lights")
 		return
@@ -840,7 +843,7 @@ static func draw(g) -> void:
 		var p := position(g,i)
 		if g.legacy.step==g.legacy.Step.HOME and g.Calendar.due(g,NAMES[i]):
 			g.book.party.gift(g,p-Vector2(0,39+roundi(sin(g.time*4))),1)
-		elif (i==0 and measure_ready(g)) or (i==2 and paper_ready(g)) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
+		elif (i==0 and measure_ready(g)) or (i==2 and (drawing_due(g) or paper_ready(g))) or (g.festival.keepsakes==15 and ((i==3 and g.festival.cinema==0) or (i==2 and g.festival.cinema==2))):
 			var hint := p-Vector2(5,44+roundi(sin(g.time*3)))
 			g.draw_rect(Rect2(hint,Vector2(10,12)),g.INK)
 			g.draw_rect(Rect2(hint+Vector2(4,2),Vector2(2,5)),g.GOLD)

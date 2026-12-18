@@ -564,8 +564,10 @@ func draw(g) -> void:
 	if kind<0:
 		return
 	bunting(g,kind)
+	var view: Rect2=g._visible_area().grow(40)
 	var host := SQUARE+STAND
-	g.Civic.child(g,0,host,Vector2.DOWN)
+	if view.has_point(host):
+		g.Civic.child(g,0,host,Vector2.DOWN)
 	if kind==SUMMER:
 		course(g)
 		for side in [-1,1]:
@@ -573,6 +575,8 @@ func draw(g) -> void:
 		return
 	for i in CHOIR.size():
 		var at: Vector2 = SQUARE+CHOIR[i]+STAND
+		if not view.has_point(at):
+			continue
 		g.Civic.child(g,i+1,at,Vector2.DOWN)
 		if kind!=SPRING and step==5 and not (voices & (1<<i)):
 			note(g,at-Vector2(0,24),g.GOLD)

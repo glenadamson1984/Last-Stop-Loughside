@@ -4011,6 +4011,8 @@ func _draw_hud() -> void:
 			greeting="Pet Cookie" if neighbour==34 else "Talk to "+_resident_name(neighbour)
 			if neighbour<34 and bakery.griddle.parcel:
 				greeting="Share farls with "+_resident_name(neighbour)
+			if neighbour==33 and Family.drawing_due(self):
+				greeting="Show Sophie the drawing"
 			if Calendar.due(self,_resident_name(neighbour)):
 				greeting="Birthday card for "+_resident_name(neighbour)
 		detail += ("    Y  " if controller else "    C  ")+greeting
@@ -4633,7 +4635,7 @@ func _chat(person: int) -> void:
 		if legacy.step==legacy.Step.HOME and Calendar.due(self,_resident_name(person)):
 			Calendar.wish(self,_resident_name(person))
 			return
-		if person<34 and bakery.griddle.parcel:
+		if person<34 and bakery.griddle.parcel and not (person==33 and Family.drawing_due(self)):
 			bakery.griddle.share(self,person-31)
 			return
 		Family.chat(self,person-31)
@@ -4678,6 +4680,9 @@ func _neighbour_pose(person: int) -> Array:
 
 func _draw_resident(person: int) -> void:
 	var pose := _neighbour_pose(person)
+	# Resolve the walk first. A resident can be far from their usual landmark.
+	if room==Room.OUTSIDE and not _visible_area().grow(40).has_point(pose[0]):
+		return
 	_resident_pose(pose,person)
 	if person!=1 and _shower():
 		Town.umbrella(self,pose[0],Color(Town.COATS[person]))

@@ -2229,6 +2229,9 @@ func morning_ferry() -> void:
 	verify(q.renewed and not q.framed)
 	g._enter(g.Room.HOME)
 	g.inside=g.Family.INSIDE[2]+Vector2(0,14)
+	# The optional film tin must wait for the council drawing.
+	g.festival.keepsakes=15
+	g.festival.cinema=2
 	g._chat(33)
 	verify(g.chapter.scene=="seventh_passenger")
 	g._advance_scene()
@@ -2246,6 +2249,10 @@ func morning_ferry() -> void:
 	await key(KEY_X)
 	g.set_physics_process(false)
 	verify(not g.chapter.playing() and q.framed and g.coins==funds)
+	g.inside=g.Family.INSIDE[2]+Vector2(0,14)
+	g._chat(33)
+	verify(g.chapter.scene=="garden_film" and not g.Family.drawing_due(g))
+	g._advance_scene(true)
 	print("PASS council notice, credits, replay, renewal and next-day free play")
 
 
