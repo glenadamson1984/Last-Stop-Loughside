@@ -2838,8 +2838,15 @@ func _draw_land(area: Rect2) -> void:
 		return
 	var first := maxi(int(area.position.y), floori(view.position.y / 4) * 4)
 	var last := mini(int(area.end.y), ceili(view.end.y))
+	# Inland, consecutive four-pixel coastline strips share one grass surface.
+	var grass_start := first
 	for y in range(first, last, 4):
 		var banks := _coast(area, y)
+		if banks.x < view.position.x-16 and banks.y > view.end.x+16:
+			continue
+		if y>grass_start:
+			_draw_grass_band(view,grass_start,y)
+		grass_start=y+4
 		var strip := Rect2(banks.x, y, banks.y - banks.x, 4)
 		draw_rect(strip.grow_individual(11, 0, 11, 0), Color("#61cebf88"))
 		draw_rect(strip.grow_individual(5, 0, 5, 0), Color("#a8865e"))
@@ -2853,6 +2860,13 @@ func _draw_land(area: Rect2) -> void:
 				draw_rect(Rect2(foam+Vector2(2*side,7),Vector2(1,3)),Color("#c1f3eb4f"))
 		if strip.intersects(view):
 			_terrain(strip.intersection(view), Vector2.ZERO, Color("#d9e4d5"))
+	if last>grass_start:
+		_draw_grass_band(view,grass_start,last)
+
+
+func _draw_grass_band(view: Rect2, top: int, bottom: int) -> void:
+	var band := Rect2(view.position.x,top,view.size.x,bottom-top).intersection(view)
+	_terrain(band,Vector2.ZERO,Color("#d9e4d5"))
 
 
 const ROADS := [
@@ -2901,16 +2915,26 @@ func _draw_roads() -> void:
 
 
 func _draw_path(area: Rect2) -> void:
+	var view := _visible_area().grow(6)
+	if not area.intersects(view):
+		return
 	var dirt := Vector2(627, 0)
-	_terrain(area, dirt)
-	for x in range(int(area.position.x), int(area.end.x), 4):
+	var part := area.intersection(view)
+	_terrain(part, dirt)
+	# Keep the ragged edges aligned to the road, even as the camera scrolls.
+	var first := area.position+((part.position-area.position)/4.0).floor()*4
+	for x in range(int(first.x), ceili(part.end.x), 4):
 		var depth := 1 + posmod(x * 17, 5)
-		_terrain(Rect2(x, area.position.y - depth, 4, depth), dirt)
-		_terrain(Rect2(x, area.end.y, 4, 4 - depth + 1), dirt)
-	for y in range(int(area.position.y), int(area.end.y), 4):
+		if area.position.y>=view.position.y:
+			_terrain(Rect2(x, area.position.y - depth, 4, depth), dirt)
+		if area.end.y<=view.end.y and depth<5:
+			_terrain(Rect2(x, area.end.y, 4, 5 - depth), dirt)
+	for y in range(int(first.y), ceili(part.end.y), 4):
 		var depth := 1 + posmod(y * 7, 5)
-		_terrain(Rect2(area.position.x - depth, y, depth, 4), dirt)
-		_terrain(Rect2(area.end.x, y, depth, 4), dirt)
+		if area.position.x>=view.position.x:
+			_terrain(Rect2(area.position.x - depth, y, depth, 4), dirt)
+		if area.end.x<=view.end.x:
+			_terrain(Rect2(area.end.x, y, depth, 4), dirt)
 
 
 func _draw_pier(area: Rect2) -> void:
