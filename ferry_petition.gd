@@ -33,6 +33,7 @@ var names := 0
 var breakfasts := 0
 var renewed := false
 var framed := false
+var framed_day := -1
 var ending := {}
 var replay := false
 
@@ -79,7 +80,7 @@ func credits(g) -> void:
 
 
 func save() -> Dictionary:
-	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed,"framed":framed,"ending":ending.duplicate()}
+	return {"started":started,"names":names,"breakfasts":breakfasts,"renewed":renewed,"framed":framed,"framed_day":framed_day,"ending":ending.duplicate()}
 
 
 func restore(state: Dictionary) -> void:
@@ -89,6 +90,7 @@ func restore(state: Dictionary) -> void:
 	renewed=state.get("renewed",false)
 	framed=renewed and state.get("framed",false)
 	ending=state.get("ending",{}).duplicate()
+	framed_day=int(state.get("framed_day",ending.get("day",-1))) if framed else -1
 	replay=false
 
 

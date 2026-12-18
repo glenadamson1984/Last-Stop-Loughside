@@ -1,6 +1,18 @@
 extends RefCounted
 
 const NAMES := ["Laura","Joshua","Sophie","Cookie"]
+const PICTURE := [
+	"Your grandad had a nail there already, love. All those years and we didn't even have to move it.",
+	"I've made Cookie a captain's hat out of the council envelope. Don't tell Sophie. It's a surprise.",
+	"See the wee red bit on the wheel? That's where Cookie puts her paw. The other one's for waving.",
+	"Cookie studies the drawing, then looks round at her own tail. Sophie has been generous."
+]
+const CAPTAIN := [
+	"Joshua asked if a captain gets paid. I said aye, so that's another sausage out of my breakfast.",
+	"One ear through each hole and the hat stays on grand. It's when she sees a gull we're in bother.",
+	"Cookie wore her wee hat all the way to the pier. Ben saluted her. A proper one, too.",
+	"Cookie sits very still while you ease her ears through the slits in her paper hat. Her tail's another matter."
+]
 const LAMPS := [
 	"There's fifteen coins for lighting the buoys, love. Take the Fog Line from West Pier. I'll keep an eye out for ye.",
 	"Three lamps on the water. I could put three in our window. Then you'd know which house was ours.",
@@ -485,7 +497,7 @@ static func measure(g,beat: Array) -> void:
 	g._draw_story(beat[0],line)
 
 
-static func portrait(g,i: int,at := Vector2(30,374),size := 4.0) -> void:
+static func portrait(g,i: int,at := Vector2(30,374),size := 4.0,hat := false) -> void:
 	var o=g.overlay
 	o.draw_set_transform(at,0,Vector2.ONE*size)
 	var backdrop := Color(["73384d","185473","754163","20565c"][i])
@@ -531,6 +543,19 @@ static func portrait(g,i: int,at := Vector2(30,374),size := 4.0) -> void:
 			".#hhhhhdwwwwww#SS#wwwwwdhhhhd#..",
 			".#hhhhhdwwwwwww##wwwwwwdhhhhd#.."
 		],ink,false)
+		if hat:
+			g._sprite_pixels(o,Vector2(7,0),[
+				".........###.........",
+				"........#wwv#........",
+				"......##wwwvv##......",
+				"....##wwwwwwvvv##....",
+				"..##wwwww#wwwvvvv##..",
+				".#wwwwww#v#wwwvvvvv#.",
+				"#vvvvvv#vvv#vvvvvvvv#",
+				"#wwwwwwwwwwwwwwwwwwv#",
+				".#wwwwwwwrrrwwwwwwv#.",
+				"..#################.."
+			],ink,false)
 		return
 	# Each portrait has its own silhouette, with the children's eyes a little lower.
 	if i==0:
@@ -773,6 +798,8 @@ static func chat(g,i: int) -> void:
 			"Cookie presents a clean paw, then the other one. The ink has finally come off."][i]
 	elif g.bakery.stamp and i==1 and g.room==g.Room.HOME and g.loaves:
 		line="Have you a loaf for Niall's window? He'll pay %s extra coins for the first one each day."%("three" if g.bakery.griddle.family==7 else "two")
+	elif g.petition.framed and g.petition.framed_day>=0 and g._day()-g.petition.framed_day in range(0,7):
+		line=PICTURE[i] if g._day()==g.petition.framed_day else CAPTAIN[i]
 	elif g.orders.invitation and not g.orders.picnic:
 		line=TEA[i]
 	elif g.fog.available(g) and g.fog.lit<3:

@@ -2277,6 +2277,7 @@ func morning_ferry() -> void:
 	finish_scene("seventh_passenger")
 	reload_game()
 	verify(q.framed and q.ending==summary)
+	verify(q.framed_day==g._day())
 	verify("Cookie" in q.school_reply(g,4))
 	var saved_minutes: float=g.minutes
 	g.minutes=(summary.day+7)*1440
@@ -2295,6 +2296,22 @@ func morning_ferry() -> void:
 	g._chat(33)
 	verify(g.chapter.scene=="garden_film" and not g.Family.drawing_due(g))
 	g._advance_scene(true)
+	g._apply_game_state(g.new_game_state)
+	g.legacy.step=g.legacy.Step.HOME
+	g._enter(g.Room.HOME)
+	g.minutes=1440*8+480
+	q.restore({"renewed":true,"framed":true,"ending":{"day":8}})
+	verify(q.framed_day==8)
+	for i in 4:
+		g.Family.chat(g,i)
+		verify(g.conversation==g.Family.PICTURE[i])
+	g.minutes+=1440
+	for i in 4:
+		g.Family.chat(g,i)
+		verify(g.conversation==g.Family.CAPTAIN[i])
+	g.minutes+=6*1440
+	g.Family.chat(g,3)
+	verify(g.conversation!=g.Family.CAPTAIN[3])
 	print("PASS council notice, credits, replay, renewal and next-day free play")
 
 

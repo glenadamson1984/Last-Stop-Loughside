@@ -1730,6 +1730,7 @@ func _advance_scene(skip: bool = false) -> void:
 	if completed=="seventh_passenger":
 		if not petition.framed:
 			petition.framed=true
+			petition.framed_day=_day()
 			_show_notice("The seventh passenger   •   Picture hung at home")
 		return
 	if completed in ["council_notice","council_return"]:
@@ -4418,7 +4419,7 @@ func _draw_story(title: String, line: String) -> void:
 	var left := 48
 	var relative := Family.NAMES.find(title.get_slice("  /",0).capitalize())
 	if relative>=0 and chapter.scene!="birthday_card":
-		Family.portrait(self,relative)
+		Family.portrait(self,relative,Vector2(30,374),4.0,conversation==Family.CAPTAIN[3])
 		overlay.draw_set_transform(Vector2(0,top))
 		left=185
 	if face >= 0 and chapter.scene not in ["pub_reel","missing_bar"]:
