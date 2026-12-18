@@ -30,6 +30,7 @@ func test() -> void:
 	story()
 	g._apply_game_state(g.new_game_state)
 	shopping_round()
+	loaf_recovery()
 	g._apply_game_state(g.new_game_state)
 	round_trip()
 	blue_tin()
@@ -3329,6 +3330,36 @@ func story() -> void:
 	reload_game()
 	verify(g.chapter.step == g.Chapter.Step.REOPENED and g.coins == 30)
 	print("PASS journey")
+
+
+func loaf_recovery() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.chapter.step=g.Chapter.Step.OVEN
+	g.coins=0
+	g.player=g._chapter_goal(true)
+	verify(g.WEST_PIER.has_point(g.player) and "West Pier" in g.chapter.objective(g))
+	g.equipped=g.Kit.Tool.ROD
+	g._interact()
+	verify(g.cast_time>=0)
+	g.cast_time=-1
+	g.fish=1
+	verify(g._bread_source()==g.SHOP_DOOR and "trout" in g._loaf_task())
+	g.shop_selection=4
+	g._trade()
+	verify(g.coins>=g.FLOUR_PRICE+g.YEAST_PRICE)
+	g.coins=0
+	g.wheat=1
+	g.player=g._bread_source()
+	verify(g.player==g.QUERN)
+	g._interact()
+	verify(g.flour_bags==1 and "West Pier" in g._loaf_task())
+	g.cupboard.stock["yeast"]=1
+	verify(g._bread_source()==g.COTTAGE_DOOR)
+	print("PASS broke baker, West Pier fishing, sale, milling and stored yeast")
 
 
 func shopping_round() -> void:

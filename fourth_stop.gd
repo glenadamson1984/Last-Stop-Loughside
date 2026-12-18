@@ -515,9 +515,7 @@ func objective(g) -> String:
 				return "Collect Una's loaf" if g.minutes>=g.kitchen.bread_at else g.kitchen.oven_hint(g)
 			if g.cupboard.batch(g)>0:
 				return "Bake Una's loaf at home"
-			var flour: bool = g.flour_bags+g.cupboard.stock.get("flour_bags",0)>0
-			var yeast: bool = g.yeast+g.cupboard.stock.get("yeast",0)>0
-			return "Buy yeast at Niall's" if flour else "Find flour for Una" if yeast else "Find flour and yeast"
+			return g._loaf_task()
 		Step.SIGNAL:
 			return "Read the lighthouse plate" if g.beacon_lit else "Light the beacon"
 		Step.LETTER:
@@ -541,6 +539,8 @@ func guidance(g) -> String:
 			return "Take a loaf from the cottage cupboard or storage bin. You can use bread you baked earlier."
 		if g.kitchen.batch>0:
 			return "The oven bell rings when the bread is ready. Leave room in your bag, then use the oven again."
+		if g.WEST_PIER.has_point(g._bread_source()):
+			return "Equip the rod with Left at West Pier. Cast with E / A. After the splash, stop in green three times. One trout pays for flour and yeast."
 		return "The cottage oven uses one flour and one yeast, including stored supplies. Niall sells both. You can also mill wheat for flour."
 	return "Chimney repairs and Grandad's missing ferry route."
 

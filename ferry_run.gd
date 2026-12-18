@@ -1427,7 +1427,7 @@ func _room_action() -> String:
 
 
 func _bread_source() -> Vector2:
-	return COTTAGE_DOOR if kitchen.batch>0 or cupboard.batch(self)>0 or cupboard.stock.get("loaves",0)>0 else SHOP_DOOR
+	return _loaf_plan()[0]
 
 
 func _bake() -> void:
@@ -4885,17 +4885,40 @@ func _fill_order() -> void:
 
 
 func _loaf_task() -> String:
+	return _loaf_plan()[1]
+
+
+# Keep the map and HUD together when a player runs out of money mid-round.
+func _loaf_plan() -> Array:
 	if cupboard.stock.get("loaves",0)>0:
-		return "Take bread from the cupboard"
+		return [COTTAGE_DOOR,"Take bread from the cupboard"]
 	if kitchen.batch>0:
-		return kitchen.oven_hint(self)
+		return [COTTAGE_DOOR,kitchen.oven_hint(self)]
 	if cupboard.batch(self)>0:
-		return "Bake bread at the cottage"
-	if flour_bags+cupboard.stock.get("flour_bags",0)>0:
-		return "Buy yeast from Niall"
-	if yeast+cupboard.stock.get("yeast",0)>0:
-		return "Mill wheat or buy flour"
-	return "Buy flour and yeast from Niall"
+		return [COTTAGE_DOOR,"Bake bread at the cottage"]
+	var need_flour: bool = flour_bags==0 and cupboard.stock.get("flour_bags",0)==0
+	var need_yeast: bool = yeast==0 and cupboard.stock.get("yeast",0)==0
+	if need_flour and wheat>0:
+		return [QUERN,"Grind your wheat at the mill"]
+	var cost := int(need_flour)*FLOUR_PRICE+int(need_yeast)*YEAST_PRICE
+	if coins<cost:
+		if fish>0:
+			return [SHOP_DOOR,"Sell trout to Niall   •   %d coins"%catches.price()]
+		if jam>0 or berries>0:
+			return [SHOP_DOOR,"Sell jam to Niall" if jam>0 else "Sell berries to Niall"]
+		if _used()>=Kit.CAPACITY:
+			return [SHOP_DOOR,"Sell spare stock to Niall"]
+		if need_flour and cupboard.stock.get("wheat",0)>0:
+			return [COTTAGE_DOOR,"Take wheat from the cupboard"]
+		var hint := "Fish at West Pier   •   Niall pays %d"%catches.price()
+		if room==Room.OUTSIDE and stage==Stage.EXPLORE and WEST_PIER.has_point(player) and equipped!=Kit.Tool.ROD:
+			hint="West Pier   •   Left to equip rod"
+		return [Vector2(303,285),hint]
+	if not need_flour:
+		return [SHOP_DOOR,"Buy yeast from Niall"]
+	if not need_yeast:
+		return [SHOP_DOOR,"Mill wheat or buy flour"]
+	return [SHOP_DOOR,"Buy flour and yeast from Niall"]
 
 
 func _tea_task() -> String:
@@ -5283,7 +5306,7 @@ func _rowan_objective() -> String:
 	if _waiting():
 		return "The Lost Island   •   " + SEASONS[Lost.SEASON[lost.step]]
 	if lost.step == Lost.Step.BELL and loaves == 0:
-		return "Bake a loaf for Rowan Bank"
+		return _loaf_task()
 	return Lost.GOALS[lost.step]
 
 
