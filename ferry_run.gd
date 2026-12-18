@@ -277,6 +277,8 @@ var ground: Texture2D
 var input_hint := "WASD  •  E / Space to interact"
 var active_pad := -1
 var interruption := ""
+var quit_row := -1
+var quit_warning := ""
 var away := false
 
 
@@ -454,6 +456,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed:
 		active_pad=-1
 		input_hint = "WASD  •  E / Space to interact"
+	if quit_row>=0:
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			for row in 3:
+				if PauseBoard.quit_rect(row).has_point(event.position):
+					quit_row=row
+					_choose_quit()
+					break
+		return
 	if not interruption.is_empty():
 		return
 	if screen==Screen.SLOTS and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
@@ -482,6 +492,21 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if quit_row>=0:
+		if away:
+			return
+		if Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("bag"):
+			quit_row=0
+			_choose_quit()
+		elif Input.is_action_just_pressed("interact"):
+			_choose_quit()
+		else:
+			var step := int(Input.is_action_just_pressed("move_down"))-int(Input.is_action_just_pressed("move_up"))
+			if step:
+				quit_row=clampi(quit_row+step,0,2)
+				quit_warning=""
+				overlay.queue_redraw()
+		return
 	# Preserve whatever was open, including timed fishing and the shop.
 	# Consume the resume press here so it cannot confirm a purchase or reel.
 	if not interruption.is_empty():
@@ -1058,7 +1083,10 @@ func _confirm_menu() -> void:
 		menu_message = ""
 		return
 
-	if menu_row >= 3:
+	if menu_row==5:
+		_prompt_quit()
+		return
+	if menu_row in [3,4]:
 		_change_volume(1)
 		return
 	if menu_row == 0:
@@ -2759,6 +2787,9 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	if quit_row>=0:
+		PauseBoard.quit_prompt(self)
+		return
 	if memory.replay_line>=0:
 		memory.draw(self)
 		return
@@ -5280,11 +5311,45 @@ func _update_wake(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and is_physics_processing():
-		# Let the audio thread release its active streams before closing the driver.
-		set_physics_process(false)
-		sound.stop_all()
-		await get_tree().create_timer(0.16).timeout
-		get_tree().quit()
+		if screen in [Screen.PLAY,Screen.PAUSE] and active_slot>=0:
+			_prompt_quit()
+			return
+		_close_game()
+
+
+func _prompt_quit() -> void:
+	if quit_row<0:
+		quit_row=0
+		quit_warning=""
+		sound.hold(true)
+		overlay.queue_redraw()
+
+
+func _choose_quit() -> void:
+	quit_warning=""
+	if quit_row==0:
+		quit_row=-1
+		sound.hold(not interruption.is_empty())
+		_redraw()
+		return
+	if quit_row==1:
+		if _replaying():
+			quit_warning="Leave the replay before saving."
+		elif saves.write_slot(active_slot,_game_state())!=OK:
+			quit_warning="Save failed. Return to the game and try again."
+		if quit_warning!="":
+			overlay.queue_redraw()
+			return
+	_close_game()
+
+
+func _close_game() -> void:
+	# Let the audio thread release its active streams before closing the driver.
+	set_physics_process(false)
+	set_process_input(false)
+	sound.stop_all()
+	await get_tree().create_timer(0.16).timeout
+	get_tree().quit()
 
 
 func _draw_intro() -> void:

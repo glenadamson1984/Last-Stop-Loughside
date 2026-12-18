@@ -3,7 +3,7 @@ extends RefCounted
 const MINT := Color("#a3e2cb")
 const PANEL := Color("#203d45")
 const SELECTED := Color("#386060")
-const ROWS := ["Resume","Save game","Save and return to slots","Music","Water and effects"]
+const ROWS := ["Resume","Save game","Save and return to slots","Music","Water and effects","Quit game…"]
 const TABS := ["Game","Map","Quests","Friends","Bakery","Calendar"]
 const CONTROLS := [
 	["Walk, steer or drive","Left stick","WASD"],
@@ -29,6 +29,27 @@ static func fit(g, at: Vector2, value: String, width: int, size: int, colour: Co
 
 static func tab_rect(i: int) -> Rect2:
 	return Rect2(80+134*i,4,129,38)
+
+
+static func quit_rect(row: int) -> Rect2:
+	return Rect2(270,202+row*44,420,40)
+
+
+static func quit_prompt(g) -> void:
+	var panel := Rect2(244,120,472,300)
+	g.overlay.draw_rect(Rect2(0,0,960,540),Color("#08151dbb"))
+	g.overlay.draw_rect(panel,g.INK)
+	g.overlay.draw_rect(panel,g.GOLD,false,2)
+	g._label(Vector2(282,160),"Leave Loughside?",25,g.GOLD)
+	g._label(Vector2(282,186),"Slot %d   •   %s"%[g.active_slot+1,g.player_name],17,MINT)
+	var choices := ["Return to game","Save and quit","Quit without saving"]
+	for row in 3:
+		var box := quit_rect(row)
+		g.overlay.draw_rect(box,SELECTED if row==g.quit_row else PANEL)
+		g._label(box.position+Vector2(12,27),choices[row],19,g.GOLD if row==g.quit_row else g.IVORY)
+	var hint := "Unsaved progress will be lost." if g.quit_row==2 else "Save to keep your progress in this slot."
+	fit(g,Vector2(280,362),hint if g.quit_warning=="" else g.quit_warning,404,17,g.GOLD)
+	g._label(Vector2(280,396),"Up / Down    •    E / A   Select    •    Esc / B   Back",16,MINT)
 
 
 static func active(g) -> int:
@@ -61,7 +82,7 @@ static func draw(g) -> void:
 	g._label(Vector2(491,74),"%s    •    %s %d, %d    •    %02d:%02d" % [g.RoundBook.DAYS[days%7],g.SEASONS[g._season()],days%28+1,1992+floori(days/112.0),floori(clock/60.0),clock%60],17,MINT)
 	o.draw_line(Vector2(76,93),Vector2(884,93),Color("#39565c"),1)
 	for i in ROWS.size():
-		var y := 128+i*38
+		var y := 128+i*34
 		if i==g.menu_row:
 			o.draw_rect(Rect2(76,y-23,368,34),SELECTED)
 			o.draw_rect(Rect2(76,y-23,4,34),g.GOLD)

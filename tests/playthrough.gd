@@ -2832,6 +2832,12 @@ func menus() -> void:
 	verify(g.book.page=="Quests")
 	await pad(JOY_BUTTON_B)
 	await key(KEY_UP)
+	verify(g.menu_row==5)
+	await pad(JOY_BUTTON_A)
+	verify(g.quit_row==0)
+	await key(KEY_ESCAPE)
+	verify(g.quit_row==-1 and g.screen==g.Screen.PAUSE)
+	await key(KEY_UP)
 	verify(g.menu_row == 4)
 	var volume = g.sound.effects
 	await key(KEY_LEFT)
@@ -3013,6 +3019,20 @@ func menus() -> void:
 	await key(KEY_ESCAPE)
 	verify(g.screen==g.Screen.PLAY and g.interruption=="" and g.cast_time>=hook)
 	print("PASS controller disconnect, focus loss and explicit resume during a cast")
+	g._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	verify(g.quit_row==0 and g.sound.theme.stream_paused)
+	var frozen: float=g.cast_time
+	await key(KEY_DOWN)
+	g._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	verify(g.quit_row==1 and g.cast_time==frozen)
+	var slot: int=g.active_slot
+	g.active_slot=-1
+	await pad(JOY_BUTTON_A)
+	verify(g.quit_warning!="" and g.quit_row==1)
+	g.active_slot=slot
+	await pad(JOY_BUTTON_B)
+	verify(g.quit_row==-1 and not g.sound.theme.stream_paused and g.reel_hits==0)
+	print("PASS window close freezes a cast, handles save failure and cancels safely")
 	for i in 3:
 		g.reel_pause = 0
 		g.cast_time = g.bite_at+0.74
