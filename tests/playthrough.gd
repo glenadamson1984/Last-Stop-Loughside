@@ -2218,6 +2218,20 @@ func morning_ferry() -> void:
 	g.book.open_page(g,"Quests")
 	g.set_physics_process(true)
 	var prior_track=g.tracked
+	var original_line=g.dialogue_line
+	var original_clock=g.minutes
+	g.book.row=0
+	await key(KEY_E)
+	verify(g.memory.replay_line==0)
+	await pad(JOY_BUTTON_A)
+	verify(g.memory.replay_line==1)
+	await key(KEY_ESCAPE)
+	verify(g.memory.replay_line==-1 and g.book.page=="Quests")
+	await pad(JOY_BUTTON_A)
+	for i in g.memory.LINE_COUNT:
+		verify(g.memory.replay_line==i)
+		await key(KEY_E)
+	verify(not g._replaying() and g.book.row==0 and g.dialogue_line==original_line and g.minutes==original_clock)
 	await pad(JOY_BUTTON_Y)
 	verify(g.book.quests(g)[g.book.row][0]==q.TITLE and g.tracked==prior_track)
 	await key(KEY_UP)

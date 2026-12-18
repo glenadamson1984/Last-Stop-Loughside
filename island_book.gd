@@ -200,7 +200,7 @@ func quests(g) -> Array:
 	var first := "Take the flour from West Pier to Maeve at the Eastshore café."
 	if g.cafe_open:
 		first = "Maeve received Grandad's flour."
-	entries.append(["First crossing",first,g.cafe_open,""])
+	entries.append(["First crossing",first,g.cafe_open,"Summer 1974. You're eight years old. Grandad points out a light in the kitchen window and asks you to make a promise." if g.cafe_open else ""])
 	if g.ewe_step:
 		entries.append(Town.ewe_entry(g))
 	if g.legacy.pending():
@@ -592,6 +592,8 @@ func handle(g) -> void:
 			row = wrapi(row-1,0,list.size())
 		elif Input.is_action_just_pressed("move_down"):
 			row = wrapi(row+1,0,list.size())
+		elif Input.is_action_just_pressed("interact") and list[row][0]=="First crossing" and g.cafe_open and not g.chapter.playing():
+			g.memory.replay()
 		elif Input.is_action_just_pressed("interact") and list[row][0]==g.petition.TITLE and g.petition.renewed and not g.chapter.playing():
 			g.petition.replay=true
 			g.chapter.start("council_return")
@@ -671,6 +673,8 @@ func draw(g) -> void:
 		o.draw_line(Vector2(460,359),Vector2(890,359),Color("#43616a"))
 		g.PauseBoard.fit(g,Vector2(460,386),benefit(g,choice[0]),430,17,g.GOLD)
 		var action := "Completed" if choice[2] else "E / A   Track and view on map"
+		if choice[0]=="First crossing" and g.cafe_open and not g.chapter.playing():
+			action="E / A   Replay Grandad's promise"
 		if choice[0]==g.petition.TITLE and g.petition.renewed and not g.chapter.playing():
 			action="E / A   Replay the ending"
 		if choice[0]==g.library.TITLE and g.library.pages:

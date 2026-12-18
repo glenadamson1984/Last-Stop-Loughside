@@ -87,6 +87,8 @@ If a family birthday falls before the next festival or story stop, the long-rest
 
 Switching away during play or disconnecting the active controller pauses the game and audio, even mid-cast. Return to the game and press **E**, **Esc**, **A** or **Start** to continue. Reconnecting alone leaves it paused.
 
+Once Maeve has the flour, select **First crossing** in Quests and press **E / A** to revisit the summer of 1974 with Grandad. **Esc / B** returns to the same journal entry.
+
 In **Quests**, press **F / Y** to jump to the current main story chapter without changing your route. After the credits this finds **The Empty Crossing**, where you can replay the ending or read the hint for Sophie's drawing.
 
 Ask Rory on the left at Eastshore Vets about **First in Her Class**. Find the blue ribbon on Market Street, call the champion with E / A and take the news back to Agnes. Tracking the quest follows the sheep as she moves.

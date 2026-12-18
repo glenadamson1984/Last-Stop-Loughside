@@ -7,6 +7,26 @@ const CAP := ["..##########...",".#bbbbbbbbbb#..","#bBBbbbbbbbbb#.","#bbbbbbbbbb
 const BEARD := ["......S....#","......SS###.","......SSSSS#",".......#SSS#","........###."]
 var elapsed := 0.0
 var shot := 0.0
+var replay_line := -1
+
+
+func replay() -> void:
+	replay_line=0
+	elapsed=0.0
+	shot=0.0
+
+
+func play_replay(g, delta: float, cancel: bool) -> void:
+	elapsed+=delta
+	shot+=delta
+	if cancel:
+		replay_line=-1
+	elif Input.is_action_just_pressed("interact"):
+		replay_line+=1
+		shot=0.0
+		if replay_line==LINE_COUNT:
+			g.sound.play("bell",0.55)
+			replay_line=-1
 
 
 func advance(g) -> void:
@@ -20,6 +40,8 @@ func draw(g, returning := false) -> void:
 	var o = g.overlay
 	var t: float = g.chapter.elapsed+3.0 if returning else elapsed
 	var line: int = g.chapter.beat if returning else g.dialogue_line
+	if replay_line>=0:
+		line=replay_line
 	var memory_shot := returning and line==2
 	var skipper := returning and not memory_shot
 	var wide := line==0 or (returning and line>=4)

@@ -459,7 +459,7 @@ func _input(event: InputEvent) -> void:
 		deletion.click(self,event.position)
 		_redraw()
 		return
-	if festival.replay>=0 or petition.replay or book.party.replay:
+	if _replaying():
 		return
 	if screen==Screen.PAUSE and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in PauseBoard.TABS.size():
@@ -523,7 +523,7 @@ func _physics_process(delta: float) -> void:
 			_redraw()
 		return
 	if screen == Screen.PAUSE:
-		if festival.replay>=0 or petition.replay or book.party.replay:
+		if _replaying():
 			_play_memory(delta)
 			return
 		if book.page=="Controls":
@@ -929,6 +929,7 @@ func _apply_game_state(state: Dictionary) -> void:
 	reel_hits = clampi(reel_hits,0,2) if cast_time>=bite_at else 0
 	memory.elapsed = 0.0
 	memory.shot = 0.0
+	memory.replay_line = -1
 	sleep_prompt = false
 	wake_fade = 0.0
 	# Old saves have no fatigue flag. A player awake at night still needs sleep.
@@ -1554,13 +1555,22 @@ func _start_scene(key: String) -> void:
 	_update_camera(0, true)
 
 
+func _replaying() -> bool:
+	return memory.replay_line>=0 or festival.replay>=0 or petition.replay or book.party.replay
+
+
 # Replays leave the clock, rewards, quest tracking and player position untouched.
 func _play_memory(delta: float) -> void:
+	var cancel := Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene")
+	if memory.replay_line>=0:
+		memory.play_replay(self,delta,cancel)
+		overlay.queue_redraw()
+		return
 	time+=delta
 	if chapter.scene in festival.ENCORE:
 		festival.ring(self,delta)
 	chapter.elapsed+=delta
-	if Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game") or Input.is_action_just_pressed("skip_scene"):
+	if cancel:
 		chapter.advance(true)
 	elif Input.is_action_just_pressed("interact"):
 		chapter.advance(false)
@@ -2736,6 +2746,9 @@ func _draw() -> void:
 
 
 func _draw_overlay() -> void:
+	if memory.replay_line>=0:
+		memory.draw(self)
+		return
 	_draw_contents()
 	if not interruption.is_empty():
 		overlay.draw_rect(Rect2(0,0,960,540),Color("#08151dbb"))
@@ -2745,7 +2758,7 @@ func _draw_overlay() -> void:
 		_label(Vector2(259,277),interruption,19,IVORY)
 		_label(Vector2(259,316),"E or Esc    /    A or Start     •     Resume",17,PauseBoard.MINT)
 		return
-	if festival.replay>=0 or petition.replay or book.party.replay:
+	if _replaying():
 		_draw_cutscene()
 		return
 	if screen==Screen.PAUSE and book.page!="Controls":
@@ -4426,7 +4439,9 @@ func _draw_story(title: String, line: String) -> void:
 		hint="A   Pull rope" if controller else "E / Space   Pull rope"
 	if title==mournes.VIEWFINDER:
 		hint = "D-pad left / right   Change lens      A   Take photo" if controller else "Left / Right   Change lens      E / Space   Take photo"
-	if chapter.playing() or stage == Stage.INTRO:
+	if memory.replay_line>=0:
+		hint += "       B  Return to Quests" if controller else "       Esc  Return to Quests"
+	elif chapter.playing() or stage == Stage.INTRO:
 		hint += "       Y  Skip scene" if controller else "       X  Skip scene"
 	if book.chatting!="" and not conversation.is_empty():
 		hint+="       "+book.gift_hint(self,book.chatting,controller)
