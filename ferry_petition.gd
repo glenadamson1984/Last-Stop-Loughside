@@ -178,7 +178,12 @@ func entry(g) -> Array:
 	if not started and breakfasts>0:
 		note+=" School receipts already in your log: %d/3."%breakfasts
 	if renewed:
-		note="The main story is complete. Tomorrow the children still need breakfast. Keep baking, exploring and making friends at your own pace."
+		var chat := "Y" if g.input_hint.begins_with("Stick") else "C"
+		if framed:
+			note="The main story is complete. Keep playing at your own pace. Press %s by the cottage storage bin to see the family drawing again."%chat
+		else:
+			var place := "in the cottage garden" if g.Family.outside(g) else "inside the cottage"
+			note="The main story is complete. Ben's drawing came back with the letter. Find Sophie %s and press %s to show her."%[place,chat]
 	elif started:
 		note="%d/6 names, %d/2 ferry repairs, %d/3 breakfasts. " % [signed_count(),g.works.ferry,breakfasts]
 		if names!=ALL:
