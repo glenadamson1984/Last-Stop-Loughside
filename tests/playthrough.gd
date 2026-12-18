@@ -2216,9 +2216,13 @@ func morning_ferry() -> void:
 	var pos=g.player
 	g.screen=g.Screen.PAUSE
 	g.book.open_page(g,"Quests")
-	g.book.row=g.book.quests(g).map(func(entry):return entry[0]).find(q.TITLE)
-	verify(g.book.row>=0)
 	g.set_physics_process(true)
+	var prior_track=g.tracked
+	await pad(JOY_BUTTON_Y)
+	verify(g.book.quests(g)[g.book.row][0]==q.TITLE and g.tracked==prior_track)
+	await key(KEY_UP)
+	await key(KEY_F)
+	verify(g.book.quests(g)[g.book.row][0]==q.TITLE and g.tracked==prior_track)
 	await key(KEY_E)
 	verify(q.replay and g.chapter.scene=="council_return")
 	await pad(JOY_BUTTON_B)
@@ -3481,6 +3485,7 @@ func round_trip() -> void:
 	g.legacy.step=g.legacy.Step.HOME
 	g.tracked="Tea on Willow Bank"
 	g.loaves = 4
+	verify(g.book.story_title(g)=="Tea on Willow Bank")
 	g.berries = 0
 	verify(g.book.benefit(g,"Bread round").begins_with("29 coins"))
 	verify(g.book.current(g)=="Tea on Willow Bank" and g._chapter_goal(true)==g.Chapter.UNA)

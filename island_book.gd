@@ -433,9 +433,24 @@ func benefit(g, title: String) -> String:
 	return ""
 
 
+# The daily bread round and weekly post can recur after their story chapters.
+func story_title(g) -> String:
+	if g.legacy.pending():
+		return g.legacy.NAME
+	if not g.cafe_open:
+		return "First crossing"
+	if g.chapter.step!=g.Chapter.Step.REOPENED:
+		return g.Chapter.TITLE
+	if not g.orders.picnic:
+		return "Tea on Willow Bank"
+	if g.post.step!=g.Post.Step.REGULAR:
+		return "The Friday Post"
+	if g.lost.step!=g.Lost.Step.HOME:
+		return "The Lost Island"
+	return g.petition.TITLE
+
+
 func current(g) -> String:
-	if g.tracked==Town.EWE and g.ewe_step in [1,2]:
-		return Town.EWE
 	if g.legacy.pending():
 		return g.legacy.NAME
 	if g.pin > 0:
@@ -444,6 +459,8 @@ func current(g) -> String:
 		return g.mournes.tracking
 	if not g.cafe_open:
 		return "First crossing"
+	if g.tracked==Town.EWE and g.ewe_step in [1,2]:
+		return Town.EWE
 	var event: String=g.festival.local_task(g)
 	if event!="":
 		return event
@@ -559,7 +576,13 @@ func handle(g) -> void:
 			page = "Postcards" if page=="Friends" else "Friends"
 	elif page == "Quests":
 		var list := quests(g)
-		if Input.is_action_just_pressed("journal") and list[row][0]==g.library.TITLE and g.library.pages:
+		if Input.is_action_just_pressed("chart_focus"):
+			var title := story_title(g)
+			for i in list.size():
+				if list[i][0]==title:
+					row=i
+					break
+		elif Input.is_action_just_pressed("journal") and list[row][0]==g.library.TITLE and g.library.pages:
 			reading=g.library.pages-1
 		elif Input.is_action_just_pressed("move_left"):
 			row=maxi(0,row-PAGE_SIZE)
@@ -653,5 +676,6 @@ func draw(g) -> void:
 		if choice[0]==g.library.TITLE and g.library.pages:
 			action="J / X   Read pages" if choice[2] else "J / X   Read pages    •    E / A   Track"
 		g._label(Vector2(460,418),action,17,MINT)
-		g._label(Vector2(44,507),"Up / Down   Choose     •     Left / Right   Page     •     M / View   Map",16,MINT)
+		var focus := "Y" if g.input_hint.begins_with("Stick") else "F"
+		g._label(Vector2(44,507),"Up / Down   Choose    •    Left / Right   Page    •    "+focus+"   Main story    •    M / View   Map",16,MINT)
 	g._label(Vector2(779,507),"Esc / B   Back",16,g.GOLD)

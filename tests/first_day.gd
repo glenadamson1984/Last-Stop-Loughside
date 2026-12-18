@@ -9,6 +9,7 @@ var frames := 0
 var deck := "--deck" in OS.get_cmdline_user_args()
 const BUTTONS := {
 	KEY_C:JOY_BUTTON_Y,
+	KEY_F:JOY_BUTTON_Y,
 	KEY_T:JOY_BUTTON_Y, KEY_LEFT:JOY_BUTTON_DPAD_LEFT,
 	KEY_E:JOY_BUTTON_A, KEY_B:JOY_BUTTON_B, KEY_J:JOY_BUTTON_X,
 	KEY_DELETE:JOY_BUTTON_X, KEY_ESCAPE:JOY_BUTTON_START,
@@ -2747,6 +2748,8 @@ func run() -> void:
 	check(g.book.reading==0 and g.library.pages==1,"Keep future library stories locked")
 	await tap(KEY_B)
 	check(g.book.reading==-1 and g.book.row==library_row and g.tracked==active_before_reading and g.minutes==time_at_school,"Close the book without changing quest, selection or time")
+	await tap(KEY_F)
+	check(list_at_school[g.book.row][0]==g.petition.TITLE and g.tracked==active_before_reading,"Find the story ending without changing the map route")
 	for tab in 3:
 		await tap(KEY_R)
 	check(g.book.page=="Calendar" and g.library.reminder(g._day()).contains("Day 6 next year"),"Show next year's library date without marking last spring")
