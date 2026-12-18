@@ -30,6 +30,8 @@ const HAIR := ["713e2e","804831","995735"]
 const INSIDE := [Vector2(184,123),Vector2(278,148),Vector2(310,135),Vector2(212,149)]
 const WAIT := [Vector2(-550,248),Vector2(-472,248),Vector2(-446,248),Vector2(-575,248)]
 const YARD := [Vector2(-581,215),Vector2(-417,197),Vector2(-427,240),Vector2(-585,183)]
+# Includes the projector, paw prints, birthday gifts and moving family markers.
+const GARDEN_VIEW := Rect2(-670,80,330,240)
 const RAILS := [
 	Rect2(-630,132,238,6),Rect2(-630,137,6,131),Rect2(-398,137,6,131),
 	Rect2(-630,264,103,6),Rect2(-492,264,100,6)

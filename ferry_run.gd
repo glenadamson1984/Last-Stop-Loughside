@@ -2749,14 +2749,17 @@ func _draw() -> void:
 		penny.boat(self,penny.LAUNCH-Vector2(12,5),0.8)
 	Civic.draw(self)
 	Bell.clues(self)
-	Family.fence(self)
+	var garden_visible := _visible_area().intersects(Family.GARDEN_VIEW)
+	if garden_visible:
+		Family.fence(self)
 	_draw_home_island()
 	_draw_resident(8)
 	works.cottage(self)
 	fog.window_lights(self)
 	_draw_bakery_landmarks()
 	bakery.draw_shop(self)
-	Family.draw(self)
+	if garden_visible:
+		Family.draw(self)
 	letters.draw(self)
 	orders.draw_tin(self)
 	Town.draw_walkers(self)
@@ -3135,8 +3138,11 @@ func _draw_trees() -> void:
 				_draw_hedge(spot)
 			else:
 				_draw_tree(spot)
+	# Allow the tallest willow to rotate all the way down during a chop.
+	var canopy := _visible_area().grow(150)
 	for point: Vector2 in Woodland.HOME + Woodland.WILLOWS:
-		_draw_tree(point)
+		if canopy.has_point(point):
+			_draw_tree(point)
 
 
 func _draw_tree(point: Vector2) -> void:

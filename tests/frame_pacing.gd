@@ -14,13 +14,22 @@ func run() -> void:
 	var g=load("res://ferry_run.tscn").instantiate()
 	g.saves.directory="user://playtest/frames_"+str(Time.get_ticks_usec())
 	root.add_child(g)
+	# Off-screen benchmark windows may lose focus when the desktop opens them.
+	root.focus_exited.disconnect(g._focus_lost)
 	g.screen=g.Screen.PLAY
 	g.stage=g.Stage.EXPLORE
 	g.legacy.step=g.legacy.Step.HOME
 	g.cafe_open=true
 	print("Rendered window ",root.size," on ",RenderingServer.get_video_adapter_name())
-	for route in [["Cottage",Vector2(-510,284),0],["Eastshore",Vector2(1980,821),0],["Christmas",Vector2(1980,821),108]]:
+	for route in [["Cottage",Vector2(-510,284),0],["Eastshore",Vector2(1980,821),0],["Christmas",Vector2(1980,821),108],["After logging",Vector2(1980,821),120]]:
 		g.minutes=route[2]*1440+600
+		if route[0]=="After logging":
+			g.minutes+=180
+			g.festival.cinema=3
+			g.bakery.level=5
+			for tree in g.Woodland.HOME+g.Woodland.WILLOWS:
+				g.woods.felled[tree]=g.minutes+g.Woodland.REGROW_MINUTES
+		var start_time: float=g.minutes
 		g.ferry=g.WEST_BERTH if route[1].x<0 else g.EAST_BERTH
 		g.docked_berth=g.ferry
 		g.player=route[1]
@@ -40,6 +49,10 @@ func run() -> void:
 				if ms>1000.0/60:
 					slow+=1
 			previous=now
+		if g.minutes<=start_time or g.interruption!="":
+			push_error("Simulation paused during "+str(route[0]))
+			quit(1)
+			return
 		samples.sort()
 		print("%s median %.2f ms, p95 %.2f ms, p99 %.2f ms, over 16.67 ms %d/360"%[route[0],samples[179],samples[341],samples[356],slow])
 	g.sound.stop_all()

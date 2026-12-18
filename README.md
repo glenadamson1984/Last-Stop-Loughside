@@ -220,6 +220,16 @@ godot --headless --fixed-fps 60 --script res://tests/first_day.gd -- --deck
 
 The route continues after the council decision. It visits all four festivals, runs the bakery, buys the bike and van, rebuilds the waterwheel, takes Joshua seal watching, calls the malt house and signals Sophie. The last stretch opens Niall's account, buys supplies, bakes overnight with Laura, takes Mabel's book to school and follows Rory's clue at Eastshore Vets. Both runs should reach `PASS Share Agnes's prize money` and exit cleanly. The script sleeps through some days and uses festival shortcuts, so its runtime cannot tell you how long a player will take.
 
+## Frame pacing
+
+Run this separately from other playtests with a real display and vertical sync disabled.
+
+```sh
+godot --resolution 1280x800 --disable-vsync --script res://tests/frame_pacing.gd
+```
+
+The benchmark moves the camera through the cottage grounds, Eastshore, Christmas and a busy afternoon after logging. Each route skips 60 warm-up frames and reports 360 rendered frame intervals. Compare the 95th and 99th percentiles and the number of frames over 16.67 ms on the same machine. A 1280×800 desktop window checks the layout and timing on that computer. Run on a Steam Deck to measure handheld performance.
+
 ## Regression playtest
 
 Run the following from the project folder using the Godot editor binary. On Windows the console executable prints the test results.
