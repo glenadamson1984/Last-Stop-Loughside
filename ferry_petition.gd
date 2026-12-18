@@ -152,17 +152,24 @@ func complete(g, scene: String) -> void:
 
 
 func breakfast_first(g) -> bool:
-	return breakfasts<3 and (g.works.ferry==2 or (g.works.ferry==1
-		and g.works.pending<0 and g.coins<g.works.cost(g,1)))
+	if g.works.ferry==2:
+		return breakfasts<3
+	# Rowan Bank continues buying bread even after the last receipt.
+	return g.orders.school and g.works.pending<0 and g.coins<g.works.cost(g,1)
 
 
 func timber_source(g) -> Vector2:
-	if g.works.ferry==1 and g.works.timber(g)<g.works.logs(g,1):
+	if g.works.ferry<2 and g.works.timber(g)<g.works.logs(g,1):
 		if g.wood_remaining>0:
 			return g.WOODPILE
 		for index in [4,3,2,1,0]:
 			var tree: Vector2=g.Woodland.HOME[index]
 			if not g.woods.felled.has(tree):
+				return tree
+		# The five shop trees may still be growing back after earlier repairs.
+		# Stay on the near side of Mill Burn, along the cottage road.
+		for tree: Vector2 in [Vector2(-601,331),Vector2(-554,333),Vector2(-462,336),Vector2(-407,329),Vector2(-731,327),Vector2(-587,337)]:
+			if not g.woods.felled.has(tree) and g.woods.nearby(tree-Vector2(0,18),false)==tree:
 				return tree
 	return Vector2.INF
 
@@ -179,7 +186,11 @@ func objective(g) -> String:
 	if breakfast_first(g):
 		if not g.orders.due(4,g._day()):
 			return "Sleep for tomorrow's breakfast"
-		return g._loaf_task() if g.loaves==0 else "Rowan breakfast %d/3   •   14 coins"%(breakfasts+1)
+		if g.loaves==0:
+			return g._loaf_task()
+		if breakfasts>=3:
+			return "Rowan Bank   •   Earn 14 for the ferry"
+		return "Rowan breakfast %d/3   •   14 coins"%(breakfasts+1)
 	if g.works.ferry<2:
 		if g.works.pending>=0:
 			return "Sleep at home for the crew."
@@ -208,7 +219,11 @@ func entry(g) -> Array:
 		if names!=ALL:
 			note+="Ask each pupil in class on weekdays from 09:00 to 15:00. Look for the gold marks."
 		elif breakfast_first(g):
-			note+="Rowan Bank pays 14 coins for a loaf each day. "+("Put that towards the %d-coin engine."%g.works.cost(g,1) if g.works.ferry==1 else "The three days needn't be consecutive.")
+			note+="Rowan Bank pays 14 coins for a loaf each day. "
+			if g.works.ferry<2:
+				note+="You need %d more coins for the %s."%[g.works.cost(g,1)-g.coins,"engine" if g.works.ferry==1 else "hull"]
+			else:
+				note+="The three days needn't be consecutive."
 		elif g.works.ferry<2:
 			note+="Kelly's yard needs %d coins and %d wood for the next ferry repair. Stored wood counts."%[g.works.cost(g,1),g.works.logs(g,1)] if g.works.pending<0 else "The crew is booked. Rest at home."
 		else:

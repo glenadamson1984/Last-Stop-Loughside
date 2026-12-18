@@ -2158,7 +2158,11 @@ func morning_ferry() -> void:
 		reload_game()
 	g.inside=g.EXIT
 	g._interact()
+	g.coins=25
+	verify(g._chapter_goal(true)==g.WOODPILE)
+	g.wood=2
 	verify(g._chapter_goal(true)==g.Civic.MERCHANT)
+	g.wood=0
 	g.works.ferry=1
 	g.coins=59
 	g.orders.school=true
@@ -2169,6 +2173,19 @@ func morning_ferry() -> void:
 	verify(not q.breakfast_first(g) and g._chapter_goal(true)==g.WOODPILE)
 	g.wood_remaining=0
 	verify(g._chapter_goal(true)==Vector2(206,434))
+	for tree in g.Woodland.HOME:
+		g.woods.felled[tree]=g.minutes+g.Woodland.REGROW_MINUTES
+	for i in 6:
+		var source: Vector2=q.timber_source(g)
+		verify(source.is_finite() and source.x<0 and g._can_walk(source-Vector2(0,18)))
+		g.woods.felled[source]=g.minutes+g.Woodland.REGROW_MINUTES
+	g.woods.felled.clear()
+	q.breakfasts=3
+	g.coins=56
+	verify(q.route(g)[1]==g.Lost.SCHOOL and "4/3" not in q.objective(g))
+	verify("14 more coins" in q.entry(g)[3])
+	g.coins=70
+	q.breakfasts=0
 	g.cupboard.stock["wood"]=4
 	verify(g._chapter_goal(true)==g.Civic.MERCHANT)
 	g.works.ferry=2
