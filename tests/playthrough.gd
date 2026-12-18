@@ -3368,6 +3368,15 @@ func shopping_round() -> void:
 	g.coins=11
 	g._trade()
 	verify(g.coins==11 and g._used()==0 and "1 more" in g.notice)
+	g.coins=1
+	g.cupboard.stock["flour_bags"]=1
+	g.deferred_loaves=2
+	verify(g.orders.shopping(g,2)==Vector2i(0,1))
+	g._trade()
+	verify(g.coins==0 and g.yeast==1 and g.flour_bags==0 and g.deferred_loaves==0)
+	verify(g.orders.shopping(g)==Vector2i(2,2))
+	g.cupboard.stock.erase("flour_bags")
+	g.yeast=0
 	g.coins=12
 	g.wood=15
 	g._trade()

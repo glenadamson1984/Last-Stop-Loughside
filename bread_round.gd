@@ -278,9 +278,9 @@ func remaining(day: int) -> int:
 
 
 # Only include bread already made or in the oven. Unmilled wheat is still optional.
-func shopping(g) -> Vector2i:
+func shopping(g, deferred := 0) -> Vector2i:
 	var stock: Dictionary=g.cupboard.stock
-	var need: int=remaining(g._day())-g.loaves-g.kitchen.batch-stock.get("loaves",0)
+	var need: int=remaining(g._day())-g.loaves-g.kitchen.batch-stock.get("loaves",0)-deferred
 	return Vector2i(maxi(0,need-g.flour_bags-stock.get("flour_bags",0)),
 		maxi(0,need-g.yeast-stock.get("yeast",0)))
 
@@ -289,12 +289,13 @@ func quote(g, list: Vector2i) -> int:
 	return list.x*g.FLOUR_PRICE+list.y*g.YEAST_PRICE
 
 
-func shopping_label(g) -> String:
-	var list := shopping(g)
+func shopping_label(g, deferred := 0) -> String:
+	var list := shopping(g,deferred)
 	if list==Vector2i.ZERO:
 		return "Round supplied" if remaining(g._day()) else "Round complete"
 	var price := quote(g,list)
-	return "Round   %d flour + %d yeast   ·   %d coin%s" % [list.x,list.y,price,"" if price==1 else "s"]
+	var count := maxi(list.x,list.y)
+	return "Round ‹%d/%d›  %d flour + %d yeast  ·  %d coin%s" % [count,count+deferred,list.x,list.y,price,"" if price==1 else "s"]
 
 
 func deliver(person: int, day: int) -> int:

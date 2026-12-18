@@ -200,6 +200,7 @@ var growth_time: float:
 	set(value): fields.remaining[0]=value
 var shop_selection := 0
 var trade_count := 1
+var deferred_loaves := 0
 const LOT_ROWS := [0,1,2,3,4,5,6,9]
 const SPARES := ["seeds","wheat","flour_bags","yeast"]
 const SPARE_NAMES := ["seed","wheat","flour","yeast"]
@@ -737,6 +738,12 @@ func _physics_process(delta: float) -> void:
 	notice_time = maxf(0.0, notice_time - delta)
 	if stage == Stage.SHOP_MENU:
 		var first := -1 if chapter.step==Chapter.Step.REOPENED else 0
+		if shop_selection == -1:
+			var fewer := int(Input.is_action_just_pressed("move_left"))-int(Input.is_action_just_pressed("move_right"))
+			if fewer:
+				var missing := orders.shopping(self)
+				deferred_loaves=clampi(deferred_loaves+fewer,0,maxi(0,maxi(missing.x,missing.y)-1))
+				notice_time=0.0
 		if shop_selection in LOT_ROWS:
 			var change:=int(Input.is_action_just_pressed("move_right"))-int(Input.is_action_just_pressed("move_left"))
 			if change:
@@ -750,10 +757,12 @@ func _physics_process(delta: float) -> void:
 				spare_item = wrapi(spare_item+1,0,SPARES.size())
 				notice_time = 0
 		if Input.is_action_just_pressed("move_up"):
+			deferred_loaves=0
 			trade_count=1
 			notice_time=0.0
 			shop_selection = wrapi(shop_selection - 1, first, 11)
 		if Input.is_action_just_pressed("move_down"):
+			deferred_loaves=0
 			trade_count=1
 			notice_time=0.0
 			shop_selection = wrapi(shop_selection + 1, first, 11)
@@ -870,6 +879,7 @@ func _game_state() -> Dictionary:
 
 func _apply_game_state(state: Dictionary) -> void:
 	trade_count=1
+	deferred_loaves=0
 	for key in new_game_state:
 		if key=="seals":
 			seals.restore(state[key])
@@ -2450,6 +2460,7 @@ func _interact() -> void:
 		elif _near_resident(8,SHOP_DOOR,23):
 			return_stage = stage
 			shop_selection = 0
+			deferred_loaves = 0
 			trade_count = 1
 			notice_time = 0.0
 			book.greet("Niall",_day())
@@ -2528,12 +2539,13 @@ func _trade() -> void:
 	if shop_selection == -1:
 		if chapter.step!=Chapter.Step.REOPENED:
 			return
-		var list := orders.shopping(self)
+		var list := orders.shopping(self,deferred_loaves)
 		if list==Vector2i.ZERO:
 			_show_notice("No more ingredients needed for today's round")
 		elif _space(list.x+list.y) and _pay(orders.quote(self,list)):
 			flour_bags+=list.x
 			yeast+=list.y
+			deferred_loaves=0
 			_show_notice("Packed %d flour and %d yeast for the round" % [list.x,list.y])
 		return
 	if shop_selection < 3 and not _space(trade_count):
@@ -3300,7 +3312,7 @@ func _draw_shop_menu() -> void:
 		"Leave shop"
 	]
 	if extra:
-		items.push_front(orders.shopping_label(self))
+		items.push_front(orders.shopping_label(self,deferred_loaves))
 	if shop_selection in LOT_ROWS and trade_count>1:
 		var names:=["Flour","Yeast","Seed","Bread","Trout","Berries","Wood","","","Jam"]
 		var held: Array=[flour_bags,yeast,seeds,loaves,fish,berries,wood,0,0,jam]
@@ -3314,6 +3326,9 @@ func _draw_shop_menu() -> void:
 	var guide := "Up / Down to choose   •   Interact to confirm"
 	if shop_selection==-1:
 		guide="Buy only what's missing for today's deliveries"
+		var missing := orders.shopping(self)
+		if maxi(missing.x,missing.y)>1:
+			guide="Left / Right   Loaves to supply    •    "+("A" if input_hint.begins_with("Stick") else "E")+"   Buy"
 	if shop_selection == 7:
 		guide = "Left / Right   Change ingredient"
 	if shop_selection in LOT_ROWS:

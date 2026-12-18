@@ -115,7 +115,7 @@ The cottage oven uses one flour and one yeast per loaf, up to your current batch
 
 The cupboard above the rug and the chest left of the burner share 20 spaces, plus 20 per cottage repair. Select an item and press Right to store or Left to take, then E / A for one or J / X for a stack. Berries transfer directly between storage and your wheelbarrow.
 
-After Maeve reopens the café, check **J / X** for the cost of today’s outstanding bread orders. At Niall’s shop press **Up** from flour and **E / A** to buy all missing flour and yeast at normal prices. The shopping list counts the backpack, cupboard and loaves in the oven. Mill your wheat first to save three coins per bag.
+After Maeve reopens the café, check **J / X** for the cost of today’s outstanding bread orders. At Niall’s shop press **Up** from flour and **E / A** to buy all missing flour and yeast at normal prices. If money or bag space is tight, use **Left / Right** before confirming to supply just one or two loaves. The shopping list counts the backpack, cupboard and loaves in the oven. Mill your wheat first to save three coins per bag.
 
 Use the pot just left of the kitchen oven to simmer three loads of blackberries for 15 seconds. Collect the jar and sell it to Niall for nine coins. You can also sell fresh berries for two coins each. At two hearts, Maeve offers 20 coins for a loaf and a jar of jam. Bring the first order any day and repeat it on Sundays. After three orders, Granny’s recipe reduces the cost to two berry loads per jar. Rosie also accepts a jar instead of three fresh berry loads at the Willow Bank picnic. Cooking uses carried ingredients first and then stored stock. Your delivery van from Eastshore Motors is separate from the staff fleet.
 
