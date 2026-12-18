@@ -38,7 +38,7 @@ const LINES := [
 	"That ferry of yours has a grand wee engine. Heard her cough from here. Mind, that might've been Seamus.",
 	"That cat on the counter owns the place. I'm just here to open tins and sign things.",
 	"Have ye seen a sheep with a blue ribbon? If she asks, I'm away home.",
-	"That's my sheep Rory's after. She got first in the show and now she won't walk anywhere.",
+	"That's my sheep Rory's after. Ever since the show she thinks every street's a parade ring.",
 	"Come in out of the cold. Have a wee sit down and we'll get you feeling yourself again.",
 	"Your grandad was our first volunteer driver. Took him three trips to realise the handbrake was on.",
 	"I brought a book for the waiting room in 1978. I'm here to renew it.",
@@ -110,6 +110,8 @@ static func prompt(g) -> String:
 	for i in 3:
 		if g.player.distance_to(DOORS[i])<23:
 			return "Enter "+TITLES[i]
+	if g.ewe_step==1 and g.player.distance_to(ewe_pose(g)[0])<25:
+		return "Call the champion"
 	for i in range(9,15):
 		if g.player.distance_to(position(i,g.minutes))<28:
 			return "Talk to "+NAMES[i]
@@ -117,6 +119,36 @@ static func prompt(g) -> String:
 
 
 const SESSION := "The Last Crossing"
+const EWE := "First in Her Class"
+const SHIFT_CHAT := [
+	["There's a man at the door waiting on us opening. It's Hugh. He's got the key.","If you're heading for the last boat, would ye take that glass back out of your pocket?"],
+	["I practise before the place fills up. You can hear where the floorboards join in.","Give me a minute to tune up. Hugh's been hanging his coat on the fiddle again."],
+	["I've the paper read and the racing circled. Now if I could only find my glasses.","I've kept that stool for you. Mind the short leg."],
+	["First appointment was a tortoise. Left home last night, apparently.","Last call's a budgie with a sore throat. I'm to ring back when he's finished the match."],
+	["I took a half day to come here. Should've said which half.","I'm away as soon as I get my good wellies back."],
+	["There's tea in the flask. Hold the lid level or you'll scald your thumb.","Rory's offered me a lift. I'll wait and see if the van starts first."],
+	["First boat in? I can tell by the colour of ye.","That's me nearly finished. Just the house calls up the hill."],
+	["I'll take the long way round today. The wee ones love to see the minibus going past.","I've a blanket on the back seat for the last run. Gets fierce cold by the water."],
+	["I keep my place with an old ferry ticket. Threepence it cost.","One more chapter and I'll go home. I said that at half two."]
+]
+const AFTER_SHOW := [
+	["Bridie's here for a check-up. She's brought the rosette in case I forget who she is.","Agnes had to take the mirror down. Bridie was blocking the door."],
+	["Second place went to a man in a tie. I'm wearing two next year.","I've been practising my show voice. Cleared the entire street of pigeons."],
+	["I let her keep the ribbon. The cup's mine. I keep my clothes pegs in it.","I've entered Rory next year. If I can get him brushed."]
+]
+const PARADE := [Vector3(2220,840,7),Vector3(2340,840,8),Vector3(2300,840,4)]
+
+
+static func ewe_pose(g) -> Array:
+	return Walk.follow(PARADE,g.minutes,23.0,Vector2.LEFT)
+
+
+static func ewe_entry(g) -> Array:
+	if g.ewe_step==1:
+		return [EWE,"Call the champion on Market Street",false,"Look for a blue ribbon between the vets and Harbour Surgery. Give her a proper introduction."]
+	if g.ewe_step==2:
+		return [EWE,"Tell Agnes at Eastshore Vets",false,"Agnes is on the right in the waiting room. Tell her whose name was on the ribbon."]
+	return [EWE,"Agnes shared the prize money.",true,"Agnes won best turned-out shepherd. Bridie got the ribbon."]
 
 
 static func order_due(g) -> bool:
@@ -180,6 +212,17 @@ static func speak(g, i: int, chat_only := false) -> void:
 		line=WET_LINES[i-9]
 	elif g.book.hearts.get(name,0)>=3 and day%2==1:
 		line = NOTES[i]
+	elif i<9 and g.book.last.has(name):
+		line=SHIFT_CHAT[i][int(fposmod(g.minutes,1440)>=960)]
+	if i in [3,4,5]:
+		if g.ewe_step==1:
+			line=["Try announcing first prize. Rory's been out there going ‘Here, sheep’ for an hour.",
+				"Between here and the surgery. Blue ribbon, big notions. Give her the full cattle show treatment.",
+				"Bridie? She likes a crowd. Give her a big introduction and she'll come trotting over."][i-3]
+		elif g.ewe_step==2:
+			line="See Agnes over there? Go on, tell her what it says on the ribbon."
+		elif g.ewe_step==3 and (i!=3 or day%2==0):
+			line=AFTER_SHOW[i-3][day%2]
 	if name=="Aoife" and g.letters.step==5:
 		line=["I caught myself waving to the pansies as the boat came in. Then I saw Ciaran on the pier waving back with both hands.","I put Mam's drawing in the shop window. Three folk have asked for a copy. I'll need a bigger box of crayons."][day%2]
 	if name=="Ciaran" and g.letters.step==5:
@@ -208,10 +251,9 @@ static func speak(g, i: int, chat_only := false) -> void:
 			line="That's his writing! Come over and show me the page. We'll try those last notes together."
 	if name=="Hugh" and g.book.close_to(name):
 		line="See the old benches out the back? Your grandad made those out of ferry planks. Kelly's putting them by for your jobs. Mind the chewing gum."
-	if chat_only:
-		var seasonal: String = g.festival.chat(g,name)
-		if seasonal!="":
-			line=seasonal
+	var seasonal: String = g.festival.chat(g,name) if chat_only else ""
+	if seasonal!="":
+		line=seasonal
 	if i==6 and g.health<100:
 		g.health=100
 		line="There ye are, back on your feet. Keep a few logs by the stove for the cold nights."
@@ -221,6 +263,17 @@ static func speak(g, i: int, chat_only := false) -> void:
 			line="Five coins for the boat. And a tip from your grandad. Water a fresh stump within two days and it'll grow back a week early."
 		if name=="Hugh":
 			line="Five coins for the boat. And I've left the old pub benches at Kelly's. They'll knock a log off each timber order for ye."
+	elif i==4 and g.ewe_step==0 and seasonal=="":
+		g.ewe_step=1
+		line="Bridie's doing laps between here and the surgery. Blue ribbon on her. Would ye call her over like you're announcing first prize?"
+		g._show_notice("New quest   •   "+EWE)
+	elif i==5 and g.ewe_step==2 and seasonal=="":
+		g.ewe_step=3
+		g.coins+=8
+		if g.tracked==EWE:
+			g.tracked=""
+		line="Aye, I won best turned-out shepherd. She ate the pin off my coat and wore the ribbon home. Here, half the winnings for ye."
+		g._show_notice(EWE+"   •   +8 coins")
 	elif i==0:
 		g.book.greet(name,day)
 		if order_due(g):
@@ -250,6 +303,10 @@ static func performance(g, beat: Array, pan: float) -> void:
 
 
 static func street_action(g, action: String) -> bool:
+	if action=="Call the champion" and g.ewe_step==1:
+		g.ewe_step=2
+		g._talk("BRIDIE","‘And first prize goes to…’ She bows so low you can read the ribbon. Best Turned-Out Shepherd. Agnes! Better tell her at the vets.")
+		return true
 	for i in 3:
 		if action=="Enter "+TITLES[i]:
 			g._enter(g.Room.PUB+i)
@@ -302,8 +359,49 @@ static func draw(g) -> void:
 		g.draw_string(ThemeDB.fallback_font,d+Vector2(19,2),["PUB","VET","GP"][i],HORIZONTAL_ALIGNMENT_CENTER,18,7,g.GOLD)
 
 
+static func draw_ewe(g, pose: Array) -> void:
+	var at: Vector2=pose[0]
+	var bow: int=3 if g.speaker=="BRIDIE" and g.conversation!="" else 0
+	var flip: bool=pose[1].x<0
+	if bow:
+		# Face the caller and leave enough room for the ribbon to show.
+		flip=g.player.x<=at.x
+		at.x=g.player.x+(24 if flip else -24)
+	var stride := int(pose[2]/5.0)%2
+	g.draw_rect(Rect2(at-Vector2(10,2),Vector2(20,3)),Color("35294055"))
+	for x in [-7,-4,3,6]:
+		g.draw_rect(Rect2(at+Vector2(x,-6),Vector2(2,6-stride)),Color("392939"))
+		stride=1-stride
+	var palette := {"x":Color("392939"),"w":Color("fff6db"),"s":Color("d9bb99"),"f":Color("655062"),"b":Color("2152bc"),"l":Color("65ccff"),"p":Color("ffac95")}
+	g._sprite_pixels(g,at-Vector2(12,16+stride),[
+		"......xxxx.xxx......",
+		"...xxxwwwwxwwwxxx...",
+		"..xwwwwwwwwwwwwwwx..",
+		".xwwwwwwwwwwwwwwwwx.",
+		".xwwswwwwswwwwswwwx.",
+		"xwswwsswwwwwsswwswx.",
+		"xwswwwwwwwwwwwwwwsx.",
+		".xxswwwwwwwwwwwwssx.",
+		"..xsswwsswwwwsssssxx",
+		"...xxssssssssssssxx.",
+		".....xxxxxxxxxxxx..."],palette,flip)
+	g._sprite_pixels(g,at+Vector2(-14 if flip else 2,-16+bow-stride),[
+		"....xxxxx...",
+		"...xwwwwwx..",
+		"xxxxwswwsxxx",
+		"xpfxxxxxxfpx",
+		".xxxfffwfxx.",
+		"..blxffxfxx.",
+		".blbbxfffppx",
+		"..blbxxxxxx.",
+		".bb.b......."],palette,flip)
+
+
 static func draw_walkers(g) -> void:
 	var view: Rect2 = g._visible_area().grow(40)
+	var ewe := ewe_pose(g)
+	if view.has_point(ewe[0]):
+		draw_ewe(g,ewe)
 	for i in range(9,15):
 		var pose := Walk.pose(i+10,g.minutes)
 		if view.has_point(pose[0]):

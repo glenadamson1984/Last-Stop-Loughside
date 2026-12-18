@@ -51,6 +51,7 @@ func test() -> void:
 	routines()
 	outings()
 	eastshore()
+	prize_ewe()
 	pub_session()
 	await school_bell()
 	restoration()
@@ -447,6 +448,41 @@ func outings() -> void:
 	g._interact()
 	verify(not g.VillageLife.wet_day(86))
 	print("PASS weekend and rainy day visits, connected routes, rain conversation and reload")
+
+
+func prize_ewe() -> void:
+	g._apply_game_state(g.new_game_state)
+	g.screen=g.Screen.PLAY
+	g.stage=g.Stage.EXPLORE
+	g.cafe_open=true
+	g.legacy.step=g.legacy.Step.HOME
+	g.docked_berth=g.EAST_BERTH
+	g.ferry=g.EAST_BERTH
+	g.minutes=510
+	g.player=g.Town.DOORS[1]
+	g.Town.speak(g,4,true)
+	verify(g.ewe_step==1)
+	g._interact()
+	g.tracked=g.Town.EWE
+	reload_game()
+	for minute in range(480,1201,4):
+		g.minutes=minute
+		g.player=g.Town.ewe_pose(g)[0]
+		verify(g._can_walk(g.player) and g._goal_position()==g.player)
+	g._interact()
+	verify(g.ewe_step==2)
+	g._interact()
+	reload_game()
+	verify(g._goal_position()==g.Town.DOORS[1])
+	var purse: int=g.coins
+	g.Town.speak(g,5)
+	verify(g.ewe_step==3 and g.tracked=="" and g.coins==purse+8)
+	g._interact()
+	reload_game()
+	g.Town.speak(g,5)
+	verify(g.Town.ewe_entry(g)[2] and g.coins==purse+8)
+	g._interact()
+	print("PASS Bridie's route, saved clue and one-time prize")
 
 
 func eastshore() -> void:

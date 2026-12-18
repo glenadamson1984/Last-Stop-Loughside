@@ -201,6 +201,8 @@ func quests(g) -> Array:
 	if g.cafe_open:
 		first = "Maeve received Grandad's flour."
 	entries.append(["First crossing",first,g.cafe_open,""])
+	if g.ewe_step:
+		entries.append(Town.ewe_entry(g))
 	if g.legacy.pending():
 		entries.append([g.legacy.NAME,g.legacy.GOALS[g.legacy.step],false,g.legacy.HINTS[g.legacy.step]])
 		return entries
@@ -285,6 +287,8 @@ func quests(g) -> Array:
 
 
 func category(g, title: String) -> String:
+	if title==Town.EWE:
+		return "EASTSHORE    /    AGNES"
 	if title==g.library.TITLE:
 		return "EASTSHORE    /    MABEL"
 	if title==g.coast_trip.window.TITLE:
@@ -343,6 +347,8 @@ func category(g, title: String) -> String:
 
 
 func benefit(g, title: String) -> String:
+	if title==Town.EWE:
+		return "Eight coins from the show purse"
 	if title==g.library.TITLE:
 		return "10 coins and four stories to collect"
 	if title==g.coast_trip.window.TITLE:
@@ -428,6 +434,8 @@ func benefit(g, title: String) -> String:
 
 
 func current(g) -> String:
+	if g.tracked==Town.EWE and g.ewe_step in [1,2]:
+		return Town.EWE
 	if g.legacy.pending():
 		return g.legacy.NAME
 	if g.pin > 0:
@@ -569,7 +577,7 @@ func handle(g) -> void:
 			prior = [g.pin,g.mournes.tracking,g.tracked,row,page]
 			g.pin = 0
 			g.mournes.tracking = title if g.mournes.active(title) else ""
-			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.library.TITLE,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,g.petition.TITLE] else ""
+			g.tracked = title if title in [g.orders.TIN,g.fog.TITLE,g.letters.TITLE,g.penny.TITLE,g.tape.TITLE,g.catches.TITLE,g.sunday.TITLE] or title in g.festival.TASKS or title in ["Bread round","The Friday Post","Tea on Willow Bank",g.coast_trip.TITLE,g.coast_trip.CALL,g.coast_trip.window.TITLE,g.Bell.TITLE,g.works.TITLE,g.fields.TITLE,g.fields.FRIEND,g.bakery.DOZEN,g.bakery.SLATE,g.kitchen.EARLY,g.library.TITLE,g.orders.BELLS,g.linen.TITLE,g.seals.TITLE,"The Missing Bar",g.bakery.griddle.TITLE,Town.SESSION,Town.EWE,g.petition.TITLE] else ""
 			open_page(g,"Map")
 			g.zoom_level = 1
 			g.preview_quest = true

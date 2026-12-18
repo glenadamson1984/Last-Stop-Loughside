@@ -2750,6 +2750,48 @@ func run() -> void:
 	await tap(KEY_R)
 	await tap(KEY_ESCAPE)
 	check(g.screen==g.Screen.PLAY and g.library.pages==1,"Read Mabel's first page")
+	await travel(Vector2(436,166))
+	await travel(g.EXIT)
+	await tap()
+	await travel(Vector2(2640,275))
+	await travel(Vector2(1950,275))
+	await travel(Vector2(1950,821))
+	await travel(Vector2(2150,821))
+	for vet_guest in [4,5]:
+		await travel(g.Town.DOORS[1])
+		await tap()
+		check(g.room==g.Room.VET,"Enter Eastshore Vets")
+		for tick in 240:
+			var vet_point: Vector2=g.Town.indoor(vet_guest,g.minutes)[0]
+			if g.inside.distance_to(vet_point)<14 and g.Town.contact(g)==vet_guest:
+				break
+			steer(g.inside.direction_to(vet_point))
+			await frame()
+		steer(Vector2.ZERO)
+		var show_purse: int=g.coins
+		await tap()
+		if vet_guest==5:
+			check(g.ewe_step==3 and g.coins==show_purse+8,"Share Agnes's prize money")
+			await shot("agnes")
+			await tap()
+			break
+		check(g.ewe_step==1,"Take Rory's request")
+		await tap()
+		await travel(g.EXIT)
+		await tap()
+		await travel(Vector2(2150,840))
+		for tick in 300:
+			var champion: Vector2=g.Town.ewe_pose(g)[0]
+			if g.player.distance_to(champion)<22:
+				break
+			steer(g.player.direction_to(champion))
+			await frame()
+		steer(Vector2.ZERO)
+		await tap()
+		check(g.ewe_step==2,"Read Bridie's ribbon")
+		await shot("bridie")
+		await tap()
+		await travel(Vector2(2150,840))
 	RenderingServer.render_loop_enabled=true
 	g.set_physics_process(false)
 	g.sound.stop_all()

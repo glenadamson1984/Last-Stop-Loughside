@@ -83,6 +83,8 @@ The **Calendar** shows all 112 days, birthdays, wet mornings and festivals. Use 
 
 Follow the road west from Niall's shop to your cottage. The northern trail leads into Hazel Wood and the western loop passes more berry bushes. In Eastshore, turn south at the main crossroads to reach Market Square. Visit The Copper Hare, Eastshore Vets and Harbour Surgery. Approach the counter or visitors and press **E / A**. Dr Dev can restore your health.
 
+Ask Rory on the left at Eastshore Vets about **First in Her Class**. Find the blue ribbon on Market Street, call the champion with E / A and take the news back to Agnes. Tracking the quest follows the sheep as she moves.
+
 At two hearts with Dr Dev or Mabel, ask Mabel at Harbour Surgery about **Overdue Since 1978**. Return the book to the blue box on the right inside Eastshore Primary, even outside class hours. Match the stamps with left and right and E / A. Read the first page immediately, then return every seven days for the next story.
 
 Six children walk to Eastshore Primary from 08:00 on school days and walk home from 15:00. Visit the classroom at the east end of the main road. During **The Empty Crossing**, collect the six accounts in class from 09:00 to 15:00. A green tick on an exercise book marks a signature. Talk to the children again to hear what they think of the council review. On weekends and festival days, the school shows when lessons resume.

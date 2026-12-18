@@ -19,6 +19,7 @@ const PICNIC := preload("res://art/tea.png")
 var orders := RoundBook.new()
 var linen := preload("res://linen_round.gd").new()
 var library := preload("res://travelling_library.gd").new()
+var ewe_step := 0
 var seals := preload("res://seal_watch.gd").new()
 const LoughLife := preload("res://lough_life.gd")
 const WHEELHOUSE := preload("res://art/wheelhouse.png")
@@ -804,6 +805,7 @@ func _game_state() -> Dictionary:
 		"berries": berries, "van_owned": van_owned, "driving": driving,
 		"linen":linen.save(),
 		"library":library.save(),
+		"ewe_step":ewe_step,
 		"seals":seals.save(),
 		"van": van, "van_facing":van_facing, "mileage": mileage, "conversation": conversation, "speaker": speaker,
 		"chapter": chapter.serialise(), "orders": orders.serialise(), "lost_step": int(lost.step), "post": post.serialise(), "chops": woods.hits.duplicate(), "felled": woods.felled,
@@ -2073,7 +2075,7 @@ func _objective_berth() -> Vector2:
 		return EAST_BERTH
 	if book.current(self)==petition.TITLE:
 		return petition.route(self)[0]
-	if tracked==library.TITLE:
+	if tracked in [library.TITLE,Town.EWE]:
 		return EAST_BERTH
 	if tracked==Town.SESSION:
 		return WEST_BERTH if loaves<2 else EAST_BERTH
@@ -2155,6 +2157,8 @@ func _chapter_goal(remote := false) -> Vector2:
 		return COTTAGE_DOOR if loaves<2 else Town.DOORS[0]
 	if tracked==library.TITLE:
 		return Civic.SCHOOL if library.step else Town.DOORS[2]
+	if tracked==Town.EWE:
+		return Town.ewe_pose(self)[0] if ewe_step==1 else Town.DOORS[1]
 	if tracked==kitchen.EARLY:
 		return COTTAGE_DOOR
 	if tracked==bakery.SLATE:
@@ -3839,6 +3843,8 @@ func _draw_hud() -> void:
 				objective=Town.order_goal(self)
 			elif tracked==library.TITLE:
 				objective=library.entry(self)[1]
+			elif tracked==Town.EWE:
+				objective=Town.ewe_entry(self)[1]
 			elif tracked==kitchen.EARLY:
 				objective="Talk to Laura in the cottage"
 			elif tracked==bakery.SLATE:
@@ -3919,6 +3925,8 @@ func _draw_hud() -> void:
 		elif room>=Room.PUB:
 			objective = Town.TITLES[room-Room.PUB]
 			detail = "Walk to the counter or a visitor  •  Exit on red mat"
+			if room==Room.VET and ewe_step==2:
+				detail="Tell Agnes on the right about the ribbon"
 			if festival.today(self)==1 and festival.step in [1,2,3]:
 				objective=festival.objective(self)
 				detail="Look for the red parcel   •   Exit on red mat"
