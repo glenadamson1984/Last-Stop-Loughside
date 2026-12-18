@@ -2374,6 +2374,11 @@ func festival_rest() -> void:
 	g.set_physics_process(true)
 	await pad(JOY_BUTTON_Y)
 	verify(g.season_prompt and g._festival_stop()==82)
+	verify(g._birthday_stop()==64)
+	await key(KEY_M)
+	verify(g._day()==64 and not g.map_open and not g.season_prompt and g._sleep_note(65).contains("Laura"))
+	g.wake_fade=0
+	await pad(JOY_BUTTON_Y)
 	await pad(JOY_BUTTON_X)
 	verify(g._day()==82 and g.festival.today(g)==0 and not g.journal_open and g._festival_stop()==-1)
 	g.lost.step=g.Lost.Step.HOME
@@ -2386,6 +2391,13 @@ func festival_rest() -> void:
 	verify(g.season_prompt and g._day()==84)
 	await key(KEY_J)
 	verify(g._day()==108 and g.festival.today(g)==1 and g._festival_stop()==120)
+	g.wake_fade=0
+	await pad(JOY_BUTTON_Y)
+	verify(g._birthday_stop()==109)
+	await pad(JOY_BUTTON_BACK)
+	verify(g._day()==109 and g.Calendar.due(g,"Joshua") and not g.map_open)
+	g.book.wishes["Joshua"]=109
+	verify(not g._sleep_note(110).contains("Joshua"))
 	g.wake_fade=0
 	await pad(JOY_BUTTON_Y)
 	await pad(JOY_BUTTON_X)

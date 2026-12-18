@@ -5281,6 +5281,11 @@ func _season_input() -> bool:
 		elif Input.is_action_just_pressed("journal") and _festival_stop()>=0:
 			season_prompt=false
 			_rest_until(_festival_stop()*1440.0+WAKE_TIME)
+		elif Input.is_action_just_pressed("chart"):
+			var birthday := _birthday_stop()
+			if birthday>=0:
+				season_prompt=false
+				_rest_until(birthday*1440.0+WAKE_TIME)
 		elif _waiting() and Input.is_action_just_pressed("interact"):
 			season_prompt = false
 			_rest_until(lost.ready_day()*1440.0 + WAKE_TIME)
@@ -5294,6 +5299,9 @@ func _season_input() -> bool:
 
 
 func _sleep_note(day: int) -> String:
+	var today := Calendar.birthday(_day())
+	if day>_day() and today in Family.NAMES and Calendar.due(self,today):
+		return "Still time to make a birthday card for "+today+" today."
 	var event := festival.today(self)
 	if day>_day() and event>=0:
 		if festival.step<5:
@@ -5345,8 +5353,22 @@ func _festival_stop() -> int:
 	return -1
 
 
+func _birthday_stop() -> int:
+	# Offer a family morning only if it comes before the next advertised stop.
+	var limit := _festival_stop()
+	if limit<0:
+		if not _waiting():
+			return -1
+		limit=lost.ready_day()
+	for day in range(_day()+1,limit):
+		if Calendar.birthday(day) in Family.NAMES:
+			return day
+	return -1
+
+
 func _draw_season_prompt() -> void:
 	var stop := _festival_stop()
+	var birthday := _birthday_stop()
 	var pad := input_hint.begins_with("Stick")
 	var target: String=SEASONS[Lost.SEASON[lost.step]] if _waiting() else "the next festival"
 	var wake := lost.ready_day() if _waiting() else stop
@@ -5357,7 +5379,8 @@ func _draw_season_prompt() -> void:
 	_label(Vector2(148,151),"Rest until "+target+"?",27,GOLD)
 	_paragraph(Vector2(148,194),"Wake at 07:00 on day %d of year %d, %d day%s from now. Daily orders and Friday collections in between will pass." % [wake%112+1,1+floori(wake/112.0),days,"" if days==1 else "s"],660,19)
 	var today := festival.today(self)
-	if today>=0 and (festival.step<5 or not festival.played and today in [0,1]):
+	var person := Calendar.birthday(_day())
+	if (person in Family.NAMES and Calendar.due(self,person)) or Family.supper_ready(self) or (today>=0 and (festival.step<5 or not festival.played and today in [0,1])):
 		_label(Vector2(148,264),_sleep_note(_day()+1),18,GOLD)
 	elif stop>=0 and stop%112==festival.DATES[festival.SPRING] and not _waiting():
 		_label(Vector2(148,264),"Pack one loaf, jam and berries for the judges in Market Square.",18,GOLD)
@@ -5369,7 +5392,10 @@ func _draw_season_prompt() -> void:
 		_label(Vector2(148,264),"No festival dates in between.",18,PauseBoard.MINT)
 	if stop>=0:
 		var event: String=festival.TITLES[festival.DATES.find(stop%112)]
-		_label(Vector2(148,314),("X" if pad else "J")+"   Wake for "+event+"   •   Day %d at 07:00"%(stop%112+1),20,PauseBoard.MINT)
+		_label(Vector2(148,296 if birthday>=0 else 314),("X" if pad else "J")+"   Wake for "+event+"   •   Day %d at 07:00"%(stop%112+1),19,PauseBoard.MINT)
+	if birthday>=0:
+		var option := ("View" if pad else "M")+"   Wake for "+Calendar.birthday(birthday)+"'s birthday   •   Day %d at 07:00"%(birthday%112+1)
+		_label(Vector2(148,326 if stop>=0 else 314),option,19,PauseBoard.MINT)
 	overlay.draw_line(Vector2(148,346),Vector2(812,346),GOLD,1)
 	if _waiting():
 		_label(Vector2(148,393),("A" if pad else "E")+"   Rest until "+target,19,IVORY)
