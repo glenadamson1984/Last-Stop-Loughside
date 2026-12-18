@@ -115,6 +115,24 @@ const LINES := [
 	"Me da's wrapped a bicycle in the hall. Says it's a book. With pedals.",
 	"I've kept my bell quiet all morning. The baby was asleep on the ferry."]
 ]
+const AFTER_CONCERT := [
+	[
+		"Did ye hear that last note come back across the lough? Rosie rang the shelter bell. We had a word with her on Tuesday.",
+		"I heard a wee squeak in the quiet bit. My turnip's got a mouse in it.",
+		"The eyes I put on the back worked. Nobody pinched a single sweet.",
+		"That spider sat through the whole tune on my sleeve. I think he liked the low notes.",
+		"Lost a tooth on the last note. Only the apple one, mind.",
+		"Tell me you heard the whistling after we stopped. There's no bins out on the water."
+	],
+	[
+		"We left a gap in the last verse for Willow Bank. There's only Rosie over there and she came in bang on time.",
+		"Miss says I can keep the low bell over Christmas. Mam wants a word with Miss.",
+		"I've put a bell on Granny's gate. If Santa goes there again at least we'll hear him.",
+		"Look at the very top of the tree. The angel's hat's over one eye. Just like my da after dinner.",
+		"I heard a bicycle bell in the chorus. Me da's away round the back looking very guilty.",
+		"The wee baby off the ferry slept through all five bells. Then I opened a sweet and up she sat."
+	]
+]
 var voices := 0
 var played := false
 var date := -1
@@ -398,6 +416,8 @@ func prompt(g) -> String:
 	if step==5:
 		if voices==31 and not played and by_child(g,SQUARE):
 			return "Conduct the school bells"
+		if played and by_child(g,SQUARE):
+			return "Talk to Erin"
 		return ""
 	if by_child(g,SQUARE):
 		return "Meet Erin" if step in [0,4] else "Ask Erin for a hint"
@@ -420,6 +440,12 @@ func interact(g) -> void:
 		spring_serve(g)
 		return
 	var i := singer(g)
+	if played and (i>=0 or by_child(g,SQUARE)):
+		var reply: String=AFTER_CONCERT[kind][i+1]
+		if i<0 and g.petition.renewed:
+			reply="We kept the last two notes for your grandad. Miss says we'll play them on the first school boat back. Imagine if we'd lost that boat."
+		g._talk(g.Civic.NAMES[i+1].to_upper(),reply)
+		return
 	if i>=0:
 		var line: String = LINES[kind][i]
 		if step==5 and not played:

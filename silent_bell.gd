@@ -76,6 +76,8 @@ static func interview(g, i: int) -> void:
 			g._show_notice("Witness tip   •   %d/3 for Constable Kerr"%lead_count(g))
 	elif g.petition.started and not g.petition.renewed and not g.petition.unsigned(i):
 		line=g.petition.FOLLOW_UP[i]
+	elif g.petition.school_reply(g,i)!="":
+		line=g.petition.school_reply(g,i)
 	elif g.festival.school_review(g,i)!="":
 		line=g.festival.school_review(g,i)
 	elif g.seals.voyages>0 and g._day()%3==g.seals.last%3:

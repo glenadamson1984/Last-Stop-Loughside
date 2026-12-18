@@ -9,16 +9,24 @@ const ACCOUNTS := [
 	"That's our shopping on the deck every Thursday. Does the council think the spuds swim?",
 	"My granny's on Willow Bank. On her birthday we took the whole cake across without losing a cherry.",
 	"Put down my brother too. He's only wee. He gets the boat to see Dr Dev.",
-	"I saw you bring the bread in the fog. You could smell the boat before you could see it.",
-	"I've drawn a wee picture of the ferry in case they've forgotten what one looks like."
+	"I drew the ferry. Sophie did the stripe with my red pencil. Will you ask them to send it back?",
+	"I wrote down what happened in the fog. We knew it was our boat. You could smell the bread before you could see it."
 ]
 const FOLLOW_UP := [
 	"If I play a tune at the meeting, will they listen? Mam says try asking them first.",
 	"Have ye been to Kelly's yard yet? Up the road by the garage and turn left. They can sign off the ferry.",
 	"I wrote mine twice. One for the council and one for Granny's fridge.",
 	"My wee brother wants to sign too. He's done a lovely scribble on the wall at home.",
-	"Keep the wee slips from the breakfast tin. You need three different days. I checked with Miss.",
-	"I drew the ferry going both ways. Just in case they think we all swim back."
+	"I drew the ferry going both ways. Just in case they think we all swim back.",
+	"Keep the wee slips from the breakfast tin. You need three different days. I checked with Miss."
+]
+const AFTER_VOTE := [
+	"Miss let me read the letter out at assembly. I got as far as ‘Service renewed’ and that was the last anybody could hear.",
+	"Me da took the long way home to see the timetable. He pretended he was checking the price of spuds.",
+	"Granny's coming over for my birthday now. She's bringing a cake. I'm to keep it level on the way back.",
+	"My wee brother got to pull the cord on the ferry. Scared the life out of himself. Wants another go.",
+	"Did they send our drawing back? I've kept the red pencil sharp for Sophie.",
+	"I've asked Miss if we can count the whole thing as our English homework. She's thinking about it."
 ]
 var started := false
 var names := 0
@@ -105,6 +113,15 @@ func sign(g, i: int) -> void:
 	if names==ALL:
 		note+=" That's all six of us now."
 	g._talk(g.Civic.NAMES[i].to_upper()+"  /  FERRY LOG",note)
+
+
+func school_reply(g, pupil: int) -> String:
+	# Keep the news in the classroom for a week, including across a year boundary.
+	if not renewed or not ending.has("day") or g._day()-int(ending.day) not in range(0,7):
+		return ""
+	if pupil==4 and framed:
+		return "Sophie put Cookie at the wheel! I knew there was somebody missing. I'll draw her a wee captain's hat at break."
+	return AFTER_VOTE[pupil]
 
 
 func ready(g) -> bool:

@@ -1965,7 +1965,19 @@ func festivals() -> void:
 		g._chat(4)
 		verify(g.conversation==f.CHAT["Rosie"][kind+2])
 		g._interact()
-		verify(f.played and f.prompt(g)=="" and g.tracked=="" and g.book.quests(g)[2][2])
+		verify(f.played and f.prompt(g)=="Talk to Erin" and g.tracked=="" and g.book.quests(g)[2][2])
+		var after_purse: int=g.coins
+		for pupil in 6:
+			g.player=f.SQUARE if pupil==0 else f.SQUARE+f.CHOIR[pupil-1]
+			g._interact()
+			verify(g.speaker==g.Civic.NAMES[pupil].to_upper() and g.conversation==f.AFTER_CONCERT[kind][pupil])
+			g._interact()
+		g.player=f.SQUARE
+		g.petition.renewed=true
+		g._interact()
+		verify("grandad" in g.conversation and g.coins==after_purse and f.voices==31)
+		g._interact()
+		g.petition.renewed=false
 		verify("Last chance" not in g._sleep_note(g._day()+1))
 	verify(g.book.hearts["Dr Dev"]==5)
 	verify(f.keepsakes==3 and g.book.hearts.get("Grace")==1)
@@ -2134,6 +2146,8 @@ func morning_ferry() -> void:
 		g.inside=g.Civic.DESKS[i]+Vector2(0,18)
 		verify(q.unsigned(i) and g._room_action().contains("sign"))
 		g._interact()
+		if i==4:
+			verify(g.speaker.begins_with("BEN") and "red pencil" in g.conversation)
 		g._interact()
 		verify(not q.unsigned(i))
 		verify(q.signed_count()==i+1)
@@ -2222,6 +2236,10 @@ func morning_ferry() -> void:
 	g._rest_until((g._day()+1)*1440+480)
 	reload_game()
 	verify(q.renewed and q.ending==summary and g.orders.due(4,g._day()))
+	for pupil in 6:
+		g.Bell.interview(g,pupil)
+		verify(g.conversation==q.AFTER_VOTE[pupil])
+		g._interact()
 	verify(g.coast_trip.action(g)=="Check the ferry timetable")
 	var older=q.save()
 	older.erase("framed")
@@ -2240,6 +2258,11 @@ func morning_ferry() -> void:
 	finish_scene("seventh_passenger")
 	reload_game()
 	verify(q.framed and q.ending==summary)
+	verify("Cookie" in q.school_reply(g,4))
+	var saved_minutes: float=g.minutes
+	g.minutes=(summary.day+7)*1440
+	verify(q.school_reply(g,4)=="")
+	g.minutes=saved_minutes
 	verify("storage bin" in q.entry(g)[3] and not "Sophie" in q.entry(g)[3])
 	g.inside=g.kitchen.BIN+Vector2(0,14)
 	verify(g.Family.by_picture(g) and g._room_action()=="Open storage bin")
