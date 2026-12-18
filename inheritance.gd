@@ -3,11 +3,13 @@ extends RefCounted
 enum Step { LOCKED, LETTER, KEY, NOTE, HOME }
 const DESK := Vector2(356,114)
 const POCKET := Rect2(93,56,755,54)
+const KEY_PANEL := Rect2(150,160,658,218)
 const NAME := "The cottage key"
 const GOALS := ["Take Maeve the flour","Grandad's envelope","Unlock Grandad's cottage","Read the note on the table","The cottage is yours"]
 const HINTS := ["Maeve is waiting at the café across the lough.","Press B to open your backpack. Look in the top pocket for Grandad’s envelope.","Sail to West Pier. Follow the road west and turn north to the cottage door.","There is a folded note on the table to the right of the stove.","Keep the ferry running and make a living from Grandad's oven."]
 var step := Step.LOCKED
 var drop := 0.0
+var showing_key := false
 var reading := false
 var clicked := false
 
@@ -15,6 +17,7 @@ var clicked := false
 func restore(value: int) -> void:
 	step = clampi(value,Step.LOCKED,Step.HOME)
 	drop = 0.0
+	showing_key = false
 	reading = false
 	clicked = false
 
@@ -27,9 +30,11 @@ func open(g) -> void:
 	clicked = false
 	if step == Step.LETTER:
 		step = Step.KEY
+		showing_key = true
 		drop = 0.85
 		g.sound.play("bell",0.35)
 	elif step == Step.KEY:
+		showing_key = false
 		drop = 0
 		g.bag_open = false
 	elif step == Step.HOME:
@@ -47,7 +52,7 @@ func draw_pocket(g, pad: bool) -> void:
 	o.draw_circle(p+Vector2(22,14),5,Color("#b54438"))
 	var verb := "Open Envelope"
 	if step==Step.KEY:
-		verb = "Take key"
+		verb = "Take key" if showing_key else "Back to game"
 		draw_key(o,Vector2(185,84))
 	elif step==Step.HOME:
 		verb = "Read again"
@@ -59,10 +64,10 @@ func draw_pocket(g, pad: bool) -> void:
 	if step==Step.LETTER:
 		prompt="2) "+button+" - "+verb
 	g._label(Vector2(578,90),prompt,18,g.GOLD)
-	if step == Step.KEY:
+	if showing_key:
 		var t := 1.0-drop/0.85
-		o.draw_rect(Rect2(150,160,658,218),g.INK)
-		o.draw_rect(Rect2(150,160,658,218),g.GOLD,false,2)
+		o.draw_rect(KEY_PANEL,g.INK)
+		o.draw_rect(KEY_PANEL,g.GOLD,false,2)
 		draw_key(o,Vector2(451,176+65*t*t))
 		g._label(Vector2(249,303),"This must be Grandad's cottage key.",25)
 		g._label(Vector2(337,345),"A   Take the key" if pad else "E   Take the key",19,g.GOLD)

@@ -469,8 +469,8 @@ func _input(event: InputEvent) -> void:
 		if book.page=="Calendar":
 			Calendar.click(self,event.position)
 			return
-	if bag_open and not catches.opened and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and legacy.POCKET.has_point(event.position):
-		legacy.clicked = true
+	if bag_open and not catches.opened and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		legacy.clicked = legacy.POCKET.has_point(event.position) or (legacy.showing_key and legacy.KEY_PANEL.has_point(event.position))
 	if event is InputEventMouseMotion and (map_open or book.page=="Map") and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		chart.pan(self,-event.relative)
 		_redraw()
@@ -555,6 +555,12 @@ func _physics_process(delta: float) -> void:
 			return
 	if screen == Screen.PLAY and not _dialogue_open() and not map_open:
 		if not journal_open:
+			if bag_open and legacy.showing_key:
+				legacy.drop = maxf(0,legacy.drop-delta)
+				if legacy.clicked or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game"):
+					legacy.open(self)
+				_redraw()
+				return
 			if bag_open and (catches.opened or Input.is_action_just_pressed("journal")):
 				if Input.is_action_just_pressed("journal") or Input.is_action_just_pressed("bag") or Input.is_action_just_pressed("pause_game"):
 					catches.opened=not catches.opened
@@ -569,7 +575,6 @@ func _physics_process(delta: float) -> void:
 				_redraw()
 				return
 			if bag_open:
-				legacy.drop = maxf(0,legacy.drop-delta)
 				if legacy.clicked or Input.is_action_just_pressed("interact"):
 					legacy.open(self)
 				else:
@@ -2782,7 +2787,8 @@ func _draw_contents() -> void:
 			catches.draw(self)
 			return
 		Kit.backpack(overlay, _items(), berries, equipped, input_hint.begins_with("Stick"),legacy.step>0,sunday.recipe())
-		_label(Vector2(685,475),"X   Catch book" if input_hint.begins_with("Stick") else "J   Catch book",16,GOLD)
+		if not legacy.showing_key:
+			_label(Vector2(685,475),"X   Catch book" if input_hint.begins_with("Stick") else "J   Catch book",16,GOLD)
 		if legacy.step>0:
 			legacy.draw_pocket(self,input_hint.begins_with("Stick"))
 		return

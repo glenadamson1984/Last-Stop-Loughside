@@ -2636,8 +2636,14 @@ func full_backpack() -> void:
 	verify(g.bag_open)
 	await pad(JOY_BUTTON_A)
 	verify(g.legacy.step==g.legacy.Step.KEY and g._used()==20)
+	verify(g.legacy.showing_key)
+	await pad(JOY_BUTTON_X)
+	verify(not g.catches.opened and g.legacy.showing_key)
 	await pad(JOY_BUTTON_A)
-	verify(not g.bag_open)
+	verify(not g.bag_open and not g.legacy.showing_key)
+	await pad(JOY_BUTTON_B)
+	verify(g.bag_open and not g.legacy.showing_key)
+	await pad(JOY_BUTTON_B)
 	g.room = g.Room.OUTSIDE
 	g.player = g.COTTAGE_DOOR
 	await pad(JOY_BUTTON_A)
@@ -2661,8 +2667,11 @@ func full_backpack() -> void:
 	await physics_frame
 	await physics_frame
 	verify(g.legacy.step==g.legacy.Step.KEY)
-	await key(KEY_E)
-	verify(not g.bag_open)
+	click.position=g.legacy.KEY_PANEL.get_center()
+	g._input(click)
+	await physics_frame
+	await physics_frame
+	verify(not g.bag_open and not g.legacy.showing_key)
 	print("PASS full backpack, controller and mouse key, letter and reread")
 
 
