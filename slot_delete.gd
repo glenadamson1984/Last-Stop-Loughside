@@ -8,6 +8,15 @@ var expected := ""
 var confirm := false
 
 
+func summary(g, index: int, at: Vector2, width: int) -> void:
+	var lines: PackedStringArray=g.slot_labels[index].split("\n")
+	if lines.size()==1:
+		g.PauseBoard.fit(g,at,lines[0],width,18,g.IVORY)
+		return
+	g.PauseBoard.fit(g,at-Vector2(0,10),lines[0],width,17,g.IVORY)
+	g.PauseBoard.fit(g,at+Vector2(0,10),lines[1],width,15,Color("#b2e2d6"))
+
+
 func button(i: int) -> Rect2:
 	return Rect2(697,159+56*i,102,36)
 
@@ -89,7 +98,7 @@ func draw(g) -> void:
 	o.draw_rect(Rect2(174,118,612,304),g.INK)
 	o.draw_rect(Rect2(174,118,612,304),g.GOLD,false,2)
 	g._label(Vector2(228,174),"Delete Slot %d?" % (slot+1),28,g.GOLD)
-	g.PauseBoard.fit(g,Vector2(228,220),g.slot_labels[slot],509,20,g.IVORY)
+	summary(g,slot,Vector2(228,220),509)
 	g._label(Vector2(228,264),"All progress in this slot will be lost. This can't be undone.",17,RED)
 	o.draw_rect(KEEP,g.PauseBoard.SELECTED if not confirm else g.PauseBoard.PANEL)
 	o.draw_rect(REMOVE,Color("#843e3a") if confirm else Color("#452d33"))

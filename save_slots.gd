@@ -17,7 +17,9 @@ func read_slot(slot: int, defaults: Dictionary) -> Dictionary:
 	if config.get_value("save", "version", 0) != FORMAT_VERSION:
 		return {}
 	var state: Variant = config.get_value("save", "state", {})
-	if not state is Dictionary:
+	# A truncated file can still have a valid version header. Never open it
+	# as a brand new game that could overwrite the original slot.
+	if not state is Dictionary or state.is_empty():
 		return {}
 
 	var loaded := defaults.duplicate()
@@ -26,6 +28,8 @@ func read_slot(slot: int, defaults: Dictionary) -> Dictionary:
 		if typeof(value) != typeof(defaults[key]):
 			return {}
 		loaded[key] = value
+	if not is_finite(loaded.minutes) or loaded.minutes<0:
+		return {}
 	return loaded
 
 

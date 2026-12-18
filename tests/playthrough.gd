@@ -2211,7 +2211,7 @@ func morning_ferry() -> void:
 	var summary=q.ending.duplicate()
 	verify(summary.day==g._day() and summary.repairs>=2)
 	g._refresh_slots()
-	verify("Story complete" in g.slot_labels[1])
+	verify("Story complete" in g.slot_labels[1] and "See Sophie" in g.slot_labels[1])
 	var funds=g.coins
 	var pos=g.player
 	g.screen=g.Screen.PAUSE
@@ -2653,8 +2653,13 @@ func full_backpack() -> void:
 func delete_saves() -> void:
 	var state=g.new_game_state.duplicate(true)
 	state.player_name="Test save"
+	state.minutes=222.0*1440+559
 	verify(g.saves.write_slot(2,state)==OK)
 	g._refresh_slots()
+	verify("Winter 111   •   Year 2   •   09:19" in g.slot_labels[2])
+	var spring=state.duplicate(true)
+	spring.minutes=224.0*1440+480
+	verify("Spring 1   •   Year 3   •   08:00" in g._slot_summary(spring))
 	g.menu_row=2
 	await key(KEY_DELETE)
 	verify(g.deletion.slot==2 and not g.deletion.confirm)
@@ -2689,6 +2694,16 @@ func delete_saves() -> void:
 	verify(not g.saves.has_slot(2) and g.saves.read_slot(0,g.new_game_state).player_name=="Orla")
 	verify(g.saves.delete_slot(-1,"x")==ERR_INVALID_PARAMETER)
 	verify(g.saves.delete_slot(4,"x")==ERR_INVALID_PARAMETER)
+	for damaged in [{},{"minutes":-1.0}]:
+		verify(g.saves.write_slot(2,damaged)==OK)
+		g._refresh_slots()
+		verify(g.slot_labels[2]=="Save unavailable")
+		var fingerprint=g.saves.fingerprint(2)
+		g.menu_row=2
+		await key(KEY_E)
+		verify(g.screen==g.Screen.SLOTS and g.saves.fingerprint(2)==fingerprint)
+		verify(g.saves.delete_slot(2,fingerprint)==OK)
+	g._refresh_slots()
 	g.menu_row=0
 	print("PASS save deletion, cancel, changed file, empty slot, mouse and controller")
 

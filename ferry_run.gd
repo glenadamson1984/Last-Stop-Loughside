@@ -953,13 +953,31 @@ func _migrate_location() -> void:
 	map_version = 2
 
 
+func _slot_summary(state: Dictionary) -> String:
+	var minute := floori(state.minutes)
+	var day := floori(minute/1440.0)
+	var date := "%s %d   •   Year %d   •   %02d:%02d" % [
+		SEASONS[floori(day%112/28.0)],day%112+1,1+floori(day/112.0),floori(minute/60.0)%24,minute%60]
+	var story: String = legacy.NAME
+	if state.petition.get("renewed",false):
+		story="Story complete" if state.petition.get("framed",false) else "Story complete · See Sophie"
+	elif state.lost_step==Lost.Step.HOME:
+		story=petition.TITLE
+	elif state.lost_step>Lost.Step.LOG:
+		story="Rowan Bank"
+	elif state.chapter.get("step",0)==Chapter.Step.REOPENED:
+		story="Bread round"
+	elif state.inheritance_step==legacy.Step.HOME:
+		story=Chapter.TITLE
+	return "%s   •   %s\nBakery Lv %d   •   %d coins   •   %s"%[state.player_name,date,state.bakery_state.get("level",1),state.coins,story]
+
+
 func _refresh_slots() -> void:
 	slot_labels.clear()
 	for slot in SaveSlots.SLOT_COUNT:
 		var state := saves.read_slot(slot, new_game_state)
 		if not state.is_empty():
-			var day := floori(state["minutes"]/1440.0)
-			slot_labels.append("%s     /     Day %d     /     Lv %d     /     %d coins" % [state["player_name"],day+1,state.get("bakery_state",{}).get("level",1),state["coins"]]+("   •   Story complete" if state.get("petition",{}).get("renewed",false) else ""))
+			slot_labels.append(_slot_summary(state))
 		elif saves.has_slot(slot):
 			slot_labels.append("Save unavailable")
 		else:
@@ -4035,7 +4053,7 @@ func _draw_game_menu() -> void:
 		var y := 184+i*56
 		overlay.draw_rect(Rect2(152,y-30,656,46),PauseBoard.SELECTED if i==menu_row else PauseBoard.PANEL)
 		_label(Vector2(166,y),"Slot %d" % (i+1),18,GOLD)
-		PauseBoard.fit(self,Vector2(238,y),slot_labels[i],447,18,IVORY)
+		deletion.summary(self,i,Vector2(238,y),447)
 	deletion.draw(self)
 
 
